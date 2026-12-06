@@ -1,0 +1,24 @@
+node_modules
+.next
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+supabase/.temp
+supabase/.branches
+
+# The isolated test stack and test reports
+supabase/test-stack/supabase/.temp
+supabase/test-stack/supabase/.branches
+apps/web/test-results
+apps/web/playwright-report
+
+# npm run share: its log and the current link
+.share/
+
+# Local backups
+.snapshots/
+
+# The week simulation's logs (npx vitest run -c vitest.sim.config.ts)
+apps/web/test/sim/out/
+apps/web/test/sim/out-*/

@@ -1,0 +1,50 @@
+# Checks every pull request into `kanjo` and every push to it: types, unit tests, the database rules, and a production
+# build. `kanjo` is the default branch of Kanjō's own repository and its production branch: Vercel deploys every push to
+# it whatever these checks say, so change it only by pull requests that pass. Branch protection with this workflow as a
+# required check enforces that (GitHub offers it for a private repository only on a paid plan).
+name: Checks
+on:
+  pull_request:
+    branches: [kanjo]
+  push:
+    branches: [kanjo]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17   # as production (Supabase)
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Database rules
+        run: npm run test:db
+      - name: Production build
+        working-directory: apps/web
+        # Stand-in values: the build reads no secrets, but the app's settings must be present to load.
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_PUBLISHABLE_KEY: ci
+          SUPABASE_SECRET_KEY: ci
+          SUPABASE_JWT_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+          KI_SESSION_SECRET: ci-only-not-a-secret
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npx next build

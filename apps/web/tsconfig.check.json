@@ -1,0 +1,1 @@
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "lib": ["ES2022", "DOM"], "types": [] }, "include": ["lib", "test", "types"], "exclude": ["test/reports.test.ts", "test/ask.test.ts", "test/scenarios", "test/support", "test/sim"] }

@@ -1,0 +1,381 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode follows the phone unless the person picks one in My account (next-themes puts .dark on <html>). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Kanjō tokens: neutral surfaces, one green.
+ * The app is carried by neutrals: a soft grey page, white cards, ink text, grey lines. Green is kept for what it means:
+ * the main action, a link, what's selected, the focus ring, the dot in the wordmark. Status green, amber and red still
+ * mean posted, waiting and stopped, always with an icon and a word. Every text pair is at least 4.5:1, an input's border
+ * at least 3:1.
+ */
+:root {
+  color-scheme: light;
+  --radius: 0.875rem;
+
+  /* Ink as a surface: the Kanjō mark's tile and anything that must sit dark on the page. */
+  --forest: #16191c;
+  --forest-2: #24282c;
+  --forest-foreground: #ffffff;
+  /* The green of small marks: the wordmark's dot, a busy indicator. */
+  --leaf: #12a06b;
+  /* A soft neutral for quiet surfaces: icon circles, avatars. */
+  --mint: #eef0f2;
+  /* What's selected (the current tab, outlet or choice): the primary green, white on it. */
+  --selected: #0e7c56;
+  --selected-foreground: #ffffff;
+  /* The floating tab bar: frosted glass, a little opaque, with a fine grain, a bright top edge and a soft shadow. */
+  --glass-top: rgb(255 255 255 / 0.82);
+  --glass-bottom: rgb(248 249 250 / 0.7);
+  --glass-sheen: rgb(255 255 255 / 0.7);
+  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glass-border: rgb(255 255 255 / 0.85);
+  --glass-shadow: 0 18px 40px -14px rgb(16 24 32 / 0.28), 0 2px 8px rgb(16 24 32 / 0.06), 0 0 0 0.5px rgb(16 24 32 / 0.1),
+    inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 1px rgb(255 255 255 / 0.35);
+
+  --background: #f5f6f7;
+  --foreground: #16191c;
+  --card: #ffffff;
+  --card-foreground: #16191c;
+  --popover: #ffffff;
+  --popover-foreground: #16191c;
+
+  --primary: #0e7c56;
+  --primary-foreground: #ffffff;
+  --primary-hover: #0b6b4a;
+  --primary-soft: #e9f4ef;
+
+  --brand: #0e7c56;
+  --brand-foreground: #ffffff;
+  --brand-soft: #e9f4ef;
+
+  --secondary: #eff1f3;
+  --secondary-foreground: #16191c;
+  --muted: #eff1f3;
+  --muted-foreground: #5b6168;
+  --accent: #eef0f2;
+  --accent-foreground: #16191c;
+  --tab-inactive: #4b5157;
+
+  --success: #0b7a4b;
+  --success-soft: #e7f5ee;
+  --warning: #9a5300;
+  --warning-soft: #fdf2e2;
+  --destructive: #c42b1c;
+  --destructive-foreground: #ffffff;
+  --danger-soft: #fdecea;
+
+  --border: #e2e5e8;
+  --input: #868d95;
+  --ring: #0e7c56;
+
+  /* The sidebar is a white panel; only the current screen picks up a pale green. */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3f454b;
+  --sidebar-primary: #0e7c56;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2f4f5;
+  --sidebar-accent-foreground: #16191c;
+  --sidebar-selected: #e9f4ef;
+  --sidebar-selected-foreground: #0b6b4a;
+  --sidebar-border: #e6e8eb;
+  --sidebar-ring: #0e7c56;
+
+  /* Chart series, in this order only: checked for colour-blind and normal-vision separation on the card (dataviz
+     validator). Status green, amber and red are never used as a series. */
+  --chart-1: #178a5c;
+  --chart-2: #2a78d6;
+  --chart-3: #eda100;
+  --chart-4: #e87ba4;
+  --chart-5: #6250d6;
+  --chart-muted: #b9c0c6;
+
+  --card-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 16px -4px rgb(16 24 40 / 0.08);
+
+  --header-h: 3.5rem;
+  --tabbar-h: 4.25rem;
+  --tabbar-gap: 0.625rem; /* the tab bar floats this far above the bottom edge */
+}
+
+.dark {
+  color-scheme: dark;
+
+  --forest: #2a2d31;
+  --forest-2: #33373b;
+  --forest-foreground: #ffffff;
+  --leaf: #3cc48d;
+  --mint: #222427;
+  --selected: #1b7d57;
+  --selected-foreground: #ffffff;
+  --glass-top: rgb(40 43 46 / 0.78);
+  --glass-bottom: rgb(24 26 28 / 0.7);
+  --glass-sheen: rgb(255 255 255 / 0.1);
+  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --glass-border: rgb(255 255 255 / 0.1);
+  --glass-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.75), 0 0 0 0.5px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 1px rgb(255 255 255 / 0.04);
+
+  --background: #0f1012;
+  --foreground: #ececee;
+  --card: #17191b;
+  --card-foreground: #ececee;
+  --popover: #1c1e21;
+  --popover-foreground: #ececee;
+
+  --primary: #3cc48d;
+  --primary-foreground: #05140d;
+  --primary-hover: #35b07e;
+  --primary-soft: #16261f;
+
+  --brand: #4cc995;
+  --brand-foreground: #05140d;
+  --brand-soft: rgb(76 201 149 / 0.12);
+
+  --secondary: #222427;
+  --secondary-foreground: #ececee;
+  --muted: #222427;
+  --muted-foreground: #a1a6ac;
+  --accent: #24272a;
+  --accent-foreground: #ececee;
+  --tab-inactive: #a1a6ac;
+
+  --success: #3dd68c;
+  --success-soft: rgb(61 214 140 / 0.14);
+  --warning: #f5a524;
+  --warning-soft: rgb(245 165 36 / 0.14);
+  --destructive: #ff6b5e;
+  --destructive-foreground: #1b0a08;
+  --danger-soft: rgb(255 107 94 / 0.14);
+
+  --border: #2a2d31;
+  --input: #6c727a;
+  --ring: #4cc995;
+
+  --sidebar: #141517;
+  --sidebar-foreground: #c4c8cc;
+  --sidebar-primary: #3cc48d;
+  --sidebar-primary-foreground: #05140d;
+  --sidebar-accent: #1f2124;
+  --sidebar-accent-foreground: #f0f0f2;
+  --sidebar-selected: #17291f;
+  --sidebar-selected-foreground: #5ed3a1;
+  --sidebar-border: #232629;
+  --sidebar-ring: #3cc48d;
+
+  --chart-1: #25a868;
+  --chart-2: #3987e5;
+  --chart-3: #c98500;
+  --chart-4: #d55181;
+  --chart-5: #9085e9;
+  --chart-muted: #4b5157;
+
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  /* Geist has no ₹: Inter, straight after it, draws the sign. Geist's generated Arial fallback is left out of the stack,
+     or Arial would draw the ₹ before Inter is asked. */
+  --font-sans: "Geist", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --shadow-card: var(--card-shadow);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-forest-foreground: var(--forest-foreground);
+  --color-leaf: var(--leaf);
+  --color-mint: var(--mint);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-sidebar-selected: var(--sidebar-selected);
+  --color-sidebar-selected-foreground: var(--sidebar-selected-foreground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-tab-inactive: var(--tab-inactive);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-danger-soft: var(--danger-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-muted: var(--chart-muted);
+
+  /* Radius by role: 8 small chips, 12 controls, 16 cards, 24 sheets. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+}
+
+@theme {
+  --text-5xl: 2.75rem;
+  --text-5xl--line-height: 1.05;
+  --shadow-xs: 0 1px 2px rgb(11 42 32 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(11 42 32 / 0.07), 0 1px 2px -1px rgb(11 42 32 / 0.05);
+  --shadow-lg: 0 18px 44px -18px rgb(11 42 32 / 0.28), 0 2px 8px rgb(11 42 32 / 0.06);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-rise: rise 520ms var(--ease-out) both;
+  --animate-shake: shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-breathe: breathe 1600ms ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-draw: draw 520ms var(--ease-out) 120ms both;
+  --animate-pop: pop 420ms var(--ease-out) both;
+  --animate-crawl: crawl 1.1s ease-in-out infinite;
+  --animate-dot: dot 900ms var(--ease-out) 350ms both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(3px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+  @keyframes shimmer {
+    from { background-position: 150% 0; }
+    to { background-position: -50% 0; }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: var(--len, 48); }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(0.6); }
+    60% { opacity: 1; transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  @keyframes crawl {
+    0% { transform: translateX(-100%) scaleX(0.4); }
+    50% { transform: translateX(10%) scaleX(0.6); }
+    100% { transform: translateX(110%) scaleX(0.3); }
+  }
+  @keyframes dot {
+    0% { opacity: 0; transform: translateY(-40%) scale(0.4); }
+    60% { opacity: 1; transform: translateY(6%) scale(1.08); }
+    100% { transform: none; }
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.72; transform: scale(0.96); }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Amounts line up in columns. */
+/* Frosted glass: what scrolls behind is blurred 8px, under a milky layer with a fine
+   grain, the way real frosted glass catches the light, and a sheen from the top. */
+@utility glass {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(110% 120% at 50% -30%, var(--glass-sheen), transparent 60%), var(--glass-grain);
+  }
+}
+
+@utility figures {
+  font-variant-numeric: tabular-nums;
+}
+/* The accountant's convention: a single rule above a total, a double rule beneath it. */
+@utility total-rule {
+  border-top: 1px solid var(--foreground);
+  border-bottom: 3px double var(--foreground);
+}
+/* The display face's soft, large-size cut: for the few welcoming headlines. */
+@utility font-display-soft {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 100, "opsz" 144;
+  letter-spacing: -0.03em;
+}
+@utility double-under {
+  border-bottom: 4px double var(--foreground);
+}

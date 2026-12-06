@@ -1,0 +1,214 @@
+# Kanjō's fail-safe for production. After Vercel reports a successful production deployment, the release is checked
+# at its own deployment URL (`/api/health` and `/login`):
+# - Healthy: the `kanjo-stable` branch moves to that commit, so it always holds the last version known to work.
+# - Unhealthy: production is put back on an earlier production deployment on Vercel (instant, no rebuild): the one
+#   built from `kanjo-stable`'s commit when Vercel still lists it, otherwise the newest one before the failed release.
+#   An issue says what happened: rolled back; nothing to roll back to (the first release: fix it forward); or (secrets
+#   missing, or the rollback failed) roll back by hand.
+# - Not reachable (401 or 403: Vercel's deployment protection): nothing is rolled back, and an issue says how to let the
+#   guard in.
+# Vercel sends the commit's sha as the deployment's ref, never the branch name, so the check goes by environment: one
+# that starts with "Production". The deployed commit is always github.event.deployment.sha. It rolls back only the
+# project named by KANJO_VERCEL_PROJECT_ID.
+# Repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID and KANJO_VERCEL_PROJECT_ID; until all three exist it only checks and
+# reports. Optional: KANJO_VERCEL_BYPASS_SECRET (Vercel -> Kanjō's project -> Settings -> Deployment Protection ->
+# Protection Bypass for Automation), needed only while deployment protection covers production's deployment URLs.
+# Run it by hand (Actions -> Production guard -> Run workflow) to put the production deployment before the newest one
+# back at any time.
+name: Production guard
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'rollback = put the production deployment before the newest one back now'
+        required: true
+        default: rollback
+        type: choice
+        options: [rollback]
+
+permissions:
+  contents: write
+  issues: write
+
+# One guard run at a time, so two rollbacks never race.
+concurrency: kanjo-production-guard
+
+env:
+  # The Vercel CLI, pinned to a major version so a new major can't change what `rollback` does without a review.
+  VERCEL_CLI: vercel@68
+  # Picks the deployment to go back to from Vercel's list of READY production deployments: not the failed one ($host or
+  # $sha), created before it ($at when the failed one is not in the list), preferring the one built from $stable.
+  PICK_TARGET: |
+    (.deployments | sort_by(-.created)) as $d
+    | ([$d[] | select(.url == $host or .meta.githubCommitSha == $sha)][0].created // $at) as $cut
+    | [$d[] | select(.url != $host and .meta.githubCommitSha != $sha and .created < $cut)] as $earlier
+    | ([$earlier[] | select($stable != "" and .meta.githubCommitSha == $stable)][0] // $earlier[0])
+    | .url // empty
+
+jobs:
+  check:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && startsWith(github.event.deployment.environment, 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      result: ${{ steps.health.outputs.result }}
+    steps:
+      - name: Check the live app
+        id: health
+        env:
+          URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          BYPASS: ${{ secrets.KANJO_VERCEL_BYPASS_SECRET }}
+        run: |
+          hdr=()
+          if [ -n "$BYPASS" ]; then hdr=(-H "x-vercel-protection-bypass: $BYPASS"); fi
+          result=unhealthy
+          for i in $(seq 10); do
+            health=$(curl -sS -o health.json -w '%{http_code}' --max-time 15 ${hdr[@]+"${hdr[@]}"} "$URL/api/health") || true
+            login=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 ${hdr[@]+"${hdr[@]}"} "$URL/login") || true
+            case "$health $login" in *401*|*403*) result=unreachable; break ;; esac
+            if [ "$health" = 200 ] && grep -qs '"ok":true' health.json && [ "$login" -ge 200 ] && [ "$login" -lt 400 ]; then
+              result=healthy; break
+            fi
+            sleep 15
+          done
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "Health of $URL: $result (last answers: /api/health $health, /login $login)"
+
+  mark-stable:
+    needs: check
+    if: needs.check.outputs.result == 'healthy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move kanjo-stable to this release
+        run: git push origin "${{ github.event.deployment.sha }}:refs/heads/kanjo-stable" --force
+
+  cannot-check:
+    needs: check
+    if: needs.check.outputs.result == 'unreachable'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Kanjō's production guard could not reach the new release" \
+            --body "The commit deployed to production ($SHA) answered 401 or 403 at $URL: Vercel's deployment protection kept the guard out, so the release was not checked and nothing was rolled back. Let the guard in: in Kanjō's Vercel project, Settings -> Deployment Protection -> Protection Bypass for Automation, then add that value as the repository secret KANJO_VERCEL_BYPASS_SECRET (or turn deployment protection off for production). Until then, check each release by hand: open the live app and its /api/health."
+
+  roll-back:
+    needs: check
+    if: needs.check.outputs.result == 'unhealthy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Put an earlier production deployment of Kanjō back
+        id: rollback
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.KANJO_VERCEL_PROJECT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          SHA: ${{ github.event.deployment.sha }}
+          CREATED_AT: ${{ github.event.deployment.created_at }}
+        run: |
+          missing=""
+          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
+          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing KANJO_VERCEL_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            missing=$(echo $missing | sed 's/ /, /g')
+            echo "outcome=no-secrets" >> "$GITHUB_OUTPUT"
+            echo "missing=$missing" >> "$GITHUB_OUTPUT"
+            echo "::warning::These secrets are not set, so nothing was rolled back: $missing. Roll Kanjō back by hand in its Vercel project (Deployments -> the previous one -> Instant Rollback)."
+            exit 0
+          fi
+          # A team's id starts with team_; a personal account's org id is a user id and takes no teamId or --scope.
+          team=""; scope=()
+          case "$VERCEL_ORG_ID" in team_*) team="&teamId=$VERCEL_ORG_ID"; scope=(--scope "$VERCEL_ORG_ID") ;; esac
+          if ! curl -fsS --max-time 30 -H "Authorization: Bearer $VERCEL_TOKEN" -o deployments.json \
+            "https://api.vercel.com/v6/deployments?projectId=$VERCEL_PROJECT_ID&target=production&state=READY&limit=20$team"; then
+            echo "outcome=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::Vercel's list of Kanjō's deployments could not be read, so nothing was rolled back: roll Kanjō back by hand in its Vercel project (Deployments -> the previous one -> Instant Rollback)."
+            exit 1
+          fi
+          host=${URL#*://}; host=${host%%/*}
+          at=$(date -d "$CREATED_AT" +%s%3N)
+          stable=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/kanjo-stable" --jq .object.sha 2>/dev/null) || stable=""
+          if ! target=$(jq -r --arg host "$host" --arg sha "$SHA" --arg stable "$stable" --argjson at "$at" "$PICK_TARGET" deployments.json); then
+            echo "outcome=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::Vercel's list of Kanjō's deployments could not be read, so nothing was rolled back: roll Kanjō back by hand in its Vercel project (Deployments -> the previous one -> Instant Rollback)."
+            exit 1
+          fi
+          if [ -z "$target" ]; then
+            echo "outcome=nothing-to-roll-back" >> "$GITHUB_OUTPUT"
+            echo "::error::Vercel lists no production deployment before this one, so there is nothing to roll back to: fix it forward."
+            exit 1
+          fi
+          echo "target=https://$target" >> "$GITHUB_OUTPUT"
+          echo "Rolling back to https://$target"
+          if npx --yes "$VERCEL_CLI" rollback "https://$target" --token "$VERCEL_TOKEN" --timeout 3m ${scope[@]+"${scope[@]}"}; then
+            echo "outcome=rolled-back" >> "$GITHUB_OUTPUT"
+          else
+            echo "outcome=failed" >> "$GITHUB_OUTPUT"
+            echo "::error::The rollback failed, so production may still be on this release: roll Kanjō back by hand in its Vercel project (Deployments -> the previous one -> Instant Rollback)."
+            exit 1
+          fi
+      # Says what actually happened, so it also runs when the rollback failed.
+      - name: Open an issue
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.rollback.outputs.outcome }}
+          MISSING: ${{ steps.rollback.outputs.missing }}
+          TARGET: ${{ steps.rollback.outputs.target }}
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          case "$OUTCOME" in
+            rolled-back)
+              title="Kanjō production failed its health check and was rolled back"
+              what="Kanjō's production was put back on $TARGET. Vercel then stops making new production deployments live by themselves: when the fix is deployed and healthy, promote it in Kanjō's Vercel project (Deployments -> the fixed one -> Promote)." ;;
+            nothing-to-roll-back)
+              title="Kanjō's first production release failed its health check; fix it forward"
+              what="Vercel lists no earlier production deployment of Kanjō, so there is nothing to roll back to. Fix it forward." ;;
+            no-secrets)
+              title="Kanjō production failed its health check; roll back by hand"
+              what="Nothing was rolled back, because these secrets are not set: $MISSING. Roll it back by hand in Kanjō's Vercel project: Deployments -> the previous one -> Instant Rollback." ;;
+            *)
+              title="Kanjō production failed its health check and the rollback failed; roll back by hand"
+              what="The automatic rollback failed, so production may still be on this release. Roll it back by hand in Kanjō's Vercel project: Deployments -> the previous one -> Instant Rollback." ;;
+          esac
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body "The commit deployed to production ($SHA) failed the health check after deploying. $what \`kanjo-stable\` still points at the last good release. Fix it on a branch from \`kanjo\`, then open a pull request to \`kanjo\`."
+
+  manual-rollback:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Put the production deployment before the newest one back
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.KANJO_VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then echo "::error::Add the VERCEL_TOKEN, VERCEL_ORG_ID and KANJO_VERCEL_PROJECT_ID secrets first, or use Instant Rollback in Kanjō's Vercel project."; exit 1; fi
+          team=""; scope=()
+          case "$VERCEL_ORG_ID" in team_*) team="&teamId=$VERCEL_ORG_ID"; scope=(--scope "$VERCEL_ORG_ID") ;; esac
+          curl -fsS --max-time 30 -H "Authorization: Bearer $VERCEL_TOKEN" -o deployments.json \
+            "https://api.vercel.com/v6/deployments?projectId=$VERCEL_PROJECT_ID&target=production&state=READY&limit=20$team"
+          newest=$(jq -c '.deployments | sort_by(-.created) | first // empty' deployments.json)
+          if [ -z "$newest" ]; then echo "::error::Vercel lists no production deployment of Kanjō yet, so there is nothing to roll back."; exit 1; fi
+          host=$(jq -r '.url' <<<"$newest")
+          sha=$(jq -r '.meta.githubCommitSha // ""' <<<"$newest")
+          at=$(jq -r '.created' <<<"$newest")
+          target=$(jq -r --arg host "$host" --arg sha "$sha" --arg stable "" --argjson at "$at" "$PICK_TARGET" deployments.json)
+          if [ -z "$target" ]; then echo "::error::Vercel lists no production deployment before the newest one (https://$host), so there is nothing to roll back to."; exit 1; fi
+          echo "Rolling back from https://$host to https://$target"
+          npx --yes "$VERCEL_CLI" rollback "https://$target" --token "$VERCEL_TOKEN" --timeout 3m ${scope[@]+"${scope[@]}"}

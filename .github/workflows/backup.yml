@@ -1,0 +1,59 @@
+# Nightly backup of Kanjō's live database. Supabase's free plan keeps no backups of its own, so this is the only copy.
+# Every night at 02:00 IST the whole `public` schema (tables and data) is dumped, encrypted with a passphrase, and kept
+# here as a workflow artifact for 30 days (Actions -> Nightly backup -> a run -> Artifacts).
+# GitHub runs scheduled workflows from the repository's default branch: in Kanjō's own repository that is `kanjo`, so
+# it runs every night by itself. Run it by hand at any time too (Actions -> Nightly backup -> Run workflow).
+#
+# Repository secrets:
+# - KANJO_SUPABASE_DB_URL: Kanjō's production *session pooler* connection string (Supabase -> Connect -> Session
+#   pooler). GitHub's runners have no IPv6, and the free plan's direct connection is IPv6 only.
+# - KANJO_BACKUP_PASSPHRASE: encrypts the dump. Keep a copy somewhere safe: without it a backup can't be opened.
+#
+# To restore: download the artifact, then
+#   gpg --decrypt kanjo-YYYY-MM-DD.sql.gz.gpg | gunzip | psql "<connection string>"
+# Bill photos live in Storage, not the database, and are not in this backup.
+name: Nightly backup
+on:
+  schedule:
+    - cron: '30 20 * * *' # 20:30 UTC = 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One backup at a time.
+concurrency: kanjo-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Dump and encrypt
+        env:
+          DB_URL: ${{ secrets.KANJO_SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.KANJO_BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::warning::KANJO_SUPABASE_DB_URL and KANJO_BACKUP_PASSPHRASE aren't set yet, so there is nothing to back up."
+            exit 0
+          fi
+          day=$(TZ=Asia/Kolkata date +%F)
+          # pg_dump from the same major version as the server (Postgres 17), whatever the runner has installed.
+          docker run --rm -e DB_URL postgres:17 sh -c 'pg_dump "$DB_URL" --schema=public --no-owner --no-privileges' \
+            | gzip -9 > dump.sql.gz
+          test "$(gzip -dc dump.sql.gz | grep -c 'CREATE TABLE')" -gt 0 || { echo "::error::The dump has no tables"; exit 1; }
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" --symmetric --cipher-algo AES256 \
+            -o "kanjo-$day.sql.gz.gpg" dump.sql.gz
+          rm dump.sql.gz
+          echo "DAY=$day" >> "$GITHUB_ENV"
+          ls -lh kanjo-*.gpg
+
+      - name: Keep it 30 days
+        if: env.DAY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanjo-${{ env.DAY }}
+          path: kanjo-*.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -1,0 +1,179 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { CircleCheck, CircleDashed, Lock, ShieldCheck } from 'lucide-react';
+import { cn } from 'cn';
+import { cashVerdict, formatRupees } from '@ki/core';
+import { personNames } from '@/server/books';
+import { closeDateFor, closeState } from '@/server/close';
+import { emailedReport } from '@/server/pos-email';
+import { has, requireViewer, today } from '@/server/session';
+import { clock, dayOf, longDate, plainName } from '@/components/ki/format';
+import { Money } from '@/components/ki/money';
+import { ListCard, PageHeader, Row } from '@/components/ki/primitives';
+import { StatusBadge } from '@/components/ki/status';
+import { ApproveCash, BankingForm, CashNoteForm, CloseButton, CountForm, ReportForm, SlipForm, VoidReason } from './steps';
+import { Disclosure } from '@/components/ki/disclosure';
+
+function Step({ n, title, done, note, children }: { n: number; title: string; done: boolean; note?: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="rounded-xl border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <span className={cn('grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold', done ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground')}>
+          {done ? <CircleCheck aria-label="Done" className="size-5" /> : n}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">{title}</h2>
+          {note ? <div className="mt-0.5 text-sm text-muted-foreground">{note}</div> : null}
+        </div>
+      </div>
+      {children ? <div className="mt-4">{children}</div> : null}
+    </li>
+  );
+}
+
+/** The GM's close: every step the design asks for, in order, and the gates the database checks again at Close. */
+export default async function Close({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const v = await requireViewer((v) => has(v, 'gm', 'owner', 'accountant'));
+  const date = closeDateFor((await searchParams).date);
+  const [s, emailed] = await Promise.all([closeState(v.person.id, v.outlet.id, date), emailedReport(v.person.id, v.outlet.id, date)]);
+  // A POS report that came by email for this day, ready to use until a report is saved.
+  const fromEmail = emailed ? { id: emailed.id, at: clock(emailed.received_at), fileName: emailed.file_name, text: emailed.raw_text } : null;
+  const names = await personNames([s.close?.closed_by ?? null, s.close?.counted_by ?? null, ...s.entries.map((e) => e.posted_by)]);
+  const who = (p: string | null) => (p === v.person.id ? 'you' : plainName(names.get(p ?? '') ?? 'someone'));
+  const can = has(v, 'gm', 'owner') && !v.readOnly;
+  const closed = !!s.close?.closed_at;
+  const r = s.report;
+  const counted = s.close?.counted_kobo !== null && s.close?.counted_kobo !== undefined;
+  const verdict = s.difference === null ? null : cashVerdict(s.difference, s.policy);
+  const ready = s.gates.every((g) => g.ok);
+  const gate = (k: string) => s.gates.find((g) => g.key === k)!;
+  const net = r ? r.gross_kobo - r.discounts_kobo : 0;
+  // The gross the report printed: saved in the including-tax form, with any round-off in it.
+  const printedGross = r ? r.gross_kobo - r.round_off_kobo - (r.gross_read === 'before_tax' ? r.taxes_kobo : 0) : 0;
+  const editable = can && !closed;
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader title={closed ? 'Day closed' : 'Close the day'}
+        subtitle={<span className="flex flex-wrap items-center gap-2">
+          <span>{longDate(date)}{date === today() ? ' (today)' : ''} at {v.outlet.name}.</span>
+          {closed ? <StatusBadge tone="ok" icon={Lock}>Closed by {who(s.close!.closed_by)}, {clock(s.close!.closed_at!)}</StatusBadge>
+            : <StatusBadge tone="wait">{s.gates.filter((g) => g.ok).length} of {s.gates.length} checks pass</StatusBadge>}
+        </span>} />
+
+      {closed ? (
+        <ListCard className="mb-5 px-4">
+          <Row label="Net sales" note={r?.covers ? `${r.covers} covers, ${formatRupees(Math.round(net / r.covers / 100) * 100)} each` : undefined}><Money kobo={net} /></Row>
+          <Row label="Cash count" note={s.close!.cash_note ?? undefined}>{s.difference === 0 ? 'Exact' : <><Money kobo={Math.abs(s.difference ?? 0)} /> {(s.difference ?? 0) < 0 ? 'short' : 'over'}</>}</Row>
+          <Row label="Card" note={s.close!.settled_at ? `Settled ${dayOf(new Date(s.close!.settled_at))}: the day is final` : 'Waiting for the card settlement'}><Money kobo={r?.card_kobo ?? 0} /></Row>
+          <Row label="Clean day" note={s.close!.clean ? 'Every check matched' : `Closed with a cash difference over ${formatRupees(s.policy.cashTolerance)}`}>{s.close!.clean ? 'Yes' : 'No'}</Row>
+          <Row label="Seal" note="Every entry up to the close, sealed"><span className="font-mono text-sm">{s.close!.seal?.slice(0, 16)}</span></Row>
+        </ListCard>
+      ) : null}
+
+      <ol className="space-y-3">
+        <Step n={1} title="Sales report" done={!!r}
+          note={r ? <>Gross <Money kobo={r.gross_kobo} />, net <Money kobo={net} />{r.covers ? `, ${r.covers} covers` : ''}. {r.source === 'upload' ? 'From the uploaded file.' : r.source === 'email' ? 'From the emailed report.' : r.source === 'paste' ? 'Pasted, then read by the app.' : 'Typed from the report.'}
+            {r.file_path ? <> <a href={`/pos-file/${r.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">See the file</a></> : null}</>
+            : 'From the POS day-end report. Paste it, or type the figures.'}>
+          {r ? (
+            <ListCard className="px-4">
+              {r.gross_read ? (
+                <Row label={r.gross_read === 'before_tax' ? 'Gross read as before tax' : 'Gross read as including tax'}
+                  note={r.gross_read === 'before_tax' ? <><Money kobo={printedGross} /> printed, plus <Money kobo={r.taxes_kobo} /> of GST and service charge</> : 'GST and service charge are inside it'}>
+                  <Money kobo={r.gross_kobo - r.round_off_kobo} />
+                </Row>
+              ) : null}
+              {r.round_off_kobo ? <Row label="Round-off" note="What guests paid beyond the report’s figures; it goes into sales"><Money kobo={r.round_off_kobo} /></Row> : null}
+              {([['Card', r.card_kobo], ['Cash', r.cash_kobo], ['Transfer', r.transfer_kobo], ['Guest credit', r.guest_credit_kobo]] as const).map(([l, k]) => <Row key={l} label={l}><Money kobo={k} /></Row>)}
+              <Row label="Payments add up to net sales">{gate('split').ok ? <StatusBadge tone="ok">Yes</StatusBadge> : <StatusBadge tone="stop">No</StatusBadge>}</Row>
+            </ListCard>
+          ) : editable ? <ReportForm date={date} emailed={fromEmail} lineRounding={s.policy.lineRounding} /> : null}
+          {r && editable && !counted ? <Disclosure className="mt-3" label="Replace the report"><div className="mt-3"><ReportForm date={date} lineRounding={s.policy.lineRounding} /></div></Disclosure> : null}
+        </Step>
+
+        <Step n={2} title="Card slip" done={gate('slip').ok}
+          note={s.close?.slip_total_kobo !== null && s.close?.slip_total_kobo !== undefined
+            ? <>Slip <Money kobo={s.close.slip_total_kobo} />{r ? <>, POS card <Money kobo={r.card_kobo} />. {gate('slip').ok ? 'They match.' : 'They must match to the rupee.'}</> : null}</>
+            : 'The total on the card terminal’s end-of-day slip. It must equal the POS card total.'}>
+          {editable && !gate('slip').ok ? <SlipForm date={date} current={s.close?.slip_total_kobo ?? null} /> : null}
+        </Step>
+
+        <Step n={3} title="Voids" done={!!r && gate('voids').ok} note={!r ? 'From the report.' : s.voids.length ? 'Every void needs a reason.' : 'No voids on the report.'}>
+          {s.voids.length ? (
+            <ul className="space-y-3">
+              {s.voids.map((x) => (
+                <li key={x.id} className="rounded-lg bg-muted/60 px-3 py-2.5">
+                  <div className="flex justify-between gap-2"><span className="font-medium">{x.item}</span><Money kobo={x.amount_kobo} /></div>
+                  {x.void_reasons ? <p className="text-sm text-muted-foreground">{x.void_reasons.reason}</p> : editable ? <VoidReason id={x.id} /> : <p className="text-sm text-warning">No reason yet</p>}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Step>
+
+        <Step n={4} title="Cash banked today" done={counted}
+          note={s.close?.banked_kobo ? <>Banked <Money kobo={s.close.banked_kobo} />{s.close.bank_reference ? `, slip ${s.close.bank_reference}` : ''}.</> : 'Cash taken from the till to the bank, if any. Before the count.'}>
+          {editable && !counted ? <BankingForm date={date} amount={s.close?.banked_kobo ?? 0} reference={s.close?.bank_reference ?? null} /> : null}
+        </Step>
+
+        <Step n={5} title="Count the cash" done={gate('cash').ok}
+          note={counted ? <>Counted <Money kobo={s.close!.counted_kobo!} /> by {who(s.close!.counted_by)}. The books expect <Money kobo={s.close!.expected_kobo ?? 0} />.</> : 'A blind count of the till.'}>
+          {!counted ? (editable ? (r ? <CountForm date={date} /> : <p className="text-sm text-muted-foreground">Enter the sales report first.</p>) : null) : (
+            <>
+              <p className={cn('rounded-xl px-4 py-3 font-semibold', verdict === 'ok' ? 'bg-success-soft text-success' : verdict === 'explain' ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-destructive')}>
+                {s.difference === 0 ? 'Exact.' : <><Money kobo={Math.abs(s.difference!)} /> {s.difference! < 0 ? 'short' : 'over'}. </>}
+                {verdict === 'ok' ? (s.difference ? ` Inside ${formatRupees(s.policy.cashTolerance)}: it posts to cash over and short.` : '') : verdict === 'explain' ? ' The GM explains it.' : ` Over ${formatRupees(s.policy.cashGmLimit)}: the owner approves it.`}
+              </p>
+              {s.close!.cash_note ? <p className="mt-2 text-sm">“{s.close!.cash_note}”</p> : null}
+              {verdict !== 'ok' && !s.close!.cash_note && editable ? <CashNoteForm date={date} owner={verdict === 'owner'} /> : null}
+              {verdict === 'owner' && s.close!.cash_note && !s.close!.cash_approved_by ? (has(v, 'owner') && !v.readOnly && !closed ? <ApproveCash date={date} /> : <p className="mt-2 text-sm text-warning">Waiting for the owner to approve.</p>) : null}
+              {s.close!.cash_approved_by ? <p className="mt-2 text-sm text-success">Approved by the owner.</p> : null}
+            </>
+          )}
+        </Step>
+
+        <Step n={6} title="Deliveries" done={gate('deliveries').ok}
+          note={s.deliveries.length ? `${s.deliveries.filter((d) => d.status !== 'expected').length} of ${s.deliveries.length} received or marked.` : 'None expected.'}>
+          {s.deliveries.some((d) => d.status === 'expected') ? (
+            <ul className="space-y-1.5 text-sm">
+              {s.deliveries.filter((d) => d.status === 'expected').map((d) => <li key={d.order_id} className="flex items-center justify-between gap-2"><span>{d.supplierName}</span>{can ? <Link href="/receive" className="inline-flex min-h-9 items-center font-semibold text-brand pointer-coarse:min-h-11">Receive or mark</Link> : <span className="text-muted-foreground">Expected</span>}</li>)}
+            </ul>
+          ) : null}
+        </Step>
+
+        <Step n={7} title="Bills waiting" done={gate('exceptions').ok} note={s.waiting ? <>{s.waiting} from this day still waiting. <Link href="/exceptions" className="font-semibold text-brand">Clear them</Link>.</> : 'Nothing from this day is waiting.'} />
+
+        <Step n={8} title="Staff entries" done={closed || !s.entries.some((e) => !e.entry_confirmations)}
+          note={s.entries.length ? (closed ? 'Checked by the GM at close.' : 'Look them over. Closing confirms them, with your name on each.') : 'No bills posted by staff this day.'}>
+          {s.entries.length ? (
+            <ul className="divide-y rounded-lg border text-sm">
+              {s.entries.map((e) => (
+                <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <span className="min-w-0"><span className="block truncate font-medium">{e.memo.replace('Purchase bill, ', '')}</span><span className="text-muted-foreground">{who(e.posted_by)}, {clock(e.posted_at)}</span></span>
+                  <Money kobo={e.journal_lines.reduce((t, l) => t + l.debit_kobo, 0)} className="shrink-0 font-semibold" />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Step>
+      </ol>
+
+      {!closed ? (
+        <div className="mt-6 space-y-3">
+          {!ready ? (
+            <ul className="space-y-1.5 rounded-xl border bg-card p-4 text-sm">
+              {s.gates.map((g) => (
+                <li key={g.key} className="flex items-start gap-2">
+                  {g.ok ? <CircleCheck aria-label="Passes" className="mt-0.5 size-4 shrink-0 text-success" /> : <CircleDashed aria-label="Not yet" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+                  <span className={g.ok ? 'text-muted-foreground' : 'font-medium'}>{g.label}{!g.ok && g.detail && !/^\d/.test(g.detail) ? `: ${g.detail.toLowerCase()}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 font-medium text-success"><ShieldCheck aria-hidden className="size-5" />Every check passes. Closing posts the sales, the banking and any cash difference, and seals the day.</p>}
+          {can ? <CloseButton date={date} ready={ready} /> : <p className="text-center text-sm text-muted-foreground">Only the GM or the owner closes the day.</p>}
+        </div>
+      ) : null}
+    </div>
+  );
+}

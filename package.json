@@ -1,0 +1,21 @@
+{
+  "name": "ki-control",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:db": "bash supabase/tests/run.sh",
+    "test:db:docker": "bash supabase/tests/run-in-docker.sh",
+    "test:scenarios": "npm run test:scenarios -w @ki/web",
+    "test:e2e": "npm run test:e2e -w @ki/web",
+    "test:sim": "npm run test:sim -w @ki/web",
+    "test:all": "VITEST_MIN_FORKS=1 VITEST_MIN_THREADS=1 npm test && npm run test:db:docker && npm run test:scenarios && npm run test:e2e",
+    "test:stack:stop": "supabase stop --workdir supabase/test-stack --no-backup",
+    "share": "bash scripts/share.sh"
+  }
+}
