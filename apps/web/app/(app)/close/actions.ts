@@ -1,18 +1,18 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { getViewer, has, type Role } from '@/server/session';
+import { floorOn, getViewer, has, type Role } from '@/server/session';
 import {
   type ActResult, type CountResult, type FileReading, type ReportInput,
-  approveCash, closeDay, countCash, explainCash, explainVoid, readPosFile, recordBanking, recordSlip, saveReport, settle,
+  approveCash, buildReport, closeDay, countCash, explainCash, explainVoid, payTips, readPosFile, recordBanking, recordSlip, saveReport, settle,
 } from '@/server/close';
 
-async function acting(roles: Role[], refused: string): Promise<{ who: { personId: string; outletId: string } } | { error: string }> {
+async function acting(roles: Role[], refused: string): Promise<{ who: { personId: string; outletId: string }; floor: boolean } | { error: string }> {
   const v = await getViewer();
   if (!v?.outlet) redirect('/login');
   if (v.readOnly) return { error: 'You are viewing as someone else, so nothing can be changed.' };
   if (!has(v, ...roles)) return { error: refused };
-  return { who: { personId: v.signedIn.id, outletId: v.outlet.id } };
+  return { who: { personId: v.signedIn.id, outletId: v.outlet.id }, floor: floorOn(v) };
 }
 const gm = () => acting(['gm', 'owner'], 'Only the GM or the owner closes the day.');
 const done = <T extends { ok: boolean }>(r: T) => { if (r.ok) revalidatePath('/', 'layout'); return r; };
@@ -27,6 +27,14 @@ export async function saveSalesReport(fd: FormData): Promise<ActResult> {
   const file = fd.get('file');
   const emailId = Number(fd.get('emailId') ?? '') || null;
   return done(await saveReport(r.who, date, input, file instanceof File && file.size ? file : null, emailId));
+}
+
+/** A floor outlet's report, built from the day's paid bills (again, when a bill was paid or reopened since). */
+export async function buildSalesReport(date: string): Promise<ActResult> {
+  const r = await gm(); if ('error' in r) return { ok: false, message: r.error };
+  if (!r.floor) return { ok: false, message: 'This outlet’s sales come from its POS report. Enter the report instead.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'Pick the day again.' };
+  return done(await buildReport(r.who, date));
 }
 
 export async function readUploadedReport(fd: FormData): Promise<FileReading> {
@@ -54,7 +62,13 @@ export async function approveCashDifference(date: string): Promise<ActResult> {
   return 'error' in r ? { ok: false, message: r.error } : done(await approveCash(r.who, date));
 }
 export async function closeTheDay(date: string): Promise<ActResult> {
-  const r = await gm(); return 'error' in r ? { ok: false, message: r.error } : done(await closeDay(r.who, date));
+  const r = await gm(); return 'error' in r ? { ok: false, message: r.error } : done(await closeDay(r.who, date, r.floor));
+}
+/** Tips paid to staff from the till (a floor outlet's GM or owner), with the form's key so a retry is recorded once. */
+export async function payOutTips(amount: string, note: string, key: string): Promise<ActResult> {
+  const r = await acting(['gm', 'owner'], 'Only the GM or the owner pays out tips.'); if ('error' in r) return { ok: false, message: r.error };
+  if (!r.floor) return { ok: false, message: 'This outlet doesn’t run tables, so it has no tips to pay out.' };
+  return done(await payTips(r.who, amount, note, key));
 }
 export async function enterSettlement(date: string, received: string, fees: string, reference: string): Promise<ActResult> {
   const r = await acting(['accountant', 'owner'], 'Only the accountant or the owner enters settlements.');

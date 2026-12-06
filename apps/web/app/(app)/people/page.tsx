@@ -33,7 +33,7 @@ export default async function People() {
           {!isOwner && !v.readOnly ? <AccessButton person={p.id} name={p.name} on={p.on} /> : null}
         </div>
         {!p.on && ended ? <p className="mt-2 text-sm text-muted-foreground">Switched off {dayOf(new Date(ended.ended_at!))} {clock(ended.ended_at!)}{ended.end_reason ? `: ${ended.end_reason}` : ''}</p> : null}
-        {staff && !v.readOnly ? <DutySwitches person={p.id} duties={staff.duties} /> : null}
+        {staff && !v.readOnly ? <DutySwitches person={p.id} duties={staff.duties} salesSource={v.outlet.salesSource} /> : null}
       </li>
     );
   };
@@ -41,7 +41,7 @@ export default async function People() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="People" subtitle={`Accounts at ${v.outlet.name}: who they are, what they can do, and what they did. Switching someone off ends their access the same minute.`}
-        action={!v.readOnly ? <AddPerson /> : undefined} />
+        action={!v.readOnly ? <AddPerson salesSource={v.outlet.salesSource} /> : undefined} />
       <Section title="Working here" aside={`${on.length}`}>
         {on.length ? <ul className="space-y-2.5">{on.map(card)}</ul> : <EmptyState icon={Users} title="Nobody yet" />}
       </Section>

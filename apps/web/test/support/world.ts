@@ -9,14 +9,23 @@ import { psql } from './stack';
 // goes through the app.
 
 export type RoleKey = 'owner' | 'accountant' | 'gm' | 'receiver' | 'chef';
-export interface Person { id: string; name: string; phone: string; pin: string; role: RoleKey }
+/** The floor's team, only in a world whose outlet runs tables: their duties exist only at a floor outlet. */
+export type FloorRoleKey = 'waiter' | 'cook';
+export type SalesSource = 'pos_report' | 'tables';
+export interface Person { id: string; name: string; phone: string; pin: string; role: RoleKey | FloorRoleKey }
 export interface World {
   outlet: string;
   business: string;
   name: string;
+  salesSource: SalesSource;
   people: Record<RoleKey, Person>;
   suppliers: { veg: string; fish: string; drinks: string };
   supplierNames: { veg: string; fish: string; drinks: string };
+}
+/** A world whose outlet runs tables: the same team plus a waiter and a cook. */
+export interface FloorWorld extends World {
+  salesSource: 'tables';
+  people: Record<RoleKey | FloorRoleKey, Person>;
 }
 
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -31,34 +40,48 @@ function phone(): string {
   }
 }
 
-const TEAM: { key: RoleKey; name: string; role: string; duties: string }[] = [
+const TEAM: { key: RoleKey | FloorRoleKey; name: string; role: string; duties: string }[] = [
   { key: 'owner', name: 'Vikram', role: 'owner', duties: '{}' },
   { key: 'accountant', name: 'Priya (accountant)', role: 'accountant', duties: '{}' },
   { key: 'gm', name: 'Kavita (GM)', role: 'gm', duties: '{}' },
   { key: 'receiver', name: 'Ravi (receiver)', role: 'staff', duties: '{receiving}' },
   { key: 'chef', name: 'Sanjay (head chef)', role: 'staff', duties: '{ordering}' },
 ];
+/** Added to the team only when the outlet runs tables. */
+const FLOOR_TEAM: typeof TEAM = [
+  { key: 'waiter', name: 'Anil (waiter)', role: 'staff', duties: '{service}' },
+  { key: 'cook', name: 'Rekha (cook)', role: 'staff', duties: '{kitchen}' },
+];
 
 /**
- * A new business and outlet named after the scenario (Slack and the emailed POS report switched on), with the owner,
+ * A new business and outlet named after the scenario (the emailed POS report switched on), with the owner,
  * an accountant, a GM, a receiver and a head chef (each with an Indian mobile number and a PIN), three approved suppliers
  * on credit terms, and opening balances: ₹1,00,000 cash and ₹1,00,00,000 in the bank.
+ *
+ * `{ salesSource: 'tables' }` makes the outlet run tables, and adds a waiter (the service duty) and a cook (the kitchen
+ * duty). Nothing floor-specific is inserted here: the database's own trigger gives a tables outlet its floor settings
+ * and its Kitchen and Bar stations. Without the option the outlet takes its sales from another POS, as before.
  */
-export function world(label: string): World {
+export function world(label: string, options?: { salesSource?: 'pos_report' }): World;
+export function world(label: string, options: { salesSource: 'tables' }): FloorWorld;
+export function world(label: string, options?: { salesSource?: SalesSource }): World;
+export function world(label: string, options: { salesSource?: SalesSource } = {}): World {
+  const salesSource: SalesSource = options.salesSource ?? 'pos_report';
+  const team = salesSource === 'tables' ? [...TEAM, ...FLOOR_TEAM] : TEAM;
   const outlet = randomUUID();
   const business = randomUUID();
   const tag = outlet.slice(0, 6);
   const name = `${label} ${tag}`;
-  const people = Object.fromEntries(TEAM.map((t) => [t.key, { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: t.key }])) as Record<RoleKey, Person>;
+  const people = Object.fromEntries(team.map((t) => [t.key, { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: t.key }])) as Record<RoleKey | FloorRoleKey, Person>;
   const suppliers = { veg: randomUUID(), fish: randomUUID(), drinks: randomUUID() };
   const supplierNames = { veg: `Fresh Farm Vegetables ${tag}`, fish: `Konkan Coast Seafood ${tag}`, drinks: `City Beverages ${tag}` };
   psql(`
-    insert into public.businesses (id, name, slack_enabled, pos_email_enabled) values (${q(business)}, ${q(name)}, true, true);
-    insert into public.outlets (id, name, business_id) values (${q(outlet)}, ${q(name)}, ${q(business)});
+    insert into public.businesses (id, name, pos_email_enabled) values (${q(business)}, ${q(name)}, true);
+    insert into public.outlets (id, name, business_id, sales_source) values (${q(outlet)}, ${q(name)}, ${q(business)}, ${q(salesSource)});
     insert into public.people (id, display_name, phone, pin_hash, pin_set_at) values
-      ${TEAM.map((t) => `(${q(people[t.key].id)}, ${q(t.name)}, ${q(people[t.key].phone)}, extensions.crypt(${q(people[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
+      ${team.map((t) => `(${q(people[t.key].id)}, ${q(t.name)}, ${q(people[t.key].phone)}, extensions.crypt(${q(people[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
     insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
-      ${TEAM.map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`).join(',\n      ')};
+      ${team.map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`).join(',\n      ')};
     insert into public.suppliers (id, outlet_id, name, phone, contact_name, supplies, payment_terms_days) values
       (${q(suppliers.veg)}, ${q(outlet)}, ${q(supplierNames.veg)}, '+919820012301', 'Ramesh', 'Vegetables', 7),
       (${q(suppliers.fish)}, ${q(outlet)}, ${q(supplierNames.fish)}, '+919820012302', 'Sandeep', 'Fish and seafood', 14),
@@ -66,7 +89,7 @@ export function world(label: string): World {
     select public.post_entry(${q(outlet)}, public.business_date_for(now()), 'opening', 'Opening balances', ${q(`opening:${outlet}`)},
       '[{"account":"1000","debit":10000000},{"account":"1020","debit":1000000000},{"account":"3900","credit":1010000000}]', 'posting-1.0', ${q(people.accountant.id)});
   `);
-  return { outlet, business, name, people, suppliers, supplierNames };
+  return { outlet, business, name, salesSource, people, suppliers, supplierNames };
 }
 
 /** The `ki_session` cookie the app would set for this person, signed the same way as server/session.ts. */

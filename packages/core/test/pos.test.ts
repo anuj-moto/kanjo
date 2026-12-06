@@ -158,3 +158,56 @@ describe('closing the day', () => {
     expect(e.memo).toBe('Cash banked, HDFC DEP 4411');
   });
 });
+
+describe('a floor outlet’s report, built from its bills', () => {
+  // The Saturday in supabase test 32: 5 bills, 10 covers; dishes ₹2,640, service charge ₹240, GST ₹132, ₹240 off; ₹80
+  // of tips on top of the bills (₹60 on cards, ₹20 in cash), inside the card and cash totals.
+  const bills: NonNullable<CloseState['report']> = { gross: kobo(301_200), discounts: kobo(24_000), taxesAndService: kobo(13_200),
+    service: kobo(24_000), tips: kobo(8_000), covers: 10, bills: 5, card: kobo(156_150), cash: kobo(89_750), transfer: kobo(39_300), guestCredit: kobo(0) };
+  const ready: CloseState = { report: bills, voidsUnexplained: 0, slipTotal: kobo(156_150), counted: true, cashDifference: 0,
+    cashNote: false, cashApproved: false, openExceptions: 0, deliveriesOpen: 0, tables: { open: 0, stale: false } };
+  const failing = (s: CloseState) => closeGates(s).filter((g) => !g.ok).map((g) => g.key);
+  const gate = (s: CloseState, key: string) => closeGates(s).find((g) => g.key === key)!;
+
+  it('is read with tax and no round-off: the payments are the bills plus the tips', () => {
+    expect(paymentSplit(bills)).toBe(kobo(285_200));
+    expect(readGross(bills)).toEqual({ reading: 'with_tax', gross: kobo(301_200), roundOff: 0 });
+  });
+  it('left without its tips, the payments run ₹80 over and don’t add up', () => {
+    expect(readGross({ ...bills, tips: null })).toBeNull();
+    expect(readGross({ ...bills, tips: kobo(0) })).toBeNull();
+  });
+  it('posts the service charge and the tips on their own lines', () => {
+    const e = salesDay({ outletId: 'o', businessDate: '2026-12-20', idempotencyKey: 's', gross: readGross(bills)!.gross, discounts: bills.discounts!,
+      taxesAndService: bills.taxesAndService!, service: bills.service!, tips: bills.tips!, card: bills.card!, cash: bills.cash!,
+      transfer: bills.transfer!, guestCredit: bills.guestCredit! });
+    expect(e.lines.filter((l) => l.credit > 0).map((l) => [l.account, l.credit])).toEqual([['4000', 264_000], ['2300', 13_200], ['4100', 24_000], ['2400', 8_000]]);
+  });
+  it('closes only when every table is paid, the report has every bill, and the slip matches the card with its tips', () => {
+    expect(closeGates(ready).map((g) => g.key)).toEqual(['report', 'tables', 'fresh', 'split', 'slip', 'voids', 'cash', 'exceptions', 'deliveries']);
+    expect(failing(ready)).toEqual([]);
+    expect(failing({ ...ready, tables: { open: 1, stale: false } })).toEqual(['tables']);
+    expect(failing({ ...ready, tables: { open: 0, stale: true } })).toEqual(['fresh']);
+    expect(failing({ ...ready, slipTotal: kobo(156_150 - 6_000) })).toEqual(['slip']); // the card without its tips
+    expect(failing({ ...ready, report: null, counted: false, cashDifference: null, tables: { open: 2, stale: false } }))
+      .toEqual(['report', 'tables', 'fresh', 'split', 'slip', 'cash']);
+  });
+  it('speaks of the bills, and says what each new gate still needs', () => {
+    expect(gate(ready, 'report').label).toBe('Sales report built from the bills');
+    expect(gate(ready, 'split').label).toBe('Payments add up to net sales and tips');
+    expect(gate(ready, 'slip').label).toBe('Card slip matches the card paid on the bills');
+    expect(gate({ ...ready, tables: { open: 2, stale: false } }, 'tables')).toMatchObject({ label: 'No table still open', detail: '2 still open' });
+    expect(gate({ ...ready, tables: { open: 0, stale: true } }, 'fresh')).toMatchObject({ label: 'Report up to date with the bills', detail: 'Build the report again' });
+    expect(gate({ ...ready, slipTotal: kobo(150_150) }, 'slip').detail).toBe('Slip ₹1,501.50, card on the bills ₹1,561.50');
+    expect(gate({ ...ready, report: { ...bills, cash: kobo(89_750 - 2_000) } }, 'split'))
+      .toMatchObject({ ok: false, detail: 'Payments ₹2,832, net sales ₹2,772, tips ₹80' });
+  });
+  it('a POS report’s gates are unchanged: no table gates, the same words', () => {
+    const pos: CloseState = { ...ready, report: parsePosText(REPORT).fields, slipTotal: inr(52_200), tables: undefined };
+    expect(closeGates(pos).map((g) => g.key)).toEqual(['report', 'split', 'slip', 'voids', 'cash', 'exceptions', 'deliveries']);
+    expect(gate(pos, 'report').label).toBe('Sales report in');
+    expect(gate(pos, 'split').label).toBe('Payments add up to net sales');
+    expect(gate(pos, 'slip').label).toBe('Card slip matches the POS card total');
+    expect(failing(pos)).toEqual([]);
+  });
+});

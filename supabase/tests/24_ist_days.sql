@@ -20,7 +20,7 @@ begin
   raise notice 'PASS  %', p_label;
 end $$;
 
--- A fresh business (Slack off, as a new business starts) with one outlet, an owner and a GM, so nothing else is in the way.
+-- A fresh business with one outlet, an owner and a GM, so nothing else is in the way.
 create temp table w (business uuid, outlet uuid, owner uuid, gm uuid);
 insert into w select gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid();
 insert into public.businesses (id, name) select business, 'India time business' from w;
@@ -61,8 +61,6 @@ select pg_temp.is('the day takes entries again', public.day_accepts_entries((sel
 select pg_temp.is('the GM is told who reopened it and until when, in India time',
   (select string_agg(n.body, ' | ') from public.notifications n, w where n.outlet_id = w.outlet and n.person_id = w.gm and n.title like 'Day unlocked%'),
   'Asha reopened it until 11:00 am Wed 9 Dec: Late bill found in the office');
-select pg_temp.is('this business has Slack off, so nothing waits for Slack',
-  (select count(*)::text from public.slack_outbox s, w where s.outlet_id = w.outlet), '0');
 select pg_temp.is('the unlock is logged against its business and outlet',
   (select string_agg((a.business_id = w.business)::text || ',' || (a.outlet_id = w.outlet)::text, ' ')
      from public.audit_log a, w where a.action = 'unlock_day' and a.actor = w.owner), 'true,true');

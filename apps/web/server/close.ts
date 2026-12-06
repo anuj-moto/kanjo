@@ -23,32 +23,56 @@ export interface DayClose {
   cash_approved_by: string | null; closed_by: string | null; closed_at: string | null; seal: string | null; clean: boolean | null; settled_at: string | null;
 }
 export interface PosReport {
-  id: number; business_date: string; source: 'paste' | 'typed' | 'email' | 'upload'; raw_text: string | null; parser_version: string | null;
+  id: number; business_date: string; source: 'paste' | 'typed' | 'email' | 'upload' | 'tables'; raw_text: string | null; parser_version: string | null;
   file_path: string | null; file_mime: string | null;
   gross_kobo: number; discounts_kobo: number; taxes_kobo: number; covers: number | null; bills: number | null;
   card_kobo: number; cash_kobo: number; transfer_kobo: number; guest_credit_kobo: number; created_by: string; created_at: string;
   gross_read: GrossReading | null; round_off_kobo: number; // gross_kobo is in the including-tax form, round-off in it
+  // Built from a floor outlet's bills (source 'tables'): taxes_kobo is then GST only, the service charge and the tips are
+  // apart (card, cash and transfer include the tips). 0 on any other report, whose taxes_kobo is GST and service together.
+  service_charge_kobo: number; tips_kobo: number;
+}
+/** A floor outlet's day from its paid bills (the database's tables_day_summary): what its report is built from. */
+export interface TablesDay {
+  outlet_id: string; business_date: string; bills: number; covers: number; dishes: number; discounts: number; service: number;
+  cgst: number; sgst: number; taxes: number; gross: number; tips: number; card: number; cash: number; transfer: number;
+  open_tables: number; open_labels: string[]; last_paid_at: string | null;
 }
 export interface VoidRow { id: number; line_no: number; item: string; amount_kobo: number; void_reasons: { reason: string; given_by: string } | null }
 export interface StaffEntry { id: number; memo: string; posted_by: string; posted_at: string; entry_confirmations: { confirmed_by: string } | null; journal_lines: { debit_kobo: number }[] }
 
 const CLOSE_SELECT = 'outlet_id,business_date,report_id,slip_total_kobo,banked_kobo,bank_reference,counted_kobo,expected_kobo,counted_by,counted_at,cash_note,cash_approved_by,closed_by,closed_at,seal,clean,settled_at';
-const REPORT_SELECT = 'id,business_date,source,raw_text,parser_version,file_path,file_mime,gross_kobo,discounts_kobo,taxes_kobo,covers,bills,card_kobo,cash_kobo,transfer_kobo,guest_credit_kobo,created_by,created_at,gross_read,round_off_kobo';
+const REPORT_SELECT = 'id,business_date,source,raw_text,parser_version,file_path,file_mime,gross_kobo,discounts_kobo,taxes_kobo,covers,bills,card_kobo,cash_kobo,transfer_kobo,guest_credit_kobo,created_by,created_at,gross_read,round_off_kobo,service_charge_kobo,tips_kobo';
 
 export const reportFields = (r: PosReport) => ({
   gross: kobo(r.gross_kobo), discounts: kobo(r.discounts_kobo), taxesAndService: kobo(r.taxes_kobo), covers: r.covers, bills: r.bills,
   card: kobo(r.card_kobo), cash: kobo(r.cash_kobo), transfer: kobo(r.transfer_kobo), guestCredit: kobo(r.guest_credit_kobo),
+  service: kobo(r.service_charge_kobo ?? 0), tips: kobo(r.tips_kobo ?? 0),
 });
 
-/** Everything the close screen shows, and the gates the database will check when the GM presses Close. */
-export async function closeState(personId: string, outletId: string, date: string) {
+/**
+ * Whether a report built from the bills still has every bill in it: the same figures the database compares before it
+ * takes the count (tables_report_matches). A paid, reopened or re-paid bill since the build makes it stale.
+ */
+export const reportMatches = (r: PosReport, t: TablesDay) =>
+  r.source === 'tables' && r.business_date === t.business_date && r.bills === t.bills && r.covers === t.covers && r.gross_kobo === t.gross
+  && r.discounts_kobo === t.discounts && r.taxes_kobo === t.taxes && r.service_charge_kobo === t.service && r.tips_kobo === t.tips
+  && r.card_kobo === t.card && r.cash_kobo === t.cash && r.transfer_kobo === t.transfer && r.guest_credit_kobo === 0;
+
+/**
+ * Everything the close screen shows, and the gates the database will check when the GM presses Close. At a floor
+ * outlet (floorOn) the day's paid bills are summed too: the report is built from them, and the count waits for every
+ * table and for a report that has every bill.
+ */
+export async function closeState(personId: string, outletId: string, date: string, floor = false) {
   const who = { personId };
-  const [[close], deliveries, waiting, entries, policy] = await Promise.all([
+  const [[close], deliveries, waiting, entries, policy, tables] = await Promise.all([
     select<DayClose>(who, `day_closes?select=${CLOSE_SELECT}&outlet_id=eq.${outletId}&business_date=eq.${date}`),
     expectedDeliveries(personId, outletId, date),
     select<{ id: number; documents: { business_date: string | null } }>(who, `exceptions?select=id,documents!inner(business_date)&outlet_id=eq.${outletId}&status=eq.open&documents.business_date=eq.${date}`),
     select<StaffEntry>(who, `journal_entries?select=id,memo,posted_by,posted_at,entry_confirmations(confirmed_by),journal_lines(debit_kobo)&outlet_id=eq.${outletId}&business_date=eq.${date}&entry_type=eq.purchase&order=id`),
     activePolicy(outletId, date),
+    floor ? rpc<TablesDay>('service', 'tables_day_summary', { p_outlet: outletId, p_date: date }) : Promise.resolve(null),
   ]);
   const [report, voids] = close?.report_id
     ? await Promise.all([
@@ -58,13 +82,15 @@ export async function closeState(personId: string, outletId: string, date: strin
     : [null, [] as VoidRow[]];
   const counted = close?.counted_kobo !== null && close?.counted_kobo !== undefined;
   const difference = counted && close!.expected_kobo !== null ? close!.counted_kobo! - close!.expected_kobo : null;
+  const stale = !!tables && !!report && !reportMatches(report, tables);
   const gates = closeGates({
     report: report ? reportFields(report) : null, voidsUnexplained: voids.filter((v) => !v.void_reasons).length,
     slipTotal: close?.slip_total_kobo === null || close?.slip_total_kobo === undefined ? null : kobo(close.slip_total_kobo),
     counted, cashDifference: difference, cashNote: !!close?.cash_note, cashApproved: !!close?.cash_approved_by,
     openExceptions: waiting.length, deliveriesOpen: deliveries.filter((d) => d.status === 'expected').length,
+    tables: tables ? { open: tables.open_tables, stale } : null,
   }, policy);
-  return { close: close ?? null, report, voids, deliveries, waiting: waiting.length, entries, difference, gates, policy };
+  return { close: close ?? null, report, voids, deliveries, waiting: waiting.length, entries, difference, gates, policy, tables, stale };
 }
 export type CloseView = Awaited<ReturnType<typeof closeState>>;
 
@@ -141,6 +167,10 @@ export async function saveReport(who: Who, date: string, input: ReportInput, fil
   });
 }
 
+/** A floor outlet's report, built (or built again) from the day's paid bills; until the cash is counted. */
+export const buildReport = (who: Who, date: string) =>
+  act(() => rpc('service', 'build_tables_report', { p_outlet: who.outletId, p_date: date, p_by: who.personId }));
+
 export const explainVoid = (who: Who, voidId: number, reason: string) =>
   reason.trim().length < 3 ? Promise.resolve<ActResult>({ ok: false, message: 'Give the reason in a few words.' })
     : act(() => rpc('service', 'explain_void', { p_void: voidId, p_by: who.personId, p_reason: reason }));
@@ -176,27 +206,58 @@ const wire = (e: { memo: string; ruleVersion: string; lines: { account: string; 
   ({ memo: e.memo, rule_version: e.ruleVersion, lines: e.lines.map((l) => ({ account: l.account, debit: l.debit, credit: l.credit, ...(l.supplierId ? { supplier: l.supplierId } : {}) })) });
 
 /** Builds the day's entries from what was recorded and asks the database to close: it checks every gate again first. */
-export async function closeDay(who: Who, date: string): Promise<ActResult> {
+export async function closeDay(who: Who, date: string, floor = false): Promise<ActResult> {
   const [close] = await select<DayClose>('service', `day_closes?select=${CLOSE_SELECT}&outlet_id=eq.${who.outletId}&business_date=eq.${date}`);
-  if (!close?.report_id) return { ok: false, message: 'Enter the sales report first.' };
+  if (!close?.report_id) return { ok: false, message: floor ? 'Build the report from the bills first.' : 'Enter the sales report first.' };
   if (close.counted_kobo === null) return { ok: false, message: 'Count the cash first.' };
   const [r] = await select<PosReport>('service', `pos_reports?select=${REPORT_SELECT}&id=eq.${close.report_id}`);
   const base = { outletId: who.outletId, businessDate: date };
-  let sales;
-  try {
+  // A day with no sales (every figure on the report 0: a quiet night, or a floor day with no paid bills) posts no sales
+  // entry; the banking, any cash difference and the close still go through.
+  const quiet = [r!.gross_kobo, r!.discounts_kobo, r!.taxes_kobo, r!.service_charge_kobo ?? 0, r!.tips_kobo ?? 0,
+    r!.card_kobo, r!.cash_kobo, r!.transfer_kobo, r!.guest_credit_kobo].every((x) => Number(x) === 0);
+  let sales: ReturnType<typeof salesDay> | null = null;
+  if (!quiet) try {
+    // A report built from a floor outlet's bills keeps the service charge (to 4100) and the tips (to 2400) apart; on any
+    // other report both are 0 and the entry is M1's.
     sales = salesDay({ ...base, idempotencyKey: `sales:${who.outletId}:${date}`, gross: kobo(r!.gross_kobo), discounts: kobo(r!.discounts_kobo),
-      taxesAndService: kobo(r!.taxes_kobo), card: kobo(r!.card_kobo), cash: kobo(r!.cash_kobo), transfer: kobo(r!.transfer_kobo), guestCredit: kobo(r!.guest_credit_kobo) });
-  } catch (e) { return { ok: false, message: `${(e as Error).message}. Fix the sales report.` }; }
+      taxesAndService: kobo(r!.taxes_kobo), card: kobo(r!.card_kobo), cash: kobo(r!.cash_kobo), transfer: kobo(r!.transfer_kobo), guestCredit: kobo(r!.guest_credit_kobo),
+      service: kobo(r!.service_charge_kobo ?? 0), tips: kobo(r!.tips_kobo ?? 0) });
+  } catch (e) { return { ok: false, message: `${(e as Error).message}. ${r!.source === 'tables' ? 'Build the report again' : 'Fix the sales report'}.` }; }
   const bank = close.banked_kobo > 0 ? banking({ ...base, idempotencyKey: `banking:${who.outletId}:${date}`, amount: kobo(close.banked_kobo), reference: close.bank_reference ?? 'deposit' }) : null;
   // What should be in the till once the sales and the banking post: the same figure the database works out.
   const expected = await rpc<number>('service', 'expected_cash', { p_outlet: who.outletId, p_date: date });
   const cash = cashCount({ ...base, idempotencyKey: `cash:${who.outletId}:${date}`, expected: kobo(expected), counted: kobo(close.counted_kobo) });
   return act(() => rpc('service', 'close_business_day', {
-    p_outlet: who.outletId, p_date: date, p_by: who.personId, p_sales_entry: wire(sales), p_banking_entry: bank ? wire(bank) : null, p_cash_entry: cash ? wire(cash) : null,
+    p_outlet: who.outletId, p_date: date, p_by: who.personId, p_sales_entry: sales ? wire(sales) : null, p_banking_entry: bank ? wire(bank) : null, p_cash_entry: cash ? wire(cash) : null,
   }));
 }
 
 // ---------------------------------------------------------------- after the close
+
+/**
+ * The tips a floor outlet owes its staff: account 2400's balance (each closed day's tips, less those paid out). Summed
+ * with the service key: a payout is an adjustment entry, which the GM's row-level security doesn't show, so the GM's own
+ * read would leave payouts out. Only the total leaves this function; callers are the outlet's GM or owner (Close).
+ */
+export async function tipsOwed(_personId: string, outletId: string): Promise<number> {
+  const rows = await select<{ debit_kobo: number; credit_kobo: number }>('service',
+    `journal_lines?select=debit_kobo,credit_kobo,journal_entries!inner(outlet_id)&account_code=eq.2400&journal_entries.outlet_id=eq.${outletId}`);
+  return rows.reduce((t, l) => t + l.credit_kobo - l.debit_kobo, 0);
+}
+
+/**
+ * Tips paid to staff from the till, today: the database refuses more than is owed. The key is the form's own, so the
+ * same payout sent twice (a retry after a lost answer) is recorded once.
+ */
+export function payTips(who: Who, amount: string, note: string, key: string): Promise<ActResult> {
+  let k: number;
+  try { k = parseRupees(amount); } catch { return Promise.resolve({ ok: false, message: `The amount "${amount}" is unclear. Type it like 1,500.` }); }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) return Promise.resolve({ ok: false, message: 'Open the form again.' });
+  return act(() => rpc('service', 'pay_out_tips', {
+    p_outlet: who.outletId, p_by: who.personId, p_date: today(), p_amount_kobo: k, p_note: note, p_key: key,
+  }));
+}
 
 export interface Unsettled { business_date: string; card_kobo: number; closed_at: string }
 /** Closed days whose card sales still wait for the card settlement. */

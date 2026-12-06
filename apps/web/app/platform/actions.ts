@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { SignInResult } from '@/server/auth';
 import {
-  addBusinessOutlet, createBusiness, newOwnerPin, saveSettings, setBusinessStatus, type Created, type Done, type NewPin,
+  addBusinessOutlet, createBusiness, newOwnerPin, saveSettings, setBusinessStatus, setOutletSalesSource, type Created, type Done, type NewPin,
 } from '@/server/platform/businesses';
 import { endPlatformSession, requirePlatformAdmin, signInPlatform } from '@/server/platform/session';
 
@@ -52,6 +52,14 @@ export async function saveSettingsAction(_prev: Done | null, formData: FormData)
 export async function addOutletAction(_prev: Done | null, formData: FormData): Promise<Done> {
   await requirePlatformAdmin();
   const r = await addBusinessOutlet(field(formData, 'business'), field(formData, 'name'));
+  if (r.ok) revalidatePath('/platform', 'layout');
+  return r;
+}
+
+/** Where an outlet's sales come from: another POS, or its own tables (the floor). */
+export async function setSalesSourceAction(outletId: string, source: string): Promise<Done> {
+  await requirePlatformAdmin();
+  const r = await setOutletSalesSource(outletId, source);
   if (r.ok) revalidatePath('/platform', 'layout');
   return r;
 }

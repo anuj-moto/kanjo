@@ -1,6 +1,6 @@
 import { countryOf, makePin, normalizePhone, pinProblem } from '@ki/core';
 import { clock } from '../components/ki/format';
-import { ACCOUNT_HOME, ACCOUNT_LABEL, type AccountType } from '../lib/account-types';
+import { ACCOUNT_HOME, ACCOUNT_LABEL, staffHome, type AccountType } from '../lib/account-types';
 import { OWNERS_SUPPORT } from '../lib/brand';
 import { today, withinDates, type AccessDates } from './dates';
 import { DbError, rpc, select } from './db';
@@ -30,21 +30,24 @@ export async function signInWithPin(phoneTyped: string, pin: string, country = '
     return wrong;
   }
   let outletId: string | undefined;
+  let home = type ? ACCOUNT_HOME[type] : '/';
   if (type) {
     const day = today();
     // Only outlets of the business the database signed them in to.
     const inBusiness = r.business_id ? `&outlets.business_id=eq.${encodeURIComponent(r.business_id)}` : '';
     // `!inner`: every row comes with its outlet, and only outlets of that business when it is known.
-    const rows = await select<AccessDates & { outlet_id: string; outlets: { name: string; business_id: string } }>(
-      'service', `memberships?select=outlet_id,active_from,active_to,ended_at,outlets!inner(name,business_id)&person_id=eq.${r.person_id}&role=eq.${type}${inBusiness}`);
+    const rows = await select<AccessDates & { outlet_id: string; duties: string[]; outlets: { name: string; business_id: string; sales_source: string } }>(
+      'service', `memberships?select=outlet_id,duties,active_from,active_to,ended_at,outlets!inner(name,business_id,sales_source)&person_id=eq.${r.person_id}&role=eq.${type}${inBusiness}`);
     const held = rows
       .filter((m) => withinDates(m, day))
       .sort((a, b) => a.outlets.name.localeCompare(b.outlets.name));
     if (!held.length) return { ok: false, message: `This number isn’t set up as ${ACCOUNT_LABEL[type]}. Pick the account type that matches your access.` };
     outletId = held[0]!.outlet_id;
+    // Staff at an outlet that runs tables open where their duty is: a waiter on the Floor, a cook at the Station.
+    if (type === 'staff') home = staffHome(held[0]!.duties, held[0]!.outlets.sales_source);
   }
   await startSession(r.person_id!, null, { type: type ?? undefined, outletId });
-  return { ok: true, mustChangePin: !!r.temporary, home: type ? ACCOUNT_HOME[type] : '/' };
+  return { ok: true, mustChangePin: !!r.temporary, home };
 }
 
 export type ActResult = { ok: true } | { ok: false; message: string };

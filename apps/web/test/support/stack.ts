@@ -8,9 +8,12 @@ import path from 'node:path';
 export const ROOT = path.resolve(fileURLToPath(new URL('../../../../', import.meta.url)));
 export const WORKDIR = path.join(ROOT, 'supabase/test-stack');
 export const DB_CONTAINER = 'supabase_db_kanjo-test'; // project_id in supabase/test-stack/supabase/config.toml
+export const GATEWAY_CONTAINER = 'supabase_kong_kanjo-test';
+export const REALTIME_CONTAINER = 'supabase_realtime_kanjo-test';
 export const API_URL = 'http://127.0.0.1:55321';
-// Only what the app uses: the database, its REST interface, storage, and the gateway in front of them.
-const EXCLUDE = 'realtime,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,studio,postgres-meta';
+// Only what the app uses: the database, its REST interface, storage, Realtime (the floor's live updates, for the live
+// browser run) and the gateway in front of them.
+const EXCLUDE = 'imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,studio,postgres-meta';
 
 const cli = (args: string[]) => execFileSync('supabase', [...args, '--workdir', WORKDIR], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -22,29 +25,58 @@ export const TEST_SECRETS = {
   POSTMARK_INBOUND_USER: 'postmark',
   POSTMARK_INBOUND_PASSWORD: 'ki-test-postmark-password',
   POS_REPORT_SENDERS: 'reports@pos.test',
-  SLACK_SIGNING_SECRET: 'ki-test-slack-signing-secret',
-  SLACK_BOT_TOKEN: 'xoxb-ki-test',
-  KI_TEST_CHANNELS: 'C_TEST',
-  KI_ALERT_CHANNEL: 'C_ALERT',
   ANTHROPIC_API_KEY: 'ki-test-key', // only ever sent to the fake Claude server the tests start
 } as const;
 
-export function running(): boolean {
+/** Whether one of the test stack's containers is running (only ever a kanjo-test name). */
+export function up(container: string): boolean {
+  if (!/^supabase_[a-z_]+_kanjo-test$/.test(container)) throw new Error(`Not a test stack container: ${container}`);
   try {
-    return execFileSync('docker', ['inspect', '-f', '{{.State.Running}}', DB_CONTAINER], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
+    return execFileSync('docker', ['inspect', '-f', '{{.State.Running}}', container], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
   } catch { return false; }
 }
 
-/** Starts the test stack, or resets it to the migrations and seed when it is already up. */
+export const running = () => up(DB_CONTAINER);
+
+/**
+ * Starts the test stack, or resets it to the migrations and seed when it is already up. Before a reset: the gateway is
+ * started again (a killed database-down run leaves it stopped; nothing happens when it runs), and a stack running
+ * without Realtime (started before Realtime was switched on in its config) is stopped and started again with it, so
+ * every run, the live browser run included, has the same stack.
+ */
 export function freshStack() {
-  if (running()) cli(['db', 'reset']);
-  else cli(['start', '-x', EXCLUDE]);
+  // A stack stopped with its data kept starts on its old database, without the migrations added since: reset it too.
+  if (!running()) { cli(['start', '-x', EXCLUDE]); cli(['db', 'reset']); return; }
+  try { execFileSync('docker', ['start', GATEWAY_CONTAINER], { stdio: 'ignore' }); } catch { /* not there: the restart below brings it */ }
+  if (!up(REALTIME_CONTAINER) || !up(GATEWAY_CONTAINER)) {
+    cli(['stop', '--no-backup']);
+    cli(['start', '-x', EXCLUDE]);
+    cli(['db', 'reset']);
+    return;
+  }
+  cli(['db', 'reset']);
+}
+
+/**
+ * Waits until the gateway passes requests through to Realtime (any answer below 500; 502 or 503 while it starts), for
+ * the live browser run, whose first screen gives Realtime only a few seconds to connect. Two good answers in a row,
+ * within 90 seconds.
+ */
+export async function waitForRealtime() {
+  const { SUPABASE_PUBLISHABLE_KEY: key } = stackEnv();
+  const deadline = Date.now() + 90_000;
+  for (let good = 0; good < 2;) {
+    if (Date.now() > deadline) throw new Error(`Realtime on the test stack at ${API_URL}/realtime/v1/ did not come up. Is it enabled in supabase/test-stack/supabase/config.toml?`);
+    const ok = await fetch(`${API_URL}/realtime/v1/`, { headers: { apikey: key } }).then((r) => r.status < 500, () => false);
+    good = ok ? good + 1 : 0;
+    await new Promise((r) => setTimeout(r, ok ? 300 : 1000));
+  }
 }
 
 /**
  * Waits until the stack's REST interface answers a real query again. A reset restarts it and it reloads its schema, and
- * for a few seconds it answers 400s or 503s; a test that starts then fails for no reason of its own (and a Slack send
- * in the background fails silently). Three good answers in a row, within a minute.
+ * for a few seconds it answers 400s or 503s; a test that starts then fails for no reason of its own. Three good answers
+ * in a row, within a minute.
  */
 export async function waitForApi() {
   const { SUPABASE_SECRET_KEY: key } = stackEnv();

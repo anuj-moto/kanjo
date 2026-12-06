@@ -1,5 +1,4 @@
 import { env } from '../lib/env';
-import { afterWrite } from './after-write';
 
 // Reads go to Supabase's REST interface as the person using the app, so row-level security decides what they see.
 // The service key is used only where the database itself requires it: posting through post_entry and the seal check.
@@ -56,12 +55,7 @@ export const insert = (who: Who, table: string, row: Record<string, unknown>, up
     headers: { Prefer: upsertOn ? 'return=minimal,resolution=ignore-duplicates' : 'return=minimal' },
   });
 
-// Slack's own bookkeeping, which must not set off another send.
-const QUIET = new Set(['claim_slack_outbox', 'finish_slack_outbox', 'link_slack_user']);
-
-/** Call a database function. A call with the service key may have raised alerts: they go to Slack after the request. */
+/** Call a database function. */
 export async function rpc<T>(who: Who, fn: string, args: Record<string, unknown>): Promise<T> {
-  const out = await call<T>(who, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
-  if (who === 'service' && !QUIET.has(fn)) afterWrite();
-  return out;
+  return call<T>(who, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
 }

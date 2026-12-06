@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 
-/** Phase 0 diagnostic: with the admin token, checks the app reaches the database, Claude and Slack. */
+/** Phase 0 diagnostic: with the admin token, checks the app reaches the database and Claude. */
 export default function Home() {
   const [token, setToken] = useState('');
   const [out, setOut] = useState('');
@@ -25,7 +25,7 @@ export default function Home() {
     <main className="mx-auto max-w-lg px-5 pt-[14vh] pb-12">
       <KiMark size="lg" />
       <h1 className="mt-6 text-[1.75rem] leading-9 font-semibold tracking-[-0.025em]">{PRODUCT_NAME}</h1>
-      <p className="mt-1.5 text-muted-foreground">Phase 0 check: app → database → Claude → Slack.</p>
+      <p className="mt-1.5 text-muted-foreground">Phase 0 check: app → database → Claude.</p>
       <div className="mt-6">
         <Label htmlFor="token" className="sr-only">Admin token</Label>
         <Input id="token" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Admin token" type="password" />

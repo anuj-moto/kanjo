@@ -87,24 +87,38 @@ export function cost(i: Base & { head: CostHead; what: string; amount: Kobo; pai
 }
 
 /**
- * A sales day from the POS report. Guests paid gross − discounts, split by payment type: gross is in the including-tax
- * form, with any round-off in it (readGross puts a report's gross in that form when it is saved).
- * GST, VAT and service charge inside gross go to 2300 (GST and VAT payable); service charge moves to its own account in
- * the next release.
+ * A sales day, from the POS report or (at a floor outlet) from the day's paid bills. Guests paid gross − discounts,
+ * plus any tips, split by payment type: gross is in the including-tax form, with any round-off in it (readGross puts a
+ * report's gross in that form when it is saved).
+ * `taxesAndService` inside gross go to 2300 (GST and VAT payable): for a POS report that is GST and any service charge
+ * together, as M1 posted it. A floor outlet's bills keep the service charge apart: `service` goes to 4100 (service
+ * charge income), and `tips`, paid on top of the bills, to 2400 (tips owed to staff). Both default to 0, so a POS
+ * report's entry is unchanged.
  */
-export function salesDay(i: Base & { gross: Kobo; discounts: Kobo; taxesAndService: Kobo; card: Kobo; cash: Kobo; transfer: Kobo; guestCredit: Kobo }): Entry {
+export function salesDay(i: Base & {
+  gross: Kobo; discounts: Kobo; taxesAndService: Kobo; card: Kobo; cash: Kobo; transfer: Kobo; guestCredit: Kobo;
+  service?: Kobo; tips?: Kobo;
+}): Entry {
+  const service = i.service ?? ZERO;
+  const tips = i.tips ?? ZERO;
+  if (service < 0) throw new Error('Service charge can\'t be negative');
+  if (tips < 0) throw new Error('Tips can\'t be negative');
   const paid = sum([i.card, i.cash, i.transfer, i.guestCredit]);
   const net = kobo(i.gross - i.discounts);
-  if (paid !== net) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net}`);
-  if (i.taxesAndService < 0 || i.taxesAndService > i.gross) throw new Error('Taxes and service charge must be between zero and gross');
+  if (tips > 0) {
+    if (paid !== net + tips) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net} plus tips ${tips}`);
+  } else if (paid !== net) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net}`);
+  if (i.taxesAndService < 0 || i.taxesAndService + service > i.gross) throw new Error('Taxes and service charge must be between zero and gross');
   const lines: Line[] = [];
   if (i.card > 0) lines.push(dr('1010', i.card));
   if (i.cash > 0) lines.push(dr('1000', i.cash));
   if (i.transfer > 0) lines.push(dr('1020', i.transfer));
   if (i.guestCredit > 0) lines.push(dr('1100', i.guestCredit));
   if (i.discounts > 0) lines.push(dr('4900', i.discounts));
-  lines.push(cr('4000', kobo(i.gross - i.taxesAndService)));
+  lines.push(cr('4000', kobo(i.gross - i.taxesAndService - service)));
   if (i.taxesAndService > 0) lines.push(cr('2300', i.taxesAndService));
+  if (service > 0) lines.push(cr('4100', service));
+  if (tips > 0) lines.push(cr('2400', tips));
   return make(i, 'sales', `Sales, ${i.businessDate}`, lines);
 }
 

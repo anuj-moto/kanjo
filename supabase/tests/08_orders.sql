@@ -18,7 +18,7 @@ begin
 end $$;
 
 -- The chef orders at the test outlet; a second supplier there to order from by mistake.
-insert into public.people (id, display_name, slack_user_id) values ('aaaaaaaa-0000-0000-0000-000000000006', 'Head chef', 'U_CHEF') on conflict do nothing;
+insert into public.people (id, display_name) values ('aaaaaaaa-0000-0000-0000-000000000006', 'Head chef') on conflict do nothing;
 insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
   ('aaaaaaaa-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'staff', '{ordering}', date '2025-10-01') on conflict do nothing;
 insert into public.suppliers (id, outlet_id, name) values ('bbbbbbbb-0000-0000-0000-000000000106', '22222222-2222-2222-2222-222222222222', 'Second test supplier') on conflict do nothing;

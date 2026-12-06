@@ -66,7 +66,8 @@ export function dayFigures(es: Entry[]): DayFigures {
   }
   const s = lines(es, 'sales');
   const sales = s.length ? {
-    net: total(s, (c) => c === '4000' || c === '2300', 'credit_kobo') - total(s, (c) => c === '4900', 'debit_kobo'),
+    // Gross less discounts: sales, GST and (a floor outlet's, kept apart) service charge, never the tips owed to staff (2400).
+    net: total(s, (c) => c === '4000' || c === '2300' || c === '4100', 'credit_kobo') - total(s, (c) => c === '4900', 'debit_kobo'),
     discounts: total(s, (c) => c === '4900', 'debit_kobo'),
     card: total(s, (c) => c === '1010', 'debit_kobo'),
   } : null;

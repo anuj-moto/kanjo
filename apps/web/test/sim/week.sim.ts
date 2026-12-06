@@ -2,14 +2,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHmac, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ASSISTANT_NAME, DEFAULT_POLICY, formatRupees, makePin, moneyParts, parsePosText } from '@ki/core';
+import { ASSISTANT_NAME, DEFAULT_POLICY, formatRupees, makePin, moneyParts, parsePosText, type PaymentMethod } from '@ki/core';
 import { claude } from '../support/setup';
 import { as, settle } from '../support/next';
 import { psql } from '../support/stack';
 import { serviceRpc, serviceSelect } from '../support/rest';
 import { detailsFor, startBill, totalOf } from '../support/bills';
 import { photo } from '../support/photos';
-import type { Person, RoleKey } from '../support/world';
+import type { FloorRoleKey, Person, RoleKey } from '../support/world';
+import { askForBill, order as guestOrder, phone as guestPhone, type Answer, type Phone } from '../support/guest';
 import { submitBill } from '@/app/(app)/receive/actions';
 import { decideOrder, didntCome, placeOrders, sentToSupplier } from '@/app/(app)/orders/actions';
 import { resolveException } from '@/app/(app)/exceptions/actions';
@@ -17,7 +18,7 @@ import { sendCost, sendRequest } from '@/app/(app)/record/actions';
 import { decideRequest, markRequestDone } from '@/app/(app)/requests/actions';
 import { judgeCost } from '@/app/(app)/costs/actions';
 import { paySupplier } from '@/app/(app)/payments/actions';
-import { approveCashDifference, closeTheDay, enterSettlement, giveVoidReason, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
+import { approveCashDifference, buildSalesReport, closeTheDay, enterSettlement, giveVoidReason, payOutTips, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
 import { unlockTheDay } from '@/app/(app)/today/actions';
 import { endAccess, newPerson, setPinFor } from '@/app/(app)/people/actions';
 import { signInWithPin } from '@/server/auth';
@@ -28,12 +29,22 @@ import { proposeLimits, signLimits } from '@/app/(app)/limits/actions';
 import { decide, propose } from '@/app/(app)/adjustments/actions';
 import { matchStatementLine, pasteStatement, saveBankBalance, saveSupplierStatement } from '@/app/(app)/reconcile/actions';
 import { POST as askRoute } from '@/app/(app)/ask/route';
-import { closeState } from '@/server/close';
+import { closeState, tipsOwed, type TablesDay } from '@/server/close';
 import { dues } from '@/server/payments';
 import { dayStatus, seal, supplierBalances, trialBalance } from '@/server/books';
 import { bankView } from '@/server/accountant';
 import { activity } from '@/server/people';
 import { notices } from '@/server/notifications';
+import { saveCategoryAction, saveDishAction, saveGuestPageAction, saveStationAction } from '@/app/(app)/menu/actions';
+import { saveTableAction } from '@/app/(app)/tables/actions';
+import {
+  acceptGuestOrder, askDiscount, cancelDishes, decideApproval, declineGuestOrder, markServed, payBill, reopenPaidBill, sendStaffOrder, voidDishes,
+} from '@/app/(app)/floor/actions';
+import { markDish, moveTicket } from '@/app/(app)/station/actions';
+import { GET as floorFeedRoute } from '@/app/(app)/floor/feed/route';
+import { GET as stationFeedRoute } from '@/app/(app)/station/feed/route';
+import { categoriesAt, dishesAt, stationsAt } from '@/server/menu';
+import type { Board, OrderLineInput, PaymentPart, StationBoard, VisitDetail } from '@/server/floor';
 
 // A simulated trading week at one Indian outlet (Mon 23 to Sun 29 Nov 2026, India time), driven through the app's own
 // server actions as each person, on the isolated test stack. The database clock (ki_now) and the app's clock move
@@ -124,7 +135,7 @@ function clock(date: string, hm: string) {
 /* ------------------------------------------------------------------ the log */
 
 interface Ev {
-  seq: number; day: string; date: string; time: string; role: Role; who: string; action: string; detail: string;
+  seq: number; day: string; date: string; time: string; role: Role | FloorRole | 'guest'; who: string; action: string; detail: string;
   outcome: string; ok: boolean; expected: 'ok' | 'refuse' | 'route'; ms: number; flag?: string;
 }
 const LOG: Ev[] = [];
@@ -193,7 +204,7 @@ function buildOutlet() {
   for (const t of TEAM) P[t.key] = { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: (t.key === 'receiver2' ? 'receiver' : t.key) as RoleKey };
   for (const k of SUP_KEYS) S[k] = randomUUID();
   psql(`
-    insert into public.businesses (id, name, state, slack_enabled, pos_email_enabled) values (${q(business)}, ${q(BUSINESS)}, 'Maharashtra', true, true);
+    insert into public.businesses (id, name, state, pos_email_enabled) values (${q(business)}, ${q(BUSINESS)}, 'Maharashtra', true);
     insert into public.outlets (id, name, business_id, city) values (${q(outlet)}, ${q(OUTLET)}, ${q(business)}, 'Mumbai');
     insert into public.people (id, display_name, phone, pin_hash, pin_set_at) values
       ${TEAM.map((t) => `(${q(P[t.key].id)}, ${q(t.name)}, ${q(P[t.key].phone)}, extensions.crypt(${q(P[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
@@ -956,6 +967,717 @@ async function edgeCases(d: number) {
   }
 }
 
+/* ------------------------------------------------------------------ the floor (SIM_FLOOR=1) */
+
+// With SIM_FLOOR=1 the week also runs a second business: a restaurant that runs its own tables (Kanjō M2). Every
+// evening is a dinner service of 60 to 120 covers, seated in up to three waves: guests order from the QR code on their
+// own phones (through the table's route handlers, as the guest page does) or the waiter takes the order; the waiter
+// accepts with the number of guests and declines a prank from an empty table; the kitchen, the tandoor and the bar work
+// their tickets; the waiter serves, cancels a dish before it's started and asks for a void after (the GM approves), and
+// asks for discounts (the GM decides, or the owner over the business's ₹1,000 limit); guests ask for the bill; the
+// waiter takes it in one part or several, cash, card or UPI, with tips. Each night closes from the bills: the report
+// built from them, the card slip, the banking, the blind count, the close. On Wednesday a table is still open at the
+// count and holds it until it pays; on every night but Sunday a table seated after the count belongs to the next day.
+// Tips are shared out from the till as each evening starts. At the end: the tips owed (2400) are the tips taken less
+// those paid out, and the outlet's invoice numbers run 1, 2, 3… without a gap in the financial year.
+// The floor draws its own random numbers, so the first outlet's week is the same with it or without it.
+
+const FLOOR = process.env.SIM_FLOOR === '1';
+const previousLive = process.env.KI_LIVE;
+
+let fseed = (Number(process.env.SIM_SEED ?? 20261123) ^ 0x2f1007) | 0;
+const frand = () => { fseed |= 0; fseed = (fseed + 0x6D2B79F5) | 0; let t = Math.imul(fseed ^ (fseed >>> 15), 1 | fseed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const fint = (a: number, b: number) => a + Math.floor(frand() * (b - a + 1));
+const fpick = <T,>(xs: readonly T[]) => xs[Math.floor(frand() * xs.length)]!;
+
+const FLOOR_BUSINESS = 'Saffron Courtyard Restaurants (week sim)';
+const FLOOR_OUTLET = 'Saffron Courtyard, Bandra (week sim)';
+type FloorRole = 'fowner' | 'faccountant' | 'fgm' | 'waiter' | 'waiter2' | 'cook';
+const FLOOR_TEAM: { key: FloorRole; name: string; role: string; duties: string; is: RoleKey | FloorRoleKey }[] = [
+  { key: 'fowner', name: 'Arjun (owner, Saffron Courtyard)', role: 'owner', duties: '{}', is: 'owner' },
+  { key: 'faccountant', name: 'Lata (accountant, Saffron Courtyard)', role: 'accountant', duties: '{}', is: 'accountant' },
+  { key: 'fgm', name: 'Neha (GM, Saffron Courtyard)', role: 'gm', duties: '{}', is: 'gm' },
+  { key: 'waiter', name: 'Anil (waiter)', role: 'staff', duties: '{service}', is: 'waiter' },
+  { key: 'waiter2', name: 'Farida (waiter)', role: 'staff', duties: '{service}', is: 'waiter' },
+  { key: 'cook', name: 'Rekha (cook)', role: 'staff', duties: '{kitchen}', is: 'cook' },
+];
+const F = {} as Record<FloorRole, Person>;
+let floorOutlet = '';
+let invoiceCode = '';
+
+type Kind = 'starter' | 'main' | 'bread' | 'drink' | 'dessert';
+type StationName = 'Kitchen' | 'Bar' | 'Tandoor';
+// Prices in rupees, preparation in minutes (0: nothing to prepare, so no station and ready the moment it's accepted).
+const FLOOR_MENU: { category: string; kind: Kind; name: string; price: number; prep: number; station: StationName | null; diet: 'veg' | 'non_veg' }[] = [
+  { category: 'Starters', kind: 'starter', name: 'Paneer tikka', price: 290, prep: 12, station: 'Tandoor', diet: 'veg' },
+  { category: 'Starters', kind: 'starter', name: 'Chicken 65', price: 340, prep: 12, station: 'Kitchen', diet: 'non_veg' },
+  { category: 'Starters', kind: 'starter', name: 'Hara bhara kebab', price: 240, prep: 10, station: 'Kitchen', diet: 'veg' },
+  { category: 'Mains', kind: 'main', name: 'Butter chicken', price: 420, prep: 18, station: 'Kitchen', diet: 'non_veg' },
+  { category: 'Mains', kind: 'main', name: 'Paneer butter masala', price: 360, prep: 15, station: 'Kitchen', diet: 'veg' },
+  { category: 'Mains', kind: 'main', name: 'Dal makhani', price: 300, prep: 12, station: 'Kitchen', diet: 'veg' },
+  { category: 'Mains', kind: 'main', name: 'Chicken biryani', price: 450, prep: 20, station: 'Kitchen', diet: 'non_veg' },
+  { category: 'Mains', kind: 'main', name: 'Veg biryani', price: 350, prep: 18, station: 'Kitchen', diet: 'veg' },
+  { category: 'Breads', kind: 'bread', name: 'Butter naan', price: 70, prep: 6, station: 'Tandoor', diet: 'veg' },
+  { category: 'Breads', kind: 'bread', name: 'Garlic naan', price: 90, prep: 6, station: 'Tandoor', diet: 'veg' },
+  { category: 'Breads', kind: 'bread', name: 'Tandoori roti', price: 40, prep: 5, station: 'Tandoor', diet: 'veg' },
+  { category: 'Drinks', kind: 'drink', name: 'Masala chai', price: 60, prep: 5, station: 'Bar', diet: 'veg' },
+  { category: 'Drinks', kind: 'drink', name: 'Sweet lassi', price: 140, prep: 4, station: 'Bar', diet: 'veg' },
+  { category: 'Drinks', kind: 'drink', name: 'Fresh lime soda', price: 120, prep: 0, station: null, diet: 'veg' },
+  { category: 'Drinks', kind: 'drink', name: 'Mineral water', price: 50, prep: 0, station: null, diet: 'veg' },
+  { category: 'Desserts', kind: 'dessert', name: 'Gulab jamun', price: 150, prep: 0, station: null, diet: 'veg' },
+  { category: 'Desserts', kind: 'dessert', name: 'Kulfi', price: 160, prep: 0, station: null, diet: 'veg' },
+];
+const NOTES = ['Less spicy', 'No onion, no garlic', 'Extra butter', 'Make it mild for the child'];
+const DISH_ID: Record<string, string> = {};
+const DISH_NAME: Record<string, string> = {};
+const soldOut = new Set<string>();
+interface FloorTableRow { id: string; label: string; token: string }
+let FT: FloorTableRow[] = [];
+const TABLES = 16;
+/** Parties per wave: tables 1–14; table 15 stays free for the prank and table 16 for the table seated after the count. */
+const WAVE_TABLES = 14;
+const WAVE_AT = ['18:30', '19:40', '20:50'];
+/** The night a table is still open at the count. */
+const OPEN_NIGHT = 2;
+/** Rupees over (+) or short (−) at each night's floor count: −₹700 is over the ₹500 tolerance, so the GM explains it. */
+const FLOOR_COUNT_PLAN = [0, 0, -200, 0, -700, 100, 0];
+
+interface Party { size: number; table: FloorTableRow; guest: boolean; phones: Phone[]; waiter: 'waiter' | 'waiter2'; visit: string | null }
+interface FloorNight {
+  date: string; plannedCovers: number; parties: number; guestOrders: number; staffOrders: number; declined: number; cancelled: number;
+  voids: number; discounts: number; ownerDiscounts: number; bills: number; splits: number; tips: number; payout: number; reopened: number;
+  openAtCount: boolean; lateTable: string | null; closed: boolean; badInvoices: string[]; wrongChange: string[];
+}
+const NIGHTS: FloorNight[] = [];
+/** Every bill paid, by visit: its business day and what was taken (amount and tip, by method). A reopened bill's last payment. */
+const PAID = new Map<string, { date: string; covers: number; tips: number; card: number; cash: number; transfer: number; invoice: string | null }>();
+const PAYOUTS: { date: string; amount: number; key: string }[] = [];
+const FLOOR_CLOSES: Record<string, Partial<TablesDay> & { expected?: number; counted?: number; closed?: boolean; journalOk?: boolean }> = {};
+let night: FloorNight | null = null;
+let heldOpen: Party | null = null;
+/** The table seated after a count: its business day and covers, which that day's bills count on top of its own plan. */
+let carried: { date: string; covers: number } | null = null;
+
+const hmPlus = (base: string, minutes: number) => {
+  const [h, m] = base.split(':').map(Number) as [number, number];
+  const t = h * 60 + m + minutes;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+const tableName = (label: string) => `Table ${label}`;
+/** The financial year an invoice number carries, as `yy-yy` (April to March). */
+const fyOf = (date: string) => {
+  const [y, m] = date.split('-').map(Number) as [number, number];
+  const start = m < 4 ? y - 1 : y;
+  return `${String(start % 100).padStart(2, '0')}-${String((start + 1) % 100).padStart(2, '0')}`;
+};
+const dishes = (lines: { dish_id: string; qty: number }[]) => lines.map((l) => `${l.qty} × ${DISH_NAME[l.dish_id] ?? '?'}`).join(', ');
+const floorProblem = (title: string, detail: string) => finding('high', `Floor: ${title}`, detail);
+
+/** The floor business, its outlet (which runs tables: the database gives it Kitchen and Bar), its team and opening balances. */
+function buildFloorOutlet() {
+  floorOutlet = randomUUID();
+  const business = randomUUID();
+  const used = new Set<string>([COVER.phone, INTRUDER_PHONE, ...Object.values(P).map((p) => p.phone)]);
+  const phone = (): string => {
+    const n = `+91${fint(6, 9)}${String(fint(0, 999_999_999)).padStart(9, '0')}`;
+    if (used.has(n) || n.startsWith('+9198000000')) return phone();
+    used.add(n);
+    return n;
+  };
+  for (const t of FLOOR_TEAM) F[t.key] = { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: t.is };
+  psql(`
+    insert into public.businesses (id, name, legal_name, address, state, gst_rate_bp, service_charge_bp, discount_limit_kobo)
+      values (${q(business)}, ${q(FLOOR_BUSINESS)}, 'Saffron Courtyard Hospitality Private Limited', 'Hill Road, Bandra West, Mumbai 400050', 'Maharashtra', 500, 1000, 100000);
+    insert into public.outlets (id, name, business_id, city, sales_source) values (${q(floorOutlet)}, ${q(FLOOR_OUTLET)}, ${q(business)}, 'Mumbai', 'tables');
+    insert into public.people (id, display_name, phone, pin_hash, pin_set_at) values
+      ${FLOOR_TEAM.map((t) => `(${q(F[t.key].id)}, ${q(t.name)}, ${q(F[t.key].phone)}, extensions.crypt(${q(F[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
+    insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
+      ${FLOOR_TEAM.map((t) => `(${q(F[t.key].id)}, ${q(floorOutlet)}, ${q(t.role)}, ${q(t.duties)}, date '2026-11-01')`).join(',\n      ')};
+    set ki.test_clock = '2026-11-22 20:00+05:30';
+    select public.post_entry(${q(floorOutlet)}, public.business_date_for(public.ki_now()), 'opening', 'Opening balances', ${q(`opening:${floorOutlet}`)},
+      '[{"account":"1000","debit":5000000},{"account":"1020","debit":100000000},{"account":"3900","credit":105000000}]', 'posting-1.0', ${q(F.faccountant.id)});
+    reset ki.test_clock;
+  `);
+}
+
+/* ---------------- the log, for the floor's people and the guests' phones */
+
+async function logged<T>(role: Ev['role'], who: string, action: string, detail: string, run: () => Promise<T>, expected: Ev['expected'],
+  read: (r: T) => { outcome: string; ok: boolean }): Promise<T | undefined> {
+  progress(`  > ${today} ${nowHm} ${who} starts ${action}`);
+  const t0 = performance.now();
+  let r: T | undefined, err: unknown;
+  try { r = await run(); await settle(); } catch (e) { err = e; }
+  const ms = Math.round(performance.now() - t0);
+  const s = err ? { outcome: `ERROR: ${(err as Error).message?.slice(0, 200)}`, ok: false } : read(r as T);
+  const ev: Ev = { seq: LOG.length + 1, day: DAYNAME[dayIx]!, date: today, time: nowHm, role, who, action, detail, outcome: s.outcome, ok: s.ok, expected, ms };
+  if (err) { ev.flag = 'crash'; floorProblem(`${action} threw an error`, `${who} at ${today} ${nowHm}: ${s.outcome}`); }
+  else if (expected === 'refuse' && s.ok) { ev.flag = 'permission'; floorProblem(`${who} was allowed to ${action}`, `Expected a refusal; got: ${s.outcome}`); }
+  else if (expected === 'ok' && !s.ok) { ev.flag = 'refused'; floorProblem(`${action} was refused`, `${who} at ${today} ${nowHm} (${detail}): ${s.outcome}`); }
+  if (ms > 3000) finding('low', `${action} was slow`, `${ms} ms at ${today} ${nowHm}`);
+  LOG.push(ev);
+  progress(`${ev.date} ${ev.time} ${ev.who} | ${ev.action} | ${ev.outcome} | ${ev.ms}ms`);
+  return r;
+}
+/** One of the floor's people acts (their session cookie only). */
+async function fact<T>(who: FloorRole, action: string, detail: string, run: () => Promise<T>, expected: Ev['expected'] = 'ok') {
+  await as(F[who]);
+  return logged(who, F[who].name, action, detail, run, expected, summarize);
+}
+const heard = (a: Answer) => ({
+  outcome: a.status === 200 ? `HTTP 200${typeof a.body?.order_id === 'number' ? `, order #${a.body.order_id}` : ''}` : `HTTP ${a.status}: ${a.body?.error ?? ''}`,
+  ok: a.status === 200,
+});
+/** A guest's phone calls the table's route handlers. */
+const gact = (p: Phone, action: string, detail: string, run: () => Promise<Answer>, expected: Ev['expected'] = 'ok') =>
+  logged('guest', `Guest (${p.label})`, action, detail, run, expected, heard);
+
+/* ---------------- the staff screens' own reads (their feed routes) */
+
+async function floorFeed<T>(who: FloorRole, url: string, route: (r: Request) => Promise<Response>): Promise<T> {
+  await as(F[who]);
+  const res = await route(new Request(`http://localhost:3000${url}`));
+  if (res.status !== 200) throw new Error(`${url} answered ${res.status} for ${F[who].name}`);
+  return (await res.json()) as T;
+}
+const boardAs = (who: FloorRole) => floorFeed<Board>(who, '/floor/feed', floorFeedRoute);
+const visitAs = (who: FloorRole, visit: string) => floorFeed<VisitDetail>(who, `/floor/feed?visit=${visit}`, floorFeedRoute);
+const stationNow = () => floorFeed<StationBoard>('cook', '/station/feed', stationFeedRoute);
+
+/* ---------------- setting up: the owner's menu, stations, tables and guest page, through the owner's own actions */
+
+async function setUpFloor() {
+  clock(WEEK[0]!, '07:00');
+  const form = (entries: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(entries)) f.set(k, v); return f; };
+  await fact('fowner', 'set up the guest page', 'guest ordering on, invoice code SC', () => saveGuestPageAction(form({ guestOrdering: 'yes', brandColour: '#8a3b12', invoiceCode: 'SC' })));
+  await fact('fowner', 'add a station', 'Tandoor', () => saveStationAction({ id: null, name: 'Tandoor', kind: 'kitchen', active: true }));
+  await as(F.fowner);
+  const stations = Object.fromEntries((await stationsAt(F.fowner.id, floorOutlet)).map((s) => [s.name, s.id]));
+  for (const c of [...new Set(FLOOR_MENU.map((m) => m.category))]) await fact('fowner', 'add a menu category', c, () => saveCategoryAction({ id: null, name: c, active: true }));
+  await as(F.fowner);
+  const categories = Object.fromEntries((await categoriesAt(F.fowner.id, floorOutlet)).map((c) => [c.name, c.id]));
+  for (const m of FLOOR_MENU) {
+    await fact('fowner', 'add a dish', `${m.name}, ₹${m.price}, ${m.prep} min${m.station ? `, ${m.station}` : ''}`, () => saveDishAction(form({
+      id: '', categoryId: categories[m.category]!, name: m.name, description: '', price: String(m.price), prepMinutes: String(m.prep),
+      stationId: m.station ? stations[m.station]! : '', diet: m.diet, active: 'yes',
+    })));
+  }
+  await as(F.fowner);
+  for (const d of await dishesAt(F.fowner.id, floorOutlet)) { DISH_ID[d.name] = d.id; DISH_NAME[d.id] = d.name; }
+  for (let n = 1; n <= TABLES; n++) {
+    const seats = n <= 4 ? '2' : n <= 12 ? '4' : '6';
+    await fact('fowner', 'add a table', `Table ${n}, ${seats} seats`, () => saveTableAction({ id: null, label: String(n), seats, active: true }));
+  }
+  // The tables' QR codes, as printed (read with the service key, as the printed codes hold them).
+  const rows = await serviceSelect<FloorTableRow>(`dining_tables?select=id,label,token&outlet_id=eq.${floorOutlet}`);
+  FT = rows.sort((a, b) => Number(a.label) - Number(b.label));
+  const [settings] = await serviceSelect<{ invoice_code: string }>(`floor_settings?select=invoice_code&outlet_id=eq.${floorOutlet}`);
+  invoiceCode = settings?.invoice_code ?? '';
+  expectThat('Floor: the owner set up the menu, the stations and the tables', FLOOR_MENU.every((m) => DISH_ID[m.name]) && FT.length === TABLES && invoiceCode === 'SC',
+    `${Object.keys(DISH_ID).length} dishes, ${FT.length} tables, invoice code ${invoiceCode}`);
+}
+
+/* ---------------- a night's service */
+
+const SIZES = [1, 2, 2, 2, 2, 3, 3, 4, 4, 4, 5, 6];
+/** Party sizes adding up to the night's covers, in at most three waves of tables. */
+function seatPlan(target: number): number[] {
+  const sizes: number[] = [];
+  let covers = 0;
+  while (covers < target && sizes.length < WAVE_TABLES * WAVE_AT.length) {
+    const s = Math.min(fpick(SIZES), target - covers);
+    sizes.push(s);
+    covers += s;
+  }
+  for (let i = 0; covers < target && i < sizes.length; i++) { const add = Math.min(6 - sizes[i]!, target - covers); sizes[i] = sizes[i]! + add; covers += add; }
+  return sizes;
+}
+
+/** What a party orders: round 1 starters, mains, breads and drinks; round 2 desserts and more drinks. */
+function linesFor(size: number, round: 1 | 2): OrderLineInput[] {
+  const want = new Map<string, number>();
+  const add = (kind: Kind, n: number) => {
+    const choices = FLOOR_MENU.filter((m) => m.kind === kind && !soldOut.has(m.name));
+    for (let i = 0; i < n; i++) { const m = fpick(choices); want.set(m.name, (want.get(m.name) ?? 0) + 1); }
+  };
+  if (round === 1) { add('starter', Math.floor(size / 2)); add('main', Math.max(1, Math.ceil(size * 0.7))); add('bread', size); add('drink', fint(1, size)); }
+  else { if (frand() < 0.6) add('dessert', fint(1, size)); add('drink', fint(1, Math.max(1, Math.ceil(size / 2)))); }
+  return [...want].map(([name, qty]) => ({ dish_id: DISH_ID[name]!, qty, note: frand() < 0.06 ? fpick(NOTES) : null }));
+}
+
+/** How a bill is paid: mostly in one go (card, UPI or cash), sometimes split two or three ways; tips now and then. */
+function partsFor(total: number): { parts: PaymentPart[]; split: boolean } {
+  const tens = (k: number) => Math.round(k / 1000) * 1000;
+  const tipFor = (method: PaymentMethod, amount: number) => {
+    const r = frand();
+    if (method === 'card' && r < 0.35) return Math.max(2000, tens(amount * (0.05 + frand() * 0.05)));
+    if (method === 'upi_transfer' && r < 0.12) return fint(2, 10) * 1000;
+    if (method === 'cash' && r < 0.4) return fint(1, 10) * 1000;
+    return 0;
+  };
+  // Cash: the exact money, or the next ₹500 note with change to give back.
+  const given = (amount: number, tip: number) => (frand() < 0.3 ? null : Math.ceil((amount + tip) / 50_000) * 50_000);
+  const part = (method: PaymentMethod, amount: number): PaymentPart => {
+    const tip = tipFor(method, amount);
+    return { method, amount_kobo: amount, tip_kobo: tip, tendered_kobo: method === 'cash' ? given(amount, tip) : null };
+  };
+  if (total < 60_000 || frand() < 0.72) return { parts: [part(fpick(['card', 'card', 'upi_transfer', 'upi_transfer', 'upi_transfer', 'cash'] as PaymentMethod[]), total)], split: false };
+  const methods: PaymentMethod[] = frand() < 0.35 ? ['upi_transfer', 'cash', 'card'] : fpick([['upi_transfer', 'cash'], ['card', 'upi_transfer'], ['card', 'cash']] as PaymentMethod[][]);
+  const share = Math.floor(total / methods.length / 1000) * 1000; // ₹10 shares; the last part takes the rest
+  return { parts: methods.map((m, i) => part(m, i < methods.length - 1 ? share : total - share * (methods.length - 1))), split: true };
+}
+const described = (parts: PaymentPart[]) => parts.map((p) => `${p.method === 'upi_transfer' ? 'UPI' : p.method} ${formatRupees(p.amount_kobo)}${p.tip_kobo ? ` + ${formatRupees(p.tip_kobo)} tip` : ''}${p.tendered_kobo ? ` (${formatRupees(p.tendered_kobo)} given)` : ''}`).join(' + ');
+
+/** Records a payment that went through, and checks its invoice number and change. */
+function recordPaid(d: VisitDetail, parts: PaymentPart[], r: { invoice_no: string | null; change_kobo: number | null }, split: boolean) {
+  const by = (m: PaymentMethod) => parts.filter((p) => p.method === m).reduce((t, p) => t + p.amount_kobo + p.tip_kobo, 0);
+  const tips = parts.reduce((t, p) => t + p.tip_kobo, 0);
+  PAID.set(d.visit.id, { date: d.visit.business_date, covers: d.visit.covers ?? 0, tips, card: by('card'), cash: by('cash'), transfer: by('upi_transfer'), invoice: r.invoice_no });
+  if (!night) return;
+  night.bills++;
+  night.tips += tips;
+  if (split) night.splits++;
+  if (!r.invoice_no || !new RegExp(`^${invoiceCode}/${fyOf(d.visit.business_date)}/\\d{6}$`).test(r.invoice_no)) night.badInvoices.push(`${tableName(d.visit.tableLabel)}: ${r.invoice_no}`);
+  const change = parts.reduce((t, p) => t + (p.tendered_kobo === null ? 0 : p.tendered_kobo - p.amount_kobo - p.tip_kobo), 0);
+  if ((r.change_kobo ?? 0) !== change) night.wrongChange.push(`${tableName(d.visit.tableLabel)}: ${r.change_kobo} for ${change}`);
+}
+
+/** The waiters accept what's waiting (with the number of guests at a table with no bill yet) and decline the prank. */
+async function acceptWaiting(parties: Party[], prank: number | null) {
+  const b = await boardAs('waiter');
+  for (const o of b.orders) {
+    const p = parties.find((x) => x.table.id === o.tableId);
+    if (o.id === prank || !p) {
+      const r = await fact('waiter', 'decline a guest order', `${tableName(o.tableLabel)}: nobody is seated there`, () => declineGuestOrder(o.id, 'Nobody is seated at this table'));
+      if (r?.ok && night) night.declined++;
+      continue;
+    }
+    const r = await fact(p.waiter, 'accept a guest order', `${tableName(o.tableLabel)}${o.hasVisit ? '' : `, ${p.size} guests`}`, () => acceptGuestOrder(o.id, o.hasVisit ? null : p.size));
+    if (r?.ok) p.visit = r.visit_id;
+  }
+}
+
+/** The cook works every ticket at every station: Start the new ones, or mark the started ones ready. */
+async function cookAll(to: 'preparing' | 'ready') {
+  const s = await stationNow();
+  const name = new Map(s.stations.map((x) => [x.id, x.name]));
+  for (const t of s.tickets.filter((x) => x.status === (to === 'preparing' ? 'new' : 'preparing'))) {
+    await fact('cook', to === 'preparing' ? 'start a ticket' : 'mark a ticket ready', `${name.get(t.stationId) ?? '?'}: ${tableName(t.tableLabel)}`, () => moveTicket(t.id, to));
+  }
+}
+
+/** The waiters take out everything ready and mark it served. */
+async function serveReady(parties: Party[]) {
+  const b = await boardAs('waiter');
+  for (const r of b.ready) {
+    const who = parties.find((p) => p.visit === r.visitId)?.waiter ?? 'waiter';
+    await fact(who, 'mark served', `${tableName(r.tableLabel)}: ${r.ids.length} dish(es)`, () => markServed(r.ids));
+  }
+}
+
+/** A dish the guests changed their mind about before the kitchen started it: cancelled. */
+async function cancelOne(parties: Party[]) {
+  for (const p of parties.filter((x) => x.visit)) {
+    const d = await visitAs(p.waiter, p.visit!);
+    // A dish on a ticket with another dish on it, so the ticket still goes to the station.
+    const line = d.lines.find((l) => l.status === 'new' && l.ticket_id && d.lines.some((o) => o.id !== l.id && o.ticket_id === l.ticket_id && o.status === 'new'));
+    if (!line) continue;
+    const r = await fact(p.waiter, 'cancel a dish before the kitchen starts it', `${tableName(d.visit.tableLabel)}: ${line.name}`, () => cancelDishes([line.id], 'The guest changed their mind'));
+    if (r?.ok && night) night.cancelled++;
+    return;
+  }
+}
+
+/** A dish sent back after the kitchen started it: the waiter asks for the void, the GM approves it. */
+async function voidOne(parties: Party[]) {
+  for (const p of parties.filter((x) => x.visit)) {
+    const d = await visitAs(p.waiter, p.visit!);
+    // A dish on a ticket with another dish still cooking, so the ticket carries on.
+    const line = d.lines.find((l) => l.status === 'preparing' && d.lines.some((o) => o.id !== l.id && o.ticket_id === l.ticket_id && o.status === 'preparing'));
+    if (!line) continue;
+    const asked = await fact(p.waiter, 'ask for a void', `${tableName(d.visit.tableLabel)}: ${line.name}`, () => voidDishes([line.id], 'The guest found it too spicy'));
+    if (!asked?.ok) return;
+    if (asked.approved) { floorProblem('A void after the kitchen started went through without the GM', `${tableName(d.visit.tableLabel)}: ${line.name}`); return; }
+    const pending = (await boardAs('fgm')).voids.find((v) => v.visitId === p.visit);
+    if (!pending) { floorProblem('A void asked for is not on the GM\'s board', `${tableName(d.visit.tableLabel)}: ${line.name}`); return; }
+    const r = await fact('fgm', 'approve a void', `${tableName(d.visit.tableLabel)}: ${line.name}`, () => decideApproval('void', pending.id, true, 'Sent back to the kitchen'));
+    if (r?.ok && night) night.voids++;
+    return;
+  }
+}
+
+/** A discount: on one dish or the whole bill, decided by the GM, or by the owner when it's over the business's limit. */
+async function discountOne(parties: Party[], overLimit: boolean) {
+  const open = parties.filter((x) => x.visit);
+  if (!open.length) return;
+  const details: VisitDetail[] = [];
+  for (const p of open) details.push(await visitAs(p.waiter, p.visit!));
+  const d = overLimit ? details.reduce((a, b) => ((b.bill?.dishes_kobo ?? 0) > (a.bill?.dishes_kobo ?? 0) ? b : a)) : fpick(details);
+  const p = open.find((x) => x.visit === d.visit.id)!;
+  const dishesKobo = d.bill?.dishes_kobo ?? 0;
+  let line: number | null = null;
+  let amount: number;
+  let reason: string;
+  if (overLimit) {
+    amount = 120_000; // ₹1,200, over the ₹1,000 limit
+    reason = 'Regular guests, a birthday dinner';
+    if (dishesKobo < amount + 10_000) { finding('low', 'Floor: no bill big enough for the owner\'s discount tonight', `largest ${formatRupees(dishesKobo)}`); return; }
+  } else {
+    const served = d.lines.filter((l) => l.status === 'served' && l.price_kobo >= 10_000 && !l.discountWaiting);
+    if (served.length > 0 && frand() < 0.6) {
+      const l = fpick(served);
+      line = l.id;
+      amount = Math.min(l.price_kobo, fint(5, 15) * 1000);
+      reason = 'The dish came out late';
+    } else {
+      amount = Math.min(90_000, Math.floor((dishesKobo * 0.1) / 1000) * 1000);
+      reason = 'Ten percent off for regulars';
+    }
+    if (amount <= 0) return;
+  }
+  const asked = await fact(p.waiter, 'ask for a discount', `${tableName(d.visit.tableLabel)}: ${formatRupees(amount)} off ${line ? 'a dish' : 'the bill'}`, () => askDiscount(d.visit.id, line, amount, reason));
+  if (!asked?.ok) return;
+  const pending = (await boardAs('fgm')).discounts.find((x) => x.visitId === d.visit.id);
+  if (!pending) { floorProblem('A discount asked for is not on the GM\'s board', `${tableName(d.visit.tableLabel)}: ${formatRupees(amount)}`); return; }
+  if (pending.needsOwner !== overLimit) floorProblem('A discount went to the wrong person to decide', `${formatRupees(amount)}: needs the owner ${pending.needsOwner}`);
+  if (pending.needsOwner) {
+    await fact('fgm', 'approve a discount over the limit', formatRupees(amount), () => decideApproval('discount', pending.id, true, ''), 'refuse');
+    const r = await fact('fowner', 'approve a discount over the limit', `${tableName(d.visit.tableLabel)}: ${formatRupees(amount)}`, () => decideApproval('discount', pending.id, true, 'For our regulars'));
+    if (r?.ok && night) { night.discounts++; night.ownerDiscounts++; }
+  } else {
+    const r = await fact('fgm', 'approve a discount', `${tableName(d.visit.tableLabel)}: ${formatRupees(amount)}`, () => decideApproval('discount', pending.id, true, ''));
+    if (r?.ok && night) night.discounts++;
+  }
+}
+
+/** Payment for these parties: the waiter reads each bill, then takes up to four at the same moment. */
+async function payParties(parties: Party[]) {
+  for (const w of ['waiter', 'waiter2'] as const) {
+    const mine = parties.filter((p) => p.waiter === w && p.visit);
+    for (let i = 0; i < mine.length; i += 4) {
+      const shown: VisitDetail[] = [];
+      for (const p of mine.slice(i, i + 4)) {
+        const d = await visitAs(w, p.visit!);
+        if (!d.bill || d.bill.total_kobo <= 0) { floorProblem('A bill to pay has no total', `${tableName(d.visit.tableLabel)}: ${JSON.stringify(d.bill)}`); continue; }
+        shown.push(d);
+      }
+      const plans = shown.map((d) => ({ d, ...partsFor(d.bill!.total_kobo) }));
+      await as(F[w]);
+      await Promise.all(plans.map(async ({ d, parts, split }) => {
+        const r = await logged(w, F[w].name, 'take payment', `${tableName(d.visit.tableLabel)}: ${formatRupees(d.bill!.total_kobo)} by ${described(parts)}`,
+          () => payBill(d.visit.id, d.visit.rev, parts, randomUUID()), 'ok', summarize);
+        if (r?.ok) recordPaid(d, parts, r, split);
+      }));
+    }
+  }
+}
+
+/** Tips owed from the nights before, shared out of the till as the shift starts; once, the form is sent twice. */
+async function tipsPayout(d: number, date: string) {
+  clock(date, '18:20');
+  await as(F.fgm);
+  const owed = await tipsOwed(F.fgm.id, floorOutlet);
+  if (owed < 10_000) return;
+  const amount = Math.floor((owed * 0.9) / 1000) * 1000;
+  const key = randomUUID();
+  const r = await fact('fgm', 'pay out tips', `${formatRupees(amount)} of ${formatRupees(owed)} owed`, () => payOutTips(typed(amount), 'Shared among the floor team', key));
+  if (!r?.ok) return;
+  PAYOUTS.push({ date, amount, key });
+  if (night) night.payout = amount;
+  if (d === 2) {
+    await fact('fgm', 'pay out tips again (the same form sent twice)', formatRupees(amount), () => payOutTips(typed(amount), 'Shared among the floor team', key));
+    await fact('fgm', 'pay out tips again with another amount', formatRupees(amount + 1000), () => payOutTips(typed(amount + 1000), 'Shared among the floor team', key), 'refuse');
+    const entries = await serviceSelect<{ id: number }>(`journal_entries?select=id&idempotency_key=eq.${encodeURIComponent(`tips:${floorOutlet}:${key}`)}`);
+    await as(F.fgm);
+    const after = await tipsOwed(F.fgm.id, floorOutlet);
+    expectThat('Floor: tips are paid out once, however often the form is sent', entries.length === 1 && after === owed - amount,
+      `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}; owed ${formatRupees(owed)} → ${formatRupees(after)} after paying out ${formatRupees(amount)}`);
+  }
+}
+
+async function serveWave(d: number, date: string, parties: Party[], start: string, wave: number, lastWave: boolean) {
+  const at = (minutes: number) => clock(date, hmPlus(start, minutes));
+  // Seated: guests order from the QR code, or the waiter takes the order (which opens the bill straight away).
+  at(0);
+  for (const p of parties) {
+    const lines = linesFor(p.size, 1);
+    if (p.guest) {
+      const a = await gact(p.phones[0]!, 'order from the table', `${tableName(p.table.label)}: ${dishes(lines)}`, () => guestOrder(p.phones[0]!, p.table.token, lines));
+      if (a?.status === 200 && night) night.guestOrders++;
+    } else {
+      const r = await fact(p.waiter, 'take an order', `${tableName(p.table.label)}, ${p.size} guests: ${dishes(lines)}`,
+        () => sendStaffOrder({ table: p.table.id, lines, covers: p.size, note: '', key: randomUUID() }));
+      if (r?.ok) { p.visit = r.visit_id; if (night) night.staffOrders++; }
+    }
+  }
+  // Once a night, a prank from table 15, where nobody sits; and while a dish is sold out, it can't be ordered.
+  let prank: number | null = null;
+  if (wave === 0) {
+    const empty = FT[WAVE_TABLES]!;
+    const ph = guestPhone(`${date} prank`);
+    const a = await gact(ph, 'order from an empty table', `${tableName(empty.label)}: 10 × Mineral water`, () => guestOrder(ph, empty.token, [{ dish_id: DISH_ID['Mineral water']!, qty: 10 }]));
+    if (a?.status === 200) prank = a.body.order_id as number;
+    const out = [...soldOut][0];
+    const p = parties.find((x) => x.guest);
+    if (out && p) {
+      const late = guestPhone(`${date} T${p.table.label} late arrival`);
+      await gact(late, 'order a sold-out dish', `${tableName(p.table.label)}: ${out}`, () => guestOrder(late, p.table.token, [{ dish_id: DISH_ID[out]!, qty: 1 }]), 'refuse');
+    }
+  }
+  at(3);
+  await acceptWaiting(parties, prank);
+  // A second phone at some tables orders drinks: it waits for the waiter, and joins the bill once accepted.
+  at(6);
+  for (const p of parties.filter((x) => x.guest && x.visit && x.size > 1 && frand() < 0.35)) {
+    const ph = guestPhone(`${date} T${p.table.label} #2`);
+    p.phones.push(ph);
+    const lines = [{ dish_id: DISH_ID[fpick(['Masala chai', 'Sweet lassi', 'Fresh lime soda'])]!, qty: fint(1, 2), note: null }];
+    const a = await gact(ph, 'order from the table (a second phone)', `${tableName(p.table.label)}: ${dishes(lines)}`, () => guestOrder(ph, p.table.token, lines));
+    if (a?.status === 200 && night) night.guestOrders++;
+  }
+  at(8);
+  await acceptWaiting(parties, null);
+  at(9);
+  if (wave === 0) await cancelOne(parties);
+  at(10);
+  await cookAll('preparing');
+  at(14);
+  if (wave < 2 && frand() < 0.7) await voidOne(parties);
+  at(26);
+  await cookAll('ready');
+  at(28);
+  await serveReady(parties);
+
+  // Round two at about half the tables: desserts (nothing to prepare) and more drinks.
+  at(40);
+  for (const p of parties.filter((x) => x.visit && frand() < 0.5)) {
+    const lines = linesFor(p.size, 2);
+    if (p.guest) {
+      const a = await gact(p.phones[0]!, 'order more from the table', `${tableName(p.table.label)}: ${dishes(lines)}`, () => guestOrder(p.phones[0]!, p.table.token, lines));
+      if (a?.status === 200 && night) night.guestOrders++;
+    } else {
+      const r = await fact(p.waiter, 'take more for the table', `${tableName(p.table.label)}: ${dishes(lines)}`, () => sendStaffOrder({ table: p.table.id, lines, covers: null, note: '', key: randomUUID() }));
+      if (r?.ok && night) night.staffOrders++;
+    }
+  }
+  at(42);
+  await acceptWaiting(parties, null);
+  at(44);
+  await cookAll('preparing');
+  at(50);
+  await cookAll('ready');
+  at(52);
+  await serveReady(parties);
+
+  at(56);
+  if (frand() < 0.6) await discountOne(parties, false);
+  if (d === 4 && wave === 0) await discountOne(parties, true);
+  // Guests ask for the bill from their phones; the waiter brings it.
+  at(60);
+  for (const p of parties.filter((x) => x.guest && x.visit)) await gact(p.phones[0]!, 'ask for the bill', tableName(p.table.label), () => askForBill(p.phones[0]!, p.table.token));
+  at(64);
+  // On Wednesday the last table of the night is still at it when the GM counts.
+  const paying = parties.filter((x) => x.visit);
+  if (d === OPEN_NIGHT && lastWave && paying.length) heldOpen = paying.pop()!;
+  await payParties(paying);
+
+  // Tuesday's second wave: a guest disputes a paid bill; the GM reopens it (with a reason) and it is paid again, keeping its number.
+  if (d === 1 && wave === 1 && paying.length) {
+    at(68);
+    const p = paying[0]!;
+    const before = PAID.get(p.visit!);
+    const r = await fact('fgm', 'reopen a paid bill', tableName(p.table.label), () => reopenPaidBill(p.visit!, 'The guest disputed the service charge'));
+    if (r?.ok) {
+      if (night) { night.reopened++; night.bills--; night.tips -= before?.tips ?? 0; } // counted again when it is paid again
+      await payParties([p]);
+      expectThat('Floor: a reopened bill paid again keeps its invoice number', !!before?.invoice && PAID.get(p.visit!)?.invoice === before.invoice, `${before?.invoice} → ${PAID.get(p.visit!)?.invoice}`);
+    }
+  }
+}
+
+async function floorNight(d: number, date: string) {
+  night = {
+    date, plannedCovers: 0, parties: 0, guestOrders: 0, staffOrders: 0, declined: 0, cancelled: 0, voids: 0, discounts: 0, ownerDiscounts: 0,
+    bills: 0, splits: 0, tips: 0, payout: 0, reopened: 0, openAtCount: false, lateTable: null, closed: false, badInvoices: [], wrongChange: [],
+  };
+  NIGHTS.push(night);
+  heldOpen = null;
+  if (d > 0) await tipsPayout(d, date);
+  // Thursday: the tandoor runs out of garlic naan; the cook marks it sold out, and it's back on after the close.
+  if (d === 3) {
+    clock(date, '18:25');
+    const r = await fact('cook', 'mark a dish sold out', 'Garlic naan', () => markDish(DISH_ID['Garlic naan']!, false));
+    if (r?.ok) soldOut.add('Garlic naan');
+  }
+  const sizes = seatPlan(fint(60, 120));
+  night.plannedCovers = sizes.reduce((t, s) => t + s, 0);
+  night.parties = sizes.length;
+  const waves: Party[][] = [];
+  sizes.forEach((size, i) => {
+    const w = Math.floor(i / WAVE_TABLES), slot = i % WAVE_TABLES;
+    const table = FT[slot]!;
+    const guest = frand() < 0.6;
+    (waves[w] ??= []).push({ size, table, guest, phones: guest ? [guestPhone(`${date} T${table.label} wave ${w + 1}`)] : [], waiter: slot < 7 ? 'waiter' : 'waiter2', visit: null });
+  });
+  for (const [i, wave] of waves.entries()) await serveWave(d, date, wave, WAVE_AT[i]!, i, i === waves.length - 1);
+}
+
+/** The night's close, from the bills. */
+async function floorClose(d: number, date: string) {
+  clock(date, '22:15');
+  const gates = async () => (await closeState(F.fgm.id, floorOutlet, date, true)).gates;
+  await fact('fgm', 'build the sales report from the bills', date, () => buildSalesReport(date));
+  if (heldOpen) {
+    const p = heldOpen;
+    const refused = await fact('fgm', 'count the cash with a table still open', date, () => saveCount(date, '1000'), 'refuse');
+    const gate = (await gates()).find((g) => g.key === 'tables');
+    expectThat('Floor: a table still open blocks the count until it pays', (refused as { message?: string } | undefined)?.message === 'A table is still open.'
+      && gate?.ok === false && gate.detail === '1 still open', `count: ${summarize(refused).outcome}; gate: ${JSON.stringify(gate)}`);
+    clock(date, '22:20');
+    await payParties([p]);
+    const stale = await fact('fgm', 'count the cash before building the report again', date, () => saveCount(date, '1000'), 'refuse');
+    expectThat('Floor: once the last table pays, the count waits for the report to be built again',
+      (stale as { message?: string } | undefined)?.message === 'The report is older than the bills: build it again.', summarize(stale).outcome);
+    await fact('fgm', 'build the sales report again', date, () => buildSalesReport(date));
+    if (night) night.openAtCount = true;
+    heldOpen = null;
+  }
+
+  // The report is the bills: what the waiters took, bill by bill.
+  const summary = await serviceRpc<TablesDay>('tables_day_summary', { p_outlet: floorOutlet, p_date: date });
+  const carriedIn = carried?.date === date ? carried.covers : 0;
+  const mine = [...PAID.values()].filter((x) => x.date === date);
+  const sum = (k: 'tips' | 'card' | 'cash' | 'transfer' | 'covers') => mine.reduce((t, x) => t + x[k], 0);
+  expectThat(`Floor: ${date}'s report from the bills matches what was taken`,
+    summary.open_tables === 0 && summary.bills === mine.length && summary.covers === sum('covers') && summary.tips === sum('tips')
+      && summary.card === sum('card') && summary.cash === sum('cash') && summary.transfer === sum('transfer')
+      && summary.card + summary.cash + summary.transfer === summary.gross - summary.discounts + summary.tips,
+    `bills ${summary.bills} (taken ${mine.length}), covers ${summary.covers} (${sum('covers')}), tips ${formatRupees(summary.tips)} (${formatRupees(sum('tips'))}), `
+      + `card ${formatRupees(summary.card)} (${formatRupees(sum('card'))}), cash ${formatRupees(summary.cash)} (${formatRupees(sum('cash'))}), `
+      + `UPI ${formatRupees(summary.transfer)} (${formatRupees(sum('transfer'))}), gross ${formatRupees(summary.gross)}, discounts ${formatRupees(summary.discounts)}, open ${summary.open_tables}`);
+  const [dc] = await serviceSelect<{ report_id: number | null }>(`day_closes?select=report_id&outlet_id=eq.${floorOutlet}&business_date=eq.${date}`);
+  type ReportRow = { gross_kobo: number; discounts_kobo: number; taxes_kobo: number; service_charge_kobo: number; tips_kobo: number; card_kobo: number; cash_kobo: number; transfer_kobo: number; covers: number; bills: number };
+  const [report] = dc?.report_id ? await serviceSelect<ReportRow>(
+    `pos_reports?select=gross_kobo,discounts_kobo,taxes_kobo,service_charge_kobo,tips_kobo,card_kobo,cash_kobo,transfer_kobo,covers,bills&id=eq.${dc.report_id}`) : [];
+  expectThat(`Floor: ${date}'s sales report says what the bills say`, !!report && report.gross_kobo === summary.gross && report.discounts_kobo === summary.discounts
+    && report.taxes_kobo === summary.taxes && report.service_charge_kobo === summary.service && report.tips_kobo === summary.tips && report.card_kobo === summary.card
+    && report.cash_kobo === summary.cash && report.transfer_kobo === summary.transfer && report.covers === summary.covers && report.bills === summary.bills, JSON.stringify(report ?? null));
+
+  // The card slip (card tips included), most of the cash to the bank, then the blind count.
+  await fact('fgm', 'enter card slip', formatRupees(summary.card), () => saveSlip(date, typed(summary.card)));
+  const before = await serviceRpc<number>('expected_cash', { p_outlet: floorOutlet, p_date: date });
+  const bankIt = Math.max(0, Math.min(Math.floor((summary.cash * 0.7) / 10_000) * 10_000, Math.floor((before - 500_000) / 10_000) * 10_000));
+  if (bankIt > 0) await fact('fgm', 'enter banking', `${formatRupees(bankIt)} to the bank`, () => saveBanking(date, typed(bankIt), `SC-DEP-${date.replace(/-/g, '')}`));
+  const expected = await serviceRpc<number>('expected_cash', { p_outlet: floorOutlet, p_date: date });
+  const off = FLOOR_COUNT_PLAN[d]! * 100;
+  const counted = expected + off;
+  const count = await fact('fgm', 'count the cash (blind)', `counted ${formatRupees(counted)}${off ? ` (${formatRupees(Math.abs(off))} ${off < 0 ? 'short' : 'over'})` : ''}`, () => saveCount(date, typed(counted)));
+  expectThat(`Floor: ${date}'s count shows the difference the GM counted`, (count as { difference?: number } | undefined)?.difference === off, summarize(count).outcome);
+  if (Math.abs(off) > CASH_TOLERANCE * 100) await fact('fgm', 'explain cash difference', 'Change given wrongly at the bar', () => saveCashNote(date, 'Change given wrongly at the bar'));
+
+  // A table seated after the count is the next day's (not on Sunday: the week ends there).
+  let late: string | null = null;
+  if (d < 6) {
+    clock(date, '22:30');
+    const t = FT[TABLES - 1]!;
+    const lines = [{ dish_id: DISH_ID['Fresh lime soda']!, qty: 2, note: null }, { dish_id: DISH_ID['Mineral water']!, qty: 1, note: null }];
+    const r = await fact('waiter', 'seat a table after the count', `${tableName(t.label)}, 2 guests: ${dishes(lines)}`, () => sendStaffOrder({ table: t.id, lines, covers: 2, note: '', key: randomUUID() }));
+    if (r?.ok) {
+      late = r.visit_id;
+      const v = await visitAs('waiter', late);
+      expectThat('Floor: a table seated after the count belongs to the next day', v.visit.business_date === plusDays(date, 1), `${tableName(t.label)} seated ${date} 22:30: business day ${v.visit.business_date}`);
+      carried = { date: v.visit.business_date, covers: v.visit.covers ?? 0 };
+      if (night) night.lateTable = `${tableName(t.label)} → ${v.visit.business_date}`;
+      await serveReady([]);
+    }
+  }
+
+  clock(date, '22:40');
+  const open = (await gates()).filter((g) => !g.ok);
+  const closed = await fact('fgm', 'close the day', date, () => closeTheDay(date));
+  expectThat(`Floor: ${date} closes from the bills`, !!closed?.ok, `${summarize(closed).outcome}; open gates: ${open.map((g) => `${g.key} (${g.detail ?? ''})`).join(', ') || 'none'}`);
+  const [sales] = await serviceSelect<{ journal_lines: { account_code: string; debit_kobo: number; credit_kobo: number }[] }>(
+    `journal_entries?select=journal_lines(account_code,debit_kobo,credit_kobo)&outlet_id=eq.${floorOutlet}&business_date=eq.${date}&entry_type=eq.sales`);
+  const jl = sales?.journal_lines ?? [];
+  const cr = (a: string) => jl.filter((l) => l.account_code === a).reduce((t, l) => t + l.credit_kobo, 0);
+  const dr = (a: string) => jl.filter((l) => l.account_code === a).reduce((t, l) => t + l.debit_kobo, 0);
+  const journalOk = !!sales && cr('4000') === summary.dishes && cr('2300') === summary.cgst + summary.sgst && cr('4100') === summary.service && cr('2400') === summary.tips
+    && dr('1010') === summary.card && dr('1000') === summary.cash && dr('1020') === summary.transfer && dr('4900') === summary.discounts
+    && jl.reduce((t, l) => t + l.debit_kobo, 0) === jl.reduce((t, l) => t + l.credit_kobo, 0);
+  expectThat(`Floor: ${date}'s sales entry posts the bills (4000, 2300, 4100, 2400 against card, cash and UPI), balanced`, journalOk,
+    jl.map((l) => `${l.account_code} ${l.debit_kobo ? `Dr ${formatRupees(l.debit_kobo)}` : `Cr ${formatRupees(l.credit_kobo)}`}`).join(', ') || 'no sales entry');
+  FLOOR_CLOSES[date] = { ...summary, expected, counted, closed: !!closed?.ok, journalOk };
+  if (night) night.closed = !!closed?.ok;
+  for (const name of [...soldOut]) {
+    const r = await fact('cook', 'put a dish back on the menu', name, () => markDish(DISH_ID[name]!, true));
+    if (r?.ok) soldOut.delete(name);
+  }
+
+  // The late table pays after the close: its bill is the next day's.
+  if (late) {
+    clock(date, '22:50');
+    await payParties([{ size: 2, table: FT[TABLES - 1]!, guest: false, phones: [], waiter: 'waiter', visit: late }]);
+  }
+  if (night) {
+    expectThat(`Floor: ${date}'s invoice numbers and change`, night.badInvoices.length === 0 && night.wrongChange.length === 0,
+      `${night.bills} bills; numbers not ${invoiceCode}/<yy-yy>/<6 digits>: ${night.badInvoices.join(', ') || 'none'}; change worked out wrong: ${night.wrongChange.join(', ') || 'none'}`);
+    // The covers on the night's bills are the parties seated (plus last night's late table, whose day this is), not the plan read back.
+    expectThat(`Floor: ${date} served 60 to 120 covers, and its bills count every one`,
+      night.plannedCovers >= 60 && night.plannedCovers <= 120 && summary.covers === night.plannedCovers + carriedIn,
+      `${summary.covers} covers on the bills; ${night.plannedCovers} seated in ${night.parties} parties${carriedIn ? `, plus ${carriedIn} from last night's late table` : ''}`, 'medium');
+  }
+}
+
+/** The week's floor checks: every night closed, the tips owed, the invoice series, and the floor outlet's books. */
+async function floorWeek() {
+  const days = WEEK.slice(0, Number(process.env.SIM_DAYS ?? 7));
+  const closes = await serviceSelect<{ business_date: string; closed_at: string | null }>(`day_closes?select=business_date,closed_at&outlet_id=eq.${floorOutlet}`);
+  const notClosed = days.filter((d) => !closes.find((c) => c.business_date === d)?.closed_at);
+  expectThat('Floor: every night of the week closed', notClosed.length === 0, notClosed.length ? `not closed: ${notClosed.join(', ')}` : `${days.length} nights closed`);
+
+  // The tips liability: what each close posted to 2400 (the bills' tips), less what was paid out of the till.
+  await as(F.fgm);
+  const owed = await tipsOwed(F.fgm.id, floorOutlet);
+  const posted = days.reduce((t, d) => t + (FLOOR_CLOSES[d]?.closed ? FLOOR_CLOSES[d]!.tips ?? 0 : 0), 0);
+  const taken = [...PAID.values()].filter((x) => days.includes(x.date) && FLOOR_CLOSES[x.date]?.closed).reduce((t, x) => t + x.tips, 0);
+  const paidOut = PAYOUTS.reduce((t, p) => t + p.amount, 0);
+  expectThat('Floor: the tips owed (2400) are the tips taken less the tips paid out', owed === posted - paidOut && posted === taken,
+    `owed ${formatRupees(owed)}; tips on the closed days' bills ${formatRupees(taken)}, posted ${formatRupees(posted)}; paid out ${formatRupees(paidOut)} in ${PAYOUTS.length} payout(s)`);
+  const payouts = await serviceSelect<{ idempotency_key: string; journal_lines: { account_code: string; debit_kobo: number; credit_kobo: number }[] }>(
+    `journal_entries?select=idempotency_key,journal_lines(account_code,debit_kobo,credit_kobo)&outlet_id=eq.${floorOutlet}&idempotency_key=like.${encodeURIComponent('tips:')}*`);
+  const payoutsOk = payouts.length === PAYOUTS.length && PAYOUTS.every((p) => {
+    const e = payouts.find((x) => x.idempotency_key === `tips:${floorOutlet}:${p.key}`);
+    return !!e && e.journal_lines.filter((l) => l.account_code === '2400').reduce((t, l) => t + l.debit_kobo, 0) === p.amount
+      && e.journal_lines.filter((l) => l.account_code === '1000').reduce((t, l) => t + l.credit_kobo, 0) === p.amount;
+  });
+  expectThat('Floor: each tips payout is one entry: 2400 debited, the till credited', payoutsOk, `${payouts.length} entries for ${PAYOUTS.length} payouts`);
+
+  // The invoice series: 1, 2, 3… in each financial year, no gap, no repeat, every paid bill numbered.
+  const numbered = await serviceSelect<{ id: string; invoice_no: string | null; invoice_fy: string | null; invoice_seq: number | null }>(
+    `visits?select=id,invoice_no,invoice_fy,invoice_seq&outlet_id=eq.${floorOutlet}&invoice_no=not.is.null&order=invoice_fy,invoice_seq`);
+  const paidVisits = await serviceSelect<{ id: string }>(`visits?select=id&outlet_id=eq.${floorOutlet}&status=eq.paid`);
+  const years = [...new Set(numbered.map((v) => v.invoice_fy ?? '?'))];
+  const gaps = years.flatMap((fy) => {
+    const seqs = numbered.filter((v) => v.invoice_fy === fy).map((v) => v.invoice_seq ?? 0);
+    return seqs.every((s, i) => s === i + 1) ? [] : [`${fy}: ${seqs.join(',')}`];
+  });
+  const misnumbered = numbered.filter((v) => v.invoice_no !== `${invoiceCode}/${(v.invoice_fy ?? '').slice(2)}/${String(v.invoice_seq).padStart(6, '0')}`).map((v) => v.invoice_no);
+  const unnumbered = paidVisits.filter((v) => !numbered.some((n) => n.id === v.id)).length;
+  expectThat('Floor: invoice numbers run without a gap or a repeat in each financial year, and every paid bill has one',
+    gaps.length === 0 && misnumbered.length === 0 && unnumbered === 0 && new Set(numbered.map((v) => v.invoice_no)).size === numbered.length && numbered.length === PAID.size,
+    `${numbered.length} numbers in ${years.join(', ')} for ${PAID.size} bills paid; gaps: ${gaps.join('; ') || 'none'}; wrong form: ${misnumbered.join(', ') || 'none'}; paid without a number: ${unnumbered}`);
+
+  // The floor outlet's books: balanced and sealed.
+  await as(F.faccountant);
+  try {
+    const tb = await trialBalance({ personId: F.faccountant.id }, floorOutlet);
+    const dr = tb.reduce((t, r) => t + r.debit_kobo, 0), cr = tb.reduce((t, r) => t + r.credit_kobo, 0);
+    expectThat('Floor: the floor outlet\'s books balance', dr === cr && dr > 0, `debits ${formatRupees(dr)} = credits ${formatRupees(cr)}`);
+    const s = await seal({ personId: F.faccountant.id }, floorOutlet);
+    expectThat('Floor: the floor outlet\'s tamper seal holds', s.brokenAt === null, s.brokenAt === null ? 'every entry checks out' : `broken at entry ${s.brokenAt}`);
+  } catch (e) { expectThat('Floor: the floor outlet\'s books balance', false, (e as Error).message); }
+}
+
 /* ------------------------------------------------------------------ the week */
 
 describe(`A week at ${OUTLET}`, () => {
@@ -1002,15 +1724,21 @@ describe(`A week at ${OUTLET}`, () => {
     }) as typeof fetch;
     delete process.env.ANTHROPIC_API_KEY; // people type their bills; the assistant switches the key on for its own call
     buildOutlet();
+    if (FLOOR) {
+      process.env.KI_LIVE = 'off'; // the floor's screens are read through their feeds here; nothing listens for pings
+      buildFloorOutlet();
+    }
   });
 
   afterAll(() => {
+    if (FLOOR) { if (previousLive === undefined) delete process.env.KI_LIVE; else process.env.KI_LIVE = previousLive; }
     vi.useRealTimers();
     psql(`alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config'; drop schema if exists ki_sim cascade;`);
   });
 
   it('runs Monday to Sunday', async () => {
     await new Promise((r) => setTimeout(r, 1500)); // PostgREST picks up the simulated clock
+    if (FLOOR) await stage('floor setup', () => setUpFloor());
     for (const [d, date] of WEEK.slice(0, Number(process.env.SIM_DAYS ?? 7)).entries()) {
       today = date; dayIx = d;
       await stage('settlement', () => morning(d));
@@ -1039,6 +1767,10 @@ describe(`A week at ${OUTLET}`, () => {
       await stage('role checks', () => probes(d));
       await stage('edge cases', () => edgeCases(d));
       await stage(ASSISTANT_NAME, () => askAssistant());
+      if (FLOOR) {
+        await stage('floor service', () => floorNight(d, date));
+        await stage('floor close', () => floorClose(d, date));
+      }
       if (d !== 3 && d !== 5) await stage('close', () => closeDay(date, d, { date, hm: '23:15' }));
       clock(today, '23:50');
       await checks(`${DAYNAME[d]} night`);
@@ -1099,6 +1831,7 @@ describe(`A week at ${OUTLET}`, () => {
     fs.writeFileSync(path.join(OUT, 'stress.json'), JSON.stringify(STRESS, null, 2));
     await resolveAllExceptions('after stress');
     await checks('End of week');
+    if (FLOOR) await stage('floor checks', () => floorWeek());
     await as(P.owner);
     const states: Record<string, string> = {};
     for (const date of WEEK) states[date] = ((await dayStatus({ personId: P.owner.id }, outlet, date).catch(() => ({ state: 'unknown' }))) as any).state;
@@ -1126,8 +1859,17 @@ describe(`A week at ${OUTLET}`, () => {
 
     fs.mkdirSync(OUT, { recursive: true });
     fs.writeFileSync(path.join(OUT, 'activity.jsonl'), LOG.map((e) => JSON.stringify(e)).join('\n'));
-    fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify({ week: WEEK, team: TEAM.map((t) => ({ key: t.key, name: t.name, role: t.role, duties: t.duties })), suppliers: SUP_KEYS.map((k) => ({ key: k, ...SUPPLIERS[k], items: undefined })), bills: BILLS, closes: CLOSES, checks: CHECKS, findings: FINDINGS, states, auditCounts, accountantFeed: FEED, entries: entryCount, claudeCalls: claude.seen.length }, null, 2));
+    fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify({ week: WEEK, team: TEAM.map((t) => ({ key: t.key, name: t.name, role: t.role, duties: t.duties })), suppliers: SUP_KEYS.map((k) => ({ key: k, ...SUPPLIERS[k], items: undefined })), bills: BILLS, closes: CLOSES, checks: CHECKS, findings: FINDINGS, states, auditCounts, accountantFeed: FEED, entries: entryCount, claudeCalls: claude.seen.length,
+      ...(FLOOR ? { floor: { business: FLOOR_BUSINESS, outlet: FLOOR_OUTLET, team: FLOOR_TEAM.map((t) => ({ key: t.key, name: t.name, role: t.role, duties: t.duties })), nights: NIGHTS, closes: FLOOR_CLOSES, payouts: PAYOUTS.map(({ date, amount }) => ({ date, amount })), billsPaid: PAID.size } } : {}) }, null, 2));
     console.log(`\nWEEK SIM: ${LOG.length} actions, ${BILLS.length} bills, ${FINDINGS.length} findings, ${CHECKS.filter((c) => !c.ok).length} failed checks. Day states: ${JSON.stringify(states)}`);
     expect(LOG.length).toBeGreaterThan(100);
-  }, 1_800_000);
+    if (FLOOR) {
+      const floorChecks = CHECKS.filter((c) => c.check.startsWith('Floor:'));
+      console.log(`FLOOR: ${NIGHTS.length} nights, ${NIGHTS.reduce((t, n) => t + n.plannedCovers, 0)} covers, ${PAID.size} bills, ${floorChecks.filter((c) => !c.ok).length} of ${floorChecks.length} floor checks failed.`);
+      // The floor's evidence: every floor check holds, and nothing on the floor crashed, was refused unexpectedly or allowed when it shouldn't be.
+      expect(floorChecks.length).toBeGreaterThanOrEqual(NIGHTS.length * 7); // seven a night at least, from the report to the invoices
+      expect(floorChecks.filter((c) => !c.ok).map((c) => `${c.date} ${c.check}: ${c.detail}`)).toEqual([]);
+      expect(FINDINGS.filter((f) => f.severity === 'high' && /^(Floor: |The floor )/.test(f.title)).map((f) => `${f.day} ${f.title}: ${f.detail}`)).toEqual([]);
+    }
+  }, FLOOR ? 3_600_000 : 1_800_000);
 });

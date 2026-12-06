@@ -74,7 +74,8 @@ export default async function Account({ params }: { params: Promise<{ id: string
         </ListCard>
         {editable && !self ? (
           <div className="mt-3 space-y-3">
-            <AccessForm person={id} outlets={d.ownerOutlets} current={current ? { outletId: current.outlet_id, role: current.role, duties: current.duties } : null} />
+            <AccessForm person={id} outlets={d.ownerOutlets.map((o) => ({ ...o, salesSource: v.outlets.find((x) => x.id === o.id)?.salesSource }))}
+              current={current ? { outletId: current.outlet_id, role: current.role, duties: current.duties } : null} />
             <div className="flex flex-wrap gap-2"><AccessButton person={id} name={name} on={on} /></div>
           </div>
         ) : null}

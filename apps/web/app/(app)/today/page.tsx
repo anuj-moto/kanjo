@@ -4,7 +4,9 @@ import { formatRupees, type Policy } from '@ki/core';
 import { businessDates, dayFigures, dayStatus, entries, neighbours, personNames, seal, sealDigits, type DayStatus } from '@/server/books';
 import { select } from '@/server/db';
 import { closeState, dayNumbers } from '@/server/close';
-import { has, requireViewer, today } from '@/server/session';
+import { floorApprovals, type FloorApproval } from '@/server/floor';
+import { tableName } from '@/components/ki/floor/lines';
+import { floorOn, has, requireViewer, today } from '@/server/session';
 import { DaySwitcher } from '@/components/ki/day-switcher';
 import { EntryList } from '@/components/ki/entries/entry-list';
 import { clock, dayOf, longDate } from '@/components/ki/format';
@@ -46,7 +48,7 @@ const sum = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
  * The day's decisions waiting on this person, most pressing first: a delivery that didn't come, yesterday left unclosed,
  * then what was sent up for a decision. Payments have their own card. Each row uses its screen's icon from the menu.
  */
-function needsFor(w: Waiting, isOwner: boolean, o: { yesterday: string; yesterdayOpen: boolean }): WaitItem[] {
+function needsFor(w: Waiting, isOwner: boolean, o: { yesterday: string; yesterdayOpen: boolean }, floor: FloorApproval[] = []): WaitItem[] {
   const out: WaitItem[] = [];
   if (!isOwner && w.missed.length) {
     out.push({ key: 'missed', icon: PackageX, tone: 'stop', href: '/orders', title: `${plural(w.missed.length, 'delivery', 'deliveries')} didn’t come`,
@@ -55,6 +57,14 @@ function needsFor(w: Waiting, isOwner: boolean, o: { yesterday: string; yesterda
   if (o.yesterdayOpen) {
     out.push({ key: 'close', icon: CalendarX, tone: 'stop', href: `/close?date=${o.yesterday}`, title: 'Yesterday isn’t closed',
       note: `${longDate(o.yesterday)}: report, slip and cash count to check` });
+  }
+  // A table can't pay while a void or a discount waits: each goes to the table's bill (the owner's are the discounts
+  // over the limit, and everything at an outlet with no GM; a GM's, the voids and the discounts within it).
+  for (const a of floor) {
+    out.push({ key: a.key, icon: NAV_ICON.floor, tone: 'wait', href: `/floor/visit/${a.visitId}`,
+      title: `${a.kind === 'void' ? 'Void' : 'Discount'} to approve at ${tableName(a.tableLabel)}`,
+      note: `${a.kind === 'void' ? a.what : `Off ${a.what}`}, asked by ${a.by}: “${a.reason}”`,
+      ...(a.amount_kobo !== null ? { amount: a.amount_kobo } : {}) });
   }
   if (w.bills.length) {
     out.push({ key: 'bills', icon: NAV_ICON.exceptions, tone: 'wait', href: '/exceptions', title: `${plural(w.bills.length, 'bill', 'bills')} to ${isOwner ? 'approve' : 'check'}`,
@@ -112,14 +122,16 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const yesterday = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   // The top of the screen is about now: on today it shows what needs this person and how the day stands.
   const now = date === day;
-  const [es, status, sealed, w, night, closing, lastNight] = await Promise.all([
+  const [es, status, sealed, w, night, closing, lastNight, floorWaits] = await Promise.all([
     entries(who, v.outlet.id, { date }),
     dayStatus(who, v.outlet.id, date),
     isOwner ? seal(who, v.outlet.id) : Promise.resolve(null),
     waiting(v.person.id, v.outlet.id, isOwner, true, has(v, 'owner', 'accountant')),
     dayNumbers(v.person.id, v.outlet.id, date),
-    closeState(v.person.id, v.outlet.id, date),
+    // The floor's day summary is read with the service key: only for those who see the close (it holds the day's takings).
+    closeState(v.person.id, v.outlet.id, date, floorOn(v) && has(v, 'gm', 'owner', 'accountant')),
     now ? dayNumbers(v.person.id, v.outlet.id, yesterday) : Promise.resolve(null),
+    now ? floorApprovals(v) : Promise.resolve([] as FloorApproval[]),
   ]);
   const week = isOwner && now ? await weekGlance(v.person.id, v.outlet.id) : null;
   const closeDay = date;
@@ -128,7 +140,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const passing = closeGates.filter((g) => g.ok).length;
   const arrived = w.deliveries.filter((d) => d.status === 'received').length;
   const toCome = w.deliveries.filter((d) => d.status === 'expected').length;
-  const needs = needsFor(w, isOwner, { yesterday, yesterdayOpen: now && dates.includes(yesterday) && !lastNight?.close });
+  const needs = needsFor(w, isOwner, { yesterday, yesterdayOpen: now && dates.includes(yesterday) && !lastNight?.close }, floorWaits);
   // Supplier payments: due tomorrow or today (the sheet rises for these), or already late (the card keeps them in view).
   const due: DueRow[] = w.due.map((a) => ({ ...a, dueLabel: a.when === 'overdue' ? `Overdue since ${longDate(a.dueDate)}` : a.when === 'today' ? 'Due today' : 'Due tomorrow' }));
   const dueSoon: DueSoon[] = w.due.filter((a): a is typeof a & { when: 'today' | 'tomorrow' } => a.when !== 'overdue')
@@ -166,7 +178,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
               note={`${tonight.close.clean ? `Clean, ${tonight.cleanStreak} in a row` : 'Cash difference'}${tonight.report?.covers ? `. ${tonight.report.covers} covers` : ''}`} />
           ) : !v.readOnly && (now || date === yesterday) ? (
             <GlanceTile href={`/close?date=${closeDay}`} icon={CalendarCheck} label="Close the day" value={`${passing} of ${closeGates.length}`}
-              note="checks pass. Report, slip, voids, cash" />
+              note={floorOn(v) ? 'checks pass. Tables, report, slip, cash' : 'checks pass. Report, slip, voids, cash'} />
           ) : (
             <GlanceTile href={`/close?date=${closeDay}`} icon={Clock} label="The close" value="Not closed" note={line.text} />
           )}

@@ -2,8 +2,7 @@
 import { useActionState, useEffect, useState, useTransition } from 'react';
 import { KeyRound, Pause, Play, Plus, Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { addOutletAction, newOwnerPinAction, saveSettingsAction, setStatusAction } from '@/app/platform/actions';
-import { Badge } from '@/components/ui/badge';
+import { addOutletAction, newOwnerPinAction, saveSettingsAction, setSalesSourceAction, setStatusAction } from '@/app/platform/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,22 +37,55 @@ export function SettingsForm({ businessId, initial, states, rates, sampleGstin, 
 }
 
 /**
- * Where an outlet's sales come from. Every outlet takes them from another POS for now; running tables on the floor
- * comes in a later release, so that choice shows, switched off.
+ * Where an outlet's sales come from: another POS, or its own tables (the floor: guests order by QR code, waiters serve,
+ * kitchen and bar screens, GST bills). Choosing the other one asks first, then saves. The page shows the saved choice,
+ * so "Not now" leaves the outlet as it was.
  */
 export function SalesSource({ outletId, value, floorLabel }: { outletId: string; value: 'pos_report' | 'tables'; floorLabel: string }) {
+  const [asked, setAsked] = useState<'pos_report' | 'tables' | null>(null);
+  const [busy, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const toTables = asked === 'tables';
+  const close = () => { setAsked(null); setError(null); };
+  const save = () => start(async () => {
+    if (!asked) return;
+    setError(null);
+    const r = await setSalesSourceAction(outletId, asked);
+    if (!r.ok) { setError(r.message); return; }
+    close();
+    toast.success(asked === 'tables' ? 'The outlet now runs its own tables' : 'The outlet now takes its sales from another POS');
+  });
   return (
-    <RadioGroup value={value} aria-label="Where its sales come from" className="mt-3 gap-2.5">
-      <div className="flex items-center gap-2.5">
-        <RadioGroupItem id={`${outletId}-pos`} value="pos_report" />
-        <Label htmlFor={`${outletId}-pos`} className="font-medium">Another POS</Label>
-      </div>
-      <div className="flex items-center gap-2.5">
-        <RadioGroupItem id={`${outletId}-floor`} value="tables" disabled />
-        <Label htmlFor={`${outletId}-floor`} className="font-medium text-muted-foreground">{floorLabel}</Label>
-        <Badge variant="muted">Coming soon</Badge>
-      </div>
-    </RadioGroup>
+    <>
+      <RadioGroup value={value} disabled={busy} aria-label="Where its sales come from" className="mt-3 gap-2.5"
+        onValueChange={(next) => { if (next !== value && (next === 'pos_report' || next === 'tables')) { setError(null); setAsked(next); } }}>
+        <div className="flex items-center gap-2.5">
+          <RadioGroupItem id={`${outletId}-pos`} value="pos_report" />
+          <Label htmlFor={`${outletId}-pos`} className="font-medium">Another POS</Label>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <RadioGroupItem id={`${outletId}-floor`} value="tables" />
+          <Label htmlFor={`${outletId}-floor`} className="font-medium">{floorLabel}</Label>
+        </div>
+      </RadioGroup>
+      <ResponsiveDialog open={asked !== null} onOpenChange={(o) => { if (!o && !busy) close(); }}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>{toTables ? `Switch this outlet to ${floorLabel}?` : 'Switch this outlet to another POS?'}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
+              {toTables
+                ? 'Its people will see the floor screens: tables, the menu, guests’ orders, the kitchen and bar, and table bills. Its sales will come from its own table bills, not from another POS’s report. Every day with sales must be closed first.'
+                : 'Its people will stop seeing the floor screens, and its sales will come from another POS’s report again. Open tables must be paid, and every day with sales closed, first.'}
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          {error ? <ResponsiveDialogBody className="pb-4"><Notice tone="stop">{error}</Notice></ResponsiveDialogBody> : null}
+          <ResponsiveDialogFooter>
+            <Button disabled={busy} onClick={save}>{busy ? <Spinner aria-hidden /> : null}{toTables ? 'Switch to tables' : 'Switch to another POS'}</Button>
+            <ResponsiveDialogClose asChild><Button variant="ghost" disabled={busy}>Not now</Button></ResponsiveDialogClose>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+    </>
   );
 }
 
@@ -71,7 +103,7 @@ export function AddOutletForm({ businessId }: { businessId: string }) {
           value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" className="shrink-0" disabled={busy || name.trim().length < 2}>{busy ? <Spinner aria-hidden /> : <Plus aria-hidden />}Add outlet</Button>
       </div>
-      <p className="mt-1.5 text-sm text-muted-foreground">Its sales come from another POS. The owner fills in its details and team.</p>
+      <p className="mt-1.5 text-sm text-muted-foreground">Its sales come from another POS until you choose its own tables above. The owner fills in its details and team.</p>
       {state && !state.ok ? <Notice tone="stop" className="mt-3">{state.message}</Notice> : null}
     </form>
   );

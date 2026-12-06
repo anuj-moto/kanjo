@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { makePin } from '@ki/core';
 import { as, cookieJar, redirectOf, signedOut } from '../support/next';
-import { slackPosts } from '../support/setup';
 import { psql } from '../support/stack';
 import { sqlText, world, type World } from '../support/world';
 import { plain } from '../support/names';
@@ -16,24 +15,13 @@ import { accountDetail, peopleAt } from '@/server/people';
 import { activePolicy, listPolicies } from '@/server/policy';
 import { emailedReport } from '@/server/pos-email';
 import { getViewer, mayViewAs } from '@/server/session';
-import { morning } from '@/server/slack';
 import { select } from '@/server/db';
 
-// Two businesses side by side. A has Slack and the emailed POS report switched on; B has both off. Nothing of one ever
-// reaches the other: an owner of A can't view the app as B's people, read their accounts or change them; a phone
-// number or email someone in B has is refused without naming them; outlet names and POS names may repeat across
-// businesses; Slack carries only A's alerts and A's 7:00 messages; an emailed report reaches only a business that
-// takes reports by email; each business keeps its own limits; and B's people read nothing of A's through the
-// database's own rules.
-
-// The Slack outbox is shared by every scenario file on the test stack. In this file it is never claimed, so the 7:00
-// job's last step (sending what's still queued) finds nothing, and alerts other files queue stay for them to send.
-vi.mock('@/server/db', async (importOriginal) => {
-  const db = await importOriginal<typeof import('@/server/db')>();
-  const rpc = (async (who: Parameters<typeof db.rpc>[0], fn: string, args: Record<string, unknown>) =>
-    fn === 'claim_slack_outbox' ? [] : db.rpc(who, fn, args)) as typeof db.rpc;
-  return { ...db, rpc };
-});
+// Two businesses side by side. A has the emailed POS report switched on; B has it off. Nothing of one ever reaches the
+// other: an owner of A can't view the app as B's people, read their accounts or change them; a phone number or email
+// someone in B has is refused without naming them; outlet names and POS names may repeat across businesses; each
+// business's GM gets its order alerts in the app; an emailed report reaches only a business that takes reports by
+// email; each business keeps its own limits; and B's people read nothing of A's through the database's own rules.
 
 let a: World;
 let b: World;
@@ -41,7 +29,7 @@ beforeAll(() => {
   a = world('Tenancy A');
   b = world('Tenancy B');
   // Only this file's own business B is changed.
-  psql(`update public.businesses set slack_enabled = false, pos_email_enabled = false where id = ${sqlText(b.business)};`);
+  psql(`update public.businesses set pos_email_enabled = false where id = ${sqlText(b.business)};`);
 });
 
 const form = (entries: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(entries)) f.set(k, v); return f; };
@@ -156,8 +144,8 @@ describe('Outlets', () => {
   });
 });
 
-describe('Slack and the emailed POS report', () => {
-  it("an alert is queued for Slack only in a business with Slack on; B's GM still gets it in the app", async () => {
+describe('Alerts and the emailed POS report', () => {
+  it("each business's GM gets its order alert in the app", async () => {
     for (const w of [a, b]) {
       await as(w.people.chef);
       const o = await placeOrders({ forDate: today(), requestId: null, note: '', groups: [{ supplierId: w.suppliers.veg, items: [{ item: 'Coriander (bunch)', qty: '6' }] }] });
@@ -165,22 +153,7 @@ describe('Slack and the emailed POS report', () => {
     }
     expect(await told(a, 'gm', /New order to approve/)).toBe(true);
     expect(await told(b, 'gm', /New order to approve/)).toBe(true);
-    const queued = (w: World) => select<{ title: string }>('service', `slack_outbox?select=title&outlet_id=eq.${w.outlet}&kind=eq.order`);
-    expect((await queued(a)).map((r) => r.title)).toContain('New order to approve');
-    expect(await queued(b)).toEqual([]);
   });
-
-  it("the 7:00 job posts nothing for B, for neither of its outlets; A's owner has their summary, once", async () => {
-    const channels = { SLACK_CHANNEL_OWNER: 'C_OWNER', SLACK_CHANNEL_MANAGERS: 'C_MANAGERS', SLACK_CHANNEL_TEAM: 'C_TEAM' };
-    const before = slackPosts.length;
-    Object.assign(process.env, channels);
-    try { await morning(); } finally { for (const k of Object.keys(channels)) delete process.env[k]; }
-    const posts = slackPosts.slice(before).filter((p) => p.method === 'chat.postMessage');
-    // Nothing names B: not its payments due, not its owner's summary.
-    expect(posts.filter((p) => JSON.stringify(p.body).includes(b.name))).toEqual([]);
-    // B's second outlet has A's name (see "Outlets" above), so a summary for it would be a second one with A's name.
-    expect(posts.filter((p) => p.body.channel === 'C_OWNER' && p.body.text === `${a.name}: good morning`)).toHaveLength(1);
-  }, 120_000);
 
   it('an emailed report reaches only a business that takes reports by email, even when both print the same name; with both taking email, it reaches neither', async () => {
     const posName = `POS TENANCY ${a.outlet.slice(0, 6).toUpperCase()}`;

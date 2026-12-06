@@ -118,7 +118,7 @@ select pg_temp.refused($q$select public.add_person(pg_temp.id('a_outlet'), pg_te
   'give the phone number with its country code', 'a phone number needs its country code');
 select pg_temp.refused($q$select public.add_person(pg_temp.id('a_outlet'), pg_temp.id('a_owner'), 'Kiran Rao', 'staff', '{cooking}', null, null)$q$,
   'unknown duty', 'duties are the known ones only');
-select pg_temp.is('the known duties', array_to_string(public.known_duties(), ','), 'receiving,ordering');
+select pg_temp.is('the known duties', array_to_string(public.known_duties(), ','), 'receiving,ordering,kitchen,service');
 
 -- ---------------------------------------------------------------- outlet names and POS names, per business
 insert into pt values ('b_outlet2', public.add_outlet(pg_temp.id('b_owner'), (select name from public.outlets where id = '11111111-1111-1111-1111-111111111111')));

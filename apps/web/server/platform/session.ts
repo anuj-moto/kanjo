@@ -84,8 +84,7 @@ export const currentPlatformAdmin = cache(async (): Promise<PlatformAdmin | null
   const id = m[1]!.toLowerCase();
   const [person] = await select<{ display_name: string; session_version: number }>('service', `people?select=display_name,session_version&id=eq.${id}`);
   if (!person || person.session_version !== Number(m[2])) return null;
-  // A plain read of platform_admins with the server's key, the only key that can see it. Not rpc('is_platform_admin'):
-  // a database call with that key also queues an alerts send (afterWrite) after every console view.
+  // A plain read of platform_admins with the server's key, the only key that can see it.
   const [admin] = await select<{ person_id: string }>('service', `platform_admins?select=person_id&person_id=eq.${id}`);
   if (!admin) return null;
   return { id, name: person.display_name };

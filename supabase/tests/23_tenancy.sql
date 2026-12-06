@@ -25,11 +25,10 @@ set ki.test_clock = '2026-12-20 10:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 
 -- ---------------------------------------------------------------- the switches only we set are not for signed-in eyes
-select pg_temp.is('a signed-in person can''t read whether a business has Slack, POS email, why it was suspended, or which of us set it up',
-  has_column_privilege('authenticated', 'public.businesses', 'slack_enabled', 'select')::text || ','
-  || has_column_privilege('authenticated', 'public.businesses', 'pos_email_enabled', 'select') || ','
+select pg_temp.is('a signed-in person can''t read whether a business has POS email, why it was suspended, or which of us set it up',
+  has_column_privilege('authenticated', 'public.businesses', 'pos_email_enabled', 'select')::text || ','
   || has_column_privilege('authenticated', 'public.businesses', 'suspended_reason', 'select') || ','
-  || has_column_privilege('authenticated', 'public.businesses', 'created_by', 'select'), 'false,false,false,false');
+  || has_column_privilege('authenticated', 'public.businesses', 'created_by', 'select'), 'false,false,false');
 select pg_temp.is('but can read its name and status', has_column_privilege('authenticated', 'public.businesses', 'name', 'select')::text || ','
   || has_column_privilege('authenticated', 'public.businesses', 'status', 'select'), 'true,true');
 
@@ -129,7 +128,8 @@ insert into public.requests (outlet_id, kind, title, created_by) values (:'b_out
 insert into public.costs (outlet_id, business_date, line, what, amount_kobo, head, head_source, paid_by, proposed_by)
 values (:'b_outlet', '2026-12-20', 'Diesel 1,500', 'Diesel', 150000, '6100', 'person', 'cash', :'b_gm');
 insert into public.business_days (outlet_id, business_date) values (:'b_outlet', '2026-12-19') on conflict do nothing;
-insert into public.day_closes (outlet_id, business_date) values (:'b_outlet', '2026-12-19');
+-- Closed, so the switch to the tables below goes through (an unclosed day with a report would stop it).
+insert into public.day_closes (outlet_id, business_date, closed_at) values (:'b_outlet', '2026-12-19', now());
 insert into public.pos_reports (outlet_id, business_date, source, gross_kobo, created_by) values (:'b_outlet', '2026-12-19', 'typed', 1000000, :'b_gm')
 returning id as b_report \gset
 insert into public.day_voids (report_id, line_no, item, amount_kobo) values (:b_report, 1, 'Paneer tikka', 30000) returning id as b_void \gset
@@ -146,9 +146,28 @@ values (:'b_outlet', '2026-11-01', 'purchases_sheet', 'sheet', repeat('c', 64), 
 insert into public.adjustment_requests (outlet_id, proposed_by, reason) values (:'b_outlet', :'b_acct', 'A bill was typed twice');
 insert into public.entry_confirmations (entry_id, confirmed_by) values (:b_entry, :'b_acct');
 insert into public.notifications (outlet_id, person_id, kind, title) values (:'b_outlet', :'b_owner', 'account', 'Welcome');
-insert into public.slack_outbox (outlet_id, kind, title, recipients, audience) values (:'b_outlet', 'order', 'An order', array[:'b_owner']::uuid[], 'owner');
-insert into public.slack_events (event_id, payload) values ('tenancy-b', '{}');
 insert into public.connection_tests (source, note) values ('app', 'tenancy');
+-- The floor: B's outlet takes its sales from its tables (its floor settings and two stations come with that), then one
+-- row in each floor table.
+select public.platform_set_outlet_setting(:'admin', :'b_outlet', 'sales_source', 'tables');
+insert into public.menu_categories (outlet_id, name) values (:'b_outlet', 'Starters') returning id as b_category \gset
+insert into public.dishes (outlet_id, category_id, name, price_kobo, prep_minutes, station_id)
+values (:'b_outlet', :'b_category', 'Paneer Tikka', 32000, 15, (select id from public.stations where outlet_id = :'b_outlet' and kind = 'kitchen'))
+returning id as b_dish, station_id as b_station \gset
+insert into public.dining_tables (outlet_id, label) values (:'b_outlet', '1') returning id as b_table \gset
+insert into public.visits (outlet_id, table_id, business_date, covers, opened_by) values (:'b_outlet', :'b_table', '2026-12-20', 2, :'b_gm')
+returning id as b_visit \gset
+insert into public.invoice_series (outlet_id, fy) values (:'b_outlet', '2026-27');
+insert into public.visit_devices (device_id, table_id, visit_id) values (gen_random_uuid(), :'b_table', :'b_visit');
+insert into public.table_orders (outlet_id, table_id, visit_id, source, placed_by, status) values (:'b_outlet', :'b_table', :'b_visit', 'staff', :'b_gm', 'accepted')
+returning id as b_table_order \gset
+insert into public.station_tickets (outlet_id, order_id, station_id) values (:'b_outlet', :b_table_order, :'b_station') returning id as b_ticket \gset
+insert into public.table_order_lines (order_id, outlet_id, visit_id, dish_id, name, price_kobo, prep_minutes, station_id, status, ticket_id)
+values (:b_table_order, :'b_outlet', :'b_visit', :'b_dish', 'Paneer Tikka', 32000, 15, :'b_station', 'new', :b_ticket) returning id as b_dish_line \gset
+insert into public.line_voids (line_id, visit_id, requested_by, reason) values (:b_dish_line, :'b_visit', :'b_gm', 'Sent to the wrong table');
+insert into public.bill_discounts (visit_id, amount_kobo, reason, requested_by) values (:'b_visit', 5000, 'A regular guest', :'b_gm');
+insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, taken_by, taken_at, payment_key)
+values (:'b_visit', :'b_outlet', 'card', 33600, :'b_gm', now(), gen_random_uuid());
 select set_config('ki.writer', '', true);
 
 select pg_temp.look('after');

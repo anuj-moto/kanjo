@@ -11,6 +11,7 @@ export const ACCOUNTS = {
   '2100': { name: 'Other taxes payable', kind: 'liability' },
   '2200': { name: 'Accrued expenses', kind: 'liability' },
   '2300': { name: 'GST and VAT payable', kind: 'liability' },
+  '2400': { name: 'Tips owed to staff', kind: 'liability' },
   '3000': { name: 'Owner capital', kind: 'equity' },
   '3900': { name: 'Retained earnings', kind: 'equity' },
   '4000': { name: 'Food and beverage sales', kind: 'revenue' },

@@ -8,6 +8,8 @@ export default {
   outputFileTracingIncludes: { '/insights/export': ['./server/reports/fonts/*.ttf'] },
   devIndicators: false, // the floating badge sat over the tab bar; build and runtime errors still show
   // Safety headers for the live app: never framed by another site, no type guessing, camera only for this app.
+  // The guest pages at a table (/t/<table code>) are also kept out of search engines, never send their address (the
+  // table's code) to another site, and are never stored by a browser or a cache. A later rule wins for the same header.
   async headers() {
     return [{
       source: '/(.*)',
@@ -16,6 +18,13 @@ export default {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' },
+      ],
+    }, {
+      source: '/t/:path*',
+      headers: [
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Cache-Control', value: 'no-store' },
       ],
     }];
   },

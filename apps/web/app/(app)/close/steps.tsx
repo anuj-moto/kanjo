@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CircleCheck, FileText, FileUp, Lock, LoaderCircle, Mail, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CircleCheck, FileText, FileUp, HandCoins, Lock, LoaderCircle, Mail, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatRupees, kobo as paise, moneyParts, parsePosText, readGross } from '@ki/core';
 import { UNREACHABLE } from '@/lib/brand';
@@ -14,9 +14,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ActResult } from '@/server/close';
 import {
-  approveCashDifference, closeTheDay, enterSettlement, giveVoidReason, readUploadedReport, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip,
+  approveCashDifference, buildSalesReport, closeTheDay, enterSettlement, giveVoidReason, payOutTips, readUploadedReport, saveBanking, saveCashNote, saveCount,
+  saveSalesReport, saveSlip,
 } from './actions';
-import { shrinkPhoto } from '../receive/_flow/photo';
+import { newKey, shrinkPhoto } from '../receive/_flow/photo';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { ConfirmButton } from '@/components/ki/confirm-button';
@@ -192,6 +193,23 @@ export function ReportForm({ date, emailed = null, lineRounding }: { date: strin
   );
 }
 
+/**
+ * A floor outlet's report: built from the day's paid bills, not entered. Built again when a bill was paid or reopened
+ * since; the database refuses once the cash is counted.
+ */
+export function BuildReport({ date, again }: { date: string; again: boolean }) {
+  const { busy, problem, run } = useAct();
+  return (
+    <div className="mt-3">
+      <Button size="lg" className="w-full" disabled={busy}
+        onClick={() => run(() => buildSalesReport(date), again ? 'Report built again from the bills' : 'Report built from the bills')}>
+        {busy ? <Spinner aria-hidden /> : again ? <RefreshCw aria-hidden /> : <FileText aria-hidden />}{again ? 'Build again' : 'Build report'}
+      </Button>
+      <Problem text={problem} />
+    </div>
+  );
+}
+
 export function SlipForm({ date, current }: { date: string; current: number | null }) {
   const { busy, problem, run } = useAct();
   const [v, setV] = useState(current === null ? '' : show(current));
@@ -290,6 +308,55 @@ export function CloseButton({ date, ready }: { date: string; ready: boolean }) {
         description="Sales, banking and the cash count go into the books, and the day is sealed. The owner gets tonight’s numbers.">
         {busy ? <Spinner aria-hidden /> : <Lock aria-hidden />}Close the day
       </ConfirmButton>
+      <Problem text={problem} />
+    </div>
+  );
+}
+
+/**
+ * The tips a floor outlet owes its staff, paid from the till by the GM or the owner: at most what is owed, with who was
+ * paid. The form keeps one key until a payout goes through, so sending it again after a lost answer records it once.
+ */
+export function TipsPayout({ owed }: { owed: number }) {
+  const { busy, problem, run } = useAct();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [key, setKey] = useState(newKey);
+  const k = kobo(amount);
+  const tooMuch = k !== null && k > owed;
+  const pay = () => run(async () => {
+    const r = await payOutTips(amount, note, key);
+    if (r.ok) { setKey(newKey()); setAmount(''); setNote(''); setOpen(false); }
+    return r;
+  }, 'Tips paid out');
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold">Tips owed to staff: <Money kobo={owed} /></h2>
+          <p className="text-sm text-muted-foreground">{owed > 0 ? 'Each closed day’s tips, less those paid out. Pay them from the till.' : 'Every tip taken has been paid out.'}</p>
+        </div>
+        {owed > 0 && !open ? <Button variant="outline" className="shrink-0 bg-card" onClick={() => setOpen(true)}><HandCoins aria-hidden />Pay out</Button> : null}
+      </div>
+      {open ? (
+        <div className="mt-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Amount id="tips-amount" label="Tips paid out" value={amount} onChange={setAmount} />
+            <div>
+              <Label htmlFor="tips-note" className="font-semibold">Who was paid</Label>
+              <Input id="tips-note" className="mt-2" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kavita and Arun, the evening shift" />
+            </div>
+          </div>
+          {tooMuch ? <p className="text-sm font-medium text-destructive">Staff are owed only {formatRupees(owed)}.</p> : null}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="bg-card" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button disabled={busy || k === null || k <= 0 || tooMuch || note.trim().length < 3} onClick={pay}>
+              {busy ? <Spinner aria-hidden /> : <HandCoins aria-hidden />}Pay out
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <Problem text={problem} />
     </div>
   );

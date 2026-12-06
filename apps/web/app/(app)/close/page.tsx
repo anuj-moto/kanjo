@@ -4,15 +4,16 @@ import { CircleCheck, CircleDashed, Lock, ShieldCheck } from 'lucide-react';
 import { cn } from 'cn';
 import { cashVerdict, formatRupees } from '@ki/core';
 import { personNames } from '@/server/books';
-import { closeDateFor, closeState } from '@/server/close';
+import { closeDateFor, closeState, tipsOwed } from '@/server/close';
 import { emailedReport } from '@/server/pos-email';
-import { has, requireViewer, today } from '@/server/session';
+import { floorOn, has, requireViewer, today } from '@/server/session';
 import { clock, dayOf, longDate, plainName } from '@/components/ki/format';
 import { Money } from '@/components/ki/money';
 import { ListCard, PageHeader, Row } from '@/components/ki/primitives';
 import { StatusBadge } from '@/components/ki/status';
-import { ApproveCash, BankingForm, CashNoteForm, CloseButton, CountForm, ReportForm, SlipForm, VoidReason } from './steps';
+import { ApproveCash, BankingForm, BuildReport, CashNoteForm, CloseButton, CountForm, ReportForm, SlipForm, TipsPayout, VoidReason } from './steps';
 import { Disclosure } from '@/components/ki/disclosure';
+import { tableName } from '@/components/ki/floor/lines';
 
 function Step({ n, title, done, note, children }: { n: number; title: string; done: boolean; note?: ReactNode; children?: ReactNode }) {
   return (
@@ -35,12 +36,17 @@ function Step({ n, title, done, note, children }: { n: number; title: string; do
 export default async function Close({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const v = await requireViewer((v) => has(v, 'gm', 'owner', 'accountant'));
   const date = closeDateFor((await searchParams).date);
-  const [s, emailed] = await Promise.all([closeState(v.person.id, v.outlet.id, date), emailedReport(v.person.id, v.outlet.id, date)]);
+  // A floor outlet's sales come from its own paid bills: its report is built from them, never pasted, typed or emailed.
+  const floor = floorOn(v);
+  const can = has(v, 'gm', 'owner') && !v.readOnly;
+  // The tips the outlet owes its staff, for the payout once the day is closed (managers only).
+  const [s, emailed, owedTips] = await Promise.all([closeState(v.person.id, v.outlet.id, date, floor), floor ? null : emailedReport(v.person.id, v.outlet.id, date),
+    floor && can ? tipsOwed(v.person.id, v.outlet.id) : null]);
+  const t = s.tables;
   // A POS report that came by email for this day, ready to use until a report is saved.
   const fromEmail = emailed ? { id: emailed.id, at: clock(emailed.received_at), fileName: emailed.file_name, text: emailed.raw_text } : null;
   const names = await personNames([s.close?.closed_by ?? null, s.close?.counted_by ?? null, ...s.entries.map((e) => e.posted_by)]);
   const who = (p: string | null) => (p === v.person.id ? 'you' : plainName(names.get(p ?? '') ?? 'someone'));
-  const can = has(v, 'gm', 'owner') && !v.readOnly;
   const closed = !!s.close?.closed_at;
   const r = s.report;
   const counted = s.close?.counted_kobo !== null && s.close?.counted_kobo !== undefined;
@@ -66,12 +72,38 @@ export default async function Close({ searchParams }: { searchParams: Promise<{ 
           <Row label="Net sales" note={r?.covers ? `${r.covers} covers, ${formatRupees(Math.round(net / r.covers / 100) * 100)} each` : undefined}><Money kobo={net} /></Row>
           <Row label="Cash count" note={s.close!.cash_note ?? undefined}>{s.difference === 0 ? 'Exact' : <><Money kobo={Math.abs(s.difference ?? 0)} /> {(s.difference ?? 0) < 0 ? 'short' : 'over'}</>}</Row>
           <Row label="Card" note={s.close!.settled_at ? `Settled ${dayOf(new Date(s.close!.settled_at))}: the day is final` : 'Waiting for the card settlement'}><Money kobo={r?.card_kobo ?? 0} /></Row>
+          {r?.tips_kobo ? <Row label="Tips" note="Paid on top of the bills, owed to staff"><Money kobo={r.tips_kobo} /></Row> : null}
           <Row label="Clean day" note={s.close!.clean ? 'Every check matched' : `Closed with a cash difference over ${formatRupees(s.policy.cashTolerance)}`}>{s.close!.clean ? 'Yes' : 'No'}</Row>
           <Row label="Seal" note="Every entry up to the close, sealed"><span className="font-mono text-sm">{s.close!.seal?.slice(0, 16)}</span></Row>
         </ListCard>
       ) : null}
+      {closed && t && owedTips !== null ? <div className="mb-5 rounded-xl border bg-card p-4"><TipsPayout owed={owedTips} /></div> : null}
 
       <ol className="space-y-3">
+        {t ? (
+          <Step n={1} title="Sales from the bills" done={!!r && !s.stale}
+            note={r && !s.stale ? <>Built from {r.bills ?? 0} paid {r.bills === 1 ? 'bill' : 'bills'}, {clock(r.created_at)}: gross <Money kobo={r.gross_kobo} />, net <Money kobo={net} />{r.covers ? `, ${r.covers} covers` : ''}.</>
+              : r ? 'A bill was paid or reopened after the report was built. Build it again.'
+              : 'The day’s paid bills, added up. Build the report from them once every table has paid.'}>
+            <ListCard className="px-4">
+              <Row label="Bills paid" note={t.covers ? `${t.covers} covers` : undefined}>{t.bills}</Row>
+              <Row label="Dishes"><Money kobo={t.dishes} /></Row>
+              {t.service ? <Row label="Service charge"><Money kobo={t.service} /></Row> : null}
+              <Row label="GST" note={<>CGST <Money kobo={t.cgst} />, SGST <Money kobo={t.sgst} /></>}><Money kobo={t.taxes} /></Row>
+              <Row label="Gross" note="Dishes, service charge and GST"><Money kobo={t.gross} /></Row>
+              {t.discounts ? <Row label="Discounts"><Money kobo={t.discounts} /></Row> : null}
+              <Row label="Tips" note="Paid on top of the bills, owed to staff once the day closes"><Money kobo={t.tips} /></Row>
+              {([['Card', t.card], ['Cash', t.cash], ['UPI and transfer', t.transfer]] as const).map(([l, k]) => (
+                <Row key={l} label={l} note={t.tips ? 'Tips included' : undefined}><Money kobo={k} /></Row>
+              ))}
+              <Row label="Tables still open" note={t.open_tables ? `${t.open_labels.map(tableName).join(', ')}. The count waits until every table has paid.` : undefined}>
+                {t.open_tables ? <StatusBadge tone="wait">{t.open_tables}</StatusBadge> : 'None'}
+              </Row>
+              {r && !s.stale ? <Row label={gate('split').label}>{gate('split').ok ? <StatusBadge tone="ok">Yes</StatusBadge> : <StatusBadge tone="stop">No</StatusBadge>}</Row> : null}
+            </ListCard>
+            {editable && !counted && (!r || s.stale) ? <BuildReport date={date} again={!!r} /> : null}
+          </Step>
+        ) : (
         <Step n={1} title="Sales report" done={!!r}
           note={r ? <>Gross <Money kobo={r.gross_kobo} />, net <Money kobo={net} />{r.covers ? `, ${r.covers} covers` : ''}. {r.source === 'upload' ? 'From the uploaded file.' : r.source === 'email' ? 'From the emailed report.' : r.source === 'paste' ? 'Pasted, then read by the app.' : 'Typed from the report.'}
             {r.file_path ? <> <a href={`/pos-file/${r.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand">See the file</a></> : null}</>
@@ -91,15 +123,18 @@ export default async function Close({ searchParams }: { searchParams: Promise<{ 
           ) : editable ? <ReportForm date={date} emailed={fromEmail} lineRounding={s.policy.lineRounding} /> : null}
           {r && editable && !counted ? <Disclosure className="mt-3" label="Replace the report"><div className="mt-3"><ReportForm date={date} lineRounding={s.policy.lineRounding} /></div></Disclosure> : null}
         </Step>
+        )}
 
         <Step n={2} title="Card slip" done={gate('slip').ok}
           note={s.close?.slip_total_kobo !== null && s.close?.slip_total_kobo !== undefined
-            ? <>Slip <Money kobo={s.close.slip_total_kobo} />{r ? <>, POS card <Money kobo={r.card_kobo} />. {gate('slip').ok ? 'They match.' : 'They must match to the rupee.'}</> : null}</>
+            ? <>Slip <Money kobo={s.close.slip_total_kobo} />{r ? <>, {t ? 'card on the bills' : 'POS card'} <Money kobo={r.card_kobo} />{t && r.tips_kobo ? ' with its tips' : ''}. {gate('slip').ok ? 'They match.' : 'They must match to the rupee.'}</> : null}</>
+            : t ? 'The total on the card terminal’s end-of-day slip. It must equal the card paid on the bills, tips included.'
             : 'The total on the card terminal’s end-of-day slip. It must equal the POS card total.'}>
           {editable && !gate('slip').ok ? <SlipForm date={date} current={s.close?.slip_total_kobo ?? null} /> : null}
         </Step>
 
-        <Step n={3} title="Voids" done={!!r && gate('voids').ok} note={!r ? 'From the report.' : s.voids.length ? 'Every void needs a reason.' : 'No voids on the report.'}>
+        <Step n={3} title="Voids" done={!!r && gate('voids').ok}
+          note={t ? 'A dish voided at a table was approved there by the GM or the owner, with its reason.' : !r ? 'From the report.' : s.voids.length ? 'Every void needs a reason.' : 'No voids on the report.'}>
           {s.voids.length ? (
             <ul className="space-y-3">
               {s.voids.map((x) => (
@@ -118,8 +153,14 @@ export default async function Close({ searchParams }: { searchParams: Promise<{ 
         </Step>
 
         <Step n={5} title="Count the cash" done={gate('cash').ok}
-          note={counted ? <>Counted <Money kobo={s.close!.counted_kobo!} /> by {who(s.close!.counted_by)}. The books expect <Money kobo={s.close!.expected_kobo ?? 0} />.</> : 'A blind count of the till.'}>
-          {!counted ? (editable ? (r ? <CountForm date={date} /> : <p className="text-sm text-muted-foreground">Enter the sales report first.</p>) : null) : (
+          note={counted ? <>Counted <Money kobo={s.close!.counted_kobo!} /> by {who(s.close!.counted_by)}. The books expect <Money kobo={s.close!.expected_kobo ?? 0} />.</>
+            : t ? 'A blind count of the till, cash tips in it. Once counted, the night is cut off: a table opened after it belongs to the next day.' : 'A blind count of the till.'}>
+          {!counted ? (editable ? (
+            !r ? <p className="text-sm text-muted-foreground">{t ? 'Build the report from the bills first.' : 'Enter the sales report first.'}</p>
+              : t && t.open_tables ? <p className="text-sm text-muted-foreground">{t.open_tables === 1 ? 'A table is' : `${t.open_tables} tables are`} still open. Count once every table has paid.</p>
+              : s.stale ? <p className="text-sm text-muted-foreground">A bill was paid after the report was built. Build the report again first.</p>
+              : <CountForm date={date} />
+          ) : null) : (
             <>
               <p className={cn('rounded-xl px-4 py-3 font-semibold', verdict === 'ok' ? 'bg-success-soft text-success' : verdict === 'explain' ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-destructive')}>
                 {s.difference === 0 ? 'Exact.' : <><Money kobo={Math.abs(s.difference!)} /> {s.difference! < 0 ? 'short' : 'over'}. </>}

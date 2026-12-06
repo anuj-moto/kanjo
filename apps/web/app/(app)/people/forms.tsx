@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Dices, KeyRound, LogOut, Plus, Power, PowerOff, Save } from 'lucide-react';
 import { DEFAULT_COUNTRY, makePin, splitPhone } from '@ki/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { DUTIES } from '@/lib/duties';
+import { dutiesAt } from '@/lib/duties';
 import { PhoneField } from '@/components/ki/phone-field';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { ActResult } from '@/server/people';
+import type { SalesSource } from '@/server/session';
 import { changeDuties, editAccount, endAccess, giveAccess, newPerson, restoreAccess, setPinFor, signOutAll } from './actions';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,7 +38,8 @@ function useAct() {
   return { busy, problem, run };
 }
 
-export function AddPerson() {
+/** A new person at the outlet on screen, which is `salesSource`'s kind: the floor's duties are offered only where it runs tables. */
+export function AddPerson({ salesSource }: { salesSource: SalesSource }) {
   const { busy, problem, run } = useAct();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -67,7 +69,7 @@ export function AddPerson() {
                   <ToggleGroupItem value="accountant" className={pill}>Accountant</ToggleGroupItem>
                 </ToggleGroup>
               </fieldset>
-              {role === 'staff' ? DUTIES.map((d) => (
+              {role === 'staff' ? dutiesAt(salesSource).map((d) => (
                 <label key={d.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
                   <span>{d.label}</span>
                   <Switch checked={duties.includes(d.key)} onCheckedChange={(on) => setDuties(on ? [...duties, d.key] : duties.filter((x) => x !== d.key))} />
@@ -84,11 +86,15 @@ export function AddPerson() {
   );
 }
 
-export function DutySwitches({ person, duties }: { person: string; duties: string[] }) {
+/**
+ * A staff member's duties at the outlet on screen (of kind `salesSource`). Only the duties the outlet offers show; one it
+ * doesn't offer that they still hold is kept as it is when another is switched.
+ */
+export function DutySwitches({ person, duties, salesSource }: { person: string; duties: string[]; salesSource: SalesSource }) {
   const { busy, problem, run } = useAct();
   return (
     <div className="mt-2 space-y-1.5">
-      {DUTIES.map((d) => (
+      {dutiesAt(salesSource).map((d) => (
         <label key={d.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm">
           <span>{d.label}</span>
           <Switch disabled={busy} checked={duties.includes(d.key)}
@@ -157,12 +163,23 @@ export function EditAccount({ person, name: n, email: e, phone: p }: { person: s
   );
 }
 
-/** A role at an outlet the owner owns: change the role here (the old one ends now), or add a place at another outlet. */
-export function AccessForm({ person, outlets, current }: { person: string; outlets: { id: string; name: string }[]; current: { outletId: string; role: string; duties: string[] } | null }) {
+/**
+ * A role at an outlet the owner owns: change the role here (the old one ends now), or add a place at another outlet.
+ * The duties offered are the chosen outlet's: the floor's only where it runs tables (`salesSource`, passed by the page).
+ * An outlet given without its kind offers no floor duty, and saving there keeps any floor duty the person already holds.
+ */
+export function AccessForm({ person, outlets, current }: {
+  person: string; outlets: { id: string; name: string; salesSource?: SalesSource }[]; current: { outletId: string; role: string; duties: string[] } | null;
+}) {
   const { busy, problem, run } = useAct();
   const [outletId, setOutletId] = useState(current?.outletId ?? outlets[0]?.id ?? '');
   const [role, setRole] = useState(current?.role ?? 'staff');
   const [duties, setDuties] = useState<string[]>(current?.duties ?? []);
+  const offered = dutiesAt(outlets.find((o) => o.id === outletId)?.salesSource);
+  // Saved: what the chosen outlet offers, plus anything it doesn't that they already hold there, so a duty this form
+  // can't show is never dropped by saving another, nor carried to an outlet that doesn't offer it.
+  const held = current?.outletId === outletId ? current.duties : [];
+  const saved = duties.filter((k) => offered.some((d) => d.key === k) || held.includes(k));
   const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
   return (
     <div className="space-y-3 rounded-xl border bg-card p-4">
@@ -177,14 +194,14 @@ export function AccessForm({ person, outlets, current }: { person: string; outle
         <ToggleGroupItem value="gm" className={pill}>GM</ToggleGroupItem>
         <ToggleGroupItem value="accountant" className={pill}>Accountant</ToggleGroupItem>
       </ToggleGroup>
-      {role === 'staff' ? DUTIES.map((d) => (
+      {role === 'staff' ? offered.map((d) => (
         <label key={d.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-2 text-sm">
           <span>{d.label}</span>
           <Switch checked={duties.includes(d.key)} onCheckedChange={(on) => setDuties(on ? [...duties, d.key] : duties.filter((x) => x !== d.key))} />
         </label>
       )) : null}
       {problem ? <p role="alert" className="text-sm font-medium text-destructive">{problem}</p> : null}
-      <Button className="w-full" disabled={busy || !outletId} onClick={() => run(() => giveAccess(person, outletId, role, role === 'staff' ? duties : [], true), 'Access saved')}>
+      <Button className="w-full" disabled={busy || !outletId} onClick={() => run(() => giveAccess(person, outletId, role, role === 'staff' ? saved : [], true), 'Access saved')}>
         {busy ? <Spinner aria-hidden /> : null}Save the role at {outlets.find((o) => o.id === outletId)?.name ?? 'this outlet'}
       </Button>
     </div>

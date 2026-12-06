@@ -175,7 +175,10 @@ export async function setBusinessStatus(businessId: string, status: BusinessStat
   } catch (e) { return no(refusal(e)); }
 }
 
-/** Another outlet for a business. Every outlet takes its sales from another POS until tables come to the floor. */
+/**
+ * Another outlet for a business. It starts out taking its sales from another POS; running its own tables (the floor)
+ * is chosen on the outlet afterwards (setOutletSalesSource).
+ */
 export async function addBusinessOutlet(businessId: string, nameTyped: string): Promise<Done> {
   const admin = await requirePlatformAdmin();
   if (!UUID.test(businessId)) return no('That business isn’t there any more.');
@@ -183,6 +186,22 @@ export async function addBusinessOutlet(businessId: string, nameTyped: string): 
   if (!name.ok) return name;
   try {
     await rpc('service', 'platform_add_outlet', { p_by: admin.id, p_business: businessId, p_name: name.value, p_sales_source: 'pos_report' });
+    return { ok: true };
+  } catch (e) { return no(refusal(e)); }
+}
+
+/**
+ * Where an outlet's sales come from: another POS (`pos_report`) or its own tables (`tables`, the floor). Choosing
+ * tables gives the outlet its floor settings and its Kitchen and Bar stations: the database does that as it saves, and
+ * writes the audit row. It refuses a switch while the outlet has an open table, or a business day with sales, a cash
+ * count or paid bills that isn’t closed (its refusal comes back as the message).
+ */
+export async function setOutletSalesSource(outletId: string, source: string): Promise<Done> {
+  const admin = await requirePlatformAdmin();
+  if (!UUID.test(outletId)) return no('That outlet isn’t there any more.');
+  if (source !== 'pos_report' && source !== 'tables') return no('Choose another POS or its own tables.');
+  try {
+    await rpc('service', 'platform_set_outlet_setting', { p_by: admin.id, p_outlet: outletId, p_key: 'sales_source', p_value: source });
     return { ok: true };
   } catch (e) { return no(refusal(e)); }
 }

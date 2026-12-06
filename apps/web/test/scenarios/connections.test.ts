@@ -1,22 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CLAUDE_CONNECTED, SLACK_TEAM, slackPosts } from '../support/setup';
-import { as, settle } from '../support/next';
+import { CLAUDE_CONNECTED } from '../support/setup';
+import { as } from '../support/next';
 import { world, type World } from '../support/world';
 import { told, today } from '../support/views';
 import { textPdf } from '../support/pdf';
-import { hmacSha256Hex } from '@/lib/crypto';
 import { saveOutletAction } from '@/app/actions';
 import { GET as health } from '@/app/api/health/route';
 import { POST as inboundPos } from '@/app/api/inbound/pos/route';
-import { POST as slackEvents } from '@/app/api/slack/events/route';
 import { GET as cron } from '@/app/api/cron/[job]/route';
 import { GET as check } from '@/app/api/check/route';
 import { emailedReport } from '@/server/pos-email';
 import { select } from '@/server/db';
 
-// The connections from outside: the POS day-end report by email (Postmark), Slack's events, the daily scheduled check,
-// and the health and connection-check addresses. Slack and Anthropic are never really called (test/support/setup.ts).
+// The connections from outside: the POS day-end report by email (Postmark), the daily scheduled check, and the health
+// and connection-check addresses. Anthropic is never really called (test/support/setup.ts).
 
 let w: World;
 let tag: string;
@@ -34,12 +32,6 @@ const basic = (user: string, password: string) => `Basic ${Buffer.from(`${user}:
 const email = (mail: Record<string, unknown>, auth = basic(env.POSTMARK_INBOUND_USER!, env.POSTMARK_INBOUND_PASSWORD!)) =>
   inboundPos(new Request('http://localhost:3000/api/inbound/pos', { method: 'POST', headers: { authorization: auth }, body: JSON.stringify(mail) }));
 const report = (lines: string[]) => lines.join('\n');
-async function slack(body: object, o: { sign?: boolean; ageSeconds?: number } = {}) {
-  const raw = JSON.stringify(body);
-  const ts = String(Math.floor(Date.now() / 1000) - (o.ageSeconds ?? 0));
-  const signature = `v0=${await hmacSha256Hex(o.sign === false ? 'wrong-secret' : env.SLACK_SIGNING_SECRET ?? 'not-set', `v0:${ts}:${raw}`)}`;
-  return slackEvents(new Request('http://localhost:3000/api/slack/events', { method: 'POST', headers: { 'x-slack-request-timestamp': ts, 'x-slack-signature': signature }, body: raw }));
-}
 
 describe('The POS report by email', () => {
   it('only the POS address, with the right password, gets in', async () => {
@@ -89,55 +81,22 @@ describe('The POS report by email', () => {
   });
 });
 
-describe('Slack, the daily check and the check page', () => {
+describe('The daily check and the check page', () => {
   it('the health address answers', async () => {
     expect(await (await health()).json()).toMatchObject({ ok: true });
   });
 
-  it("Slack's address check is answered only when Slack signed it, and old requests are refused", async () => {
-    expect(await (await slack({ type: 'url_verification', challenge: 'abc123' })).json()).toEqual({ challenge: 'abc123' });
-    expect((await slack({ type: 'url_verification', challenge: 'abc123' }, { sign: false })).status).toBe(401);
-    expect((await slack({ type: 'url_verification', challenge: 'abc123' }, { ageSeconds: 600 })).status).toBe(401);
-  });
-
-  it('a message in the test channel is stored once and answered in its thread; a resend is ignored; other channels get no reply', async () => {
-    const eventId = `Ev${randomUUID().slice(0, 8)}`;
-    const event = { type: 'event_callback', event_id: eventId, event: { type: 'message', user: 'U_RECV', channel: 'C_TEST', channel_type: 'channel', ts: '1793000000.0001', text: 'test' } };
-    const before = slackPosts.length;
-    expect(await (await slack(event)).text()).toBe('ok');
-    await settle();
-    expect(slackPosts.slice(before)).toEqual([expect.objectContaining({ method: 'chat.postMessage', body: expect.objectContaining({ channel: 'C_TEST', thread_ts: '1793000000.0001' }) })]);
-    expect(await (await slack(event)).text()).toBe('already handled');
-    const elsewhere = { ...event, event_id: `${eventId}b`, event: { ...event.event, channel: 'C_GENERAL' } };
-    expect(await (await slack(elsewhere)).text()).toBe('ok');
-    await settle();
-    expect(slackPosts.slice(before)).toHaveLength(1);
-  });
-
-  it("with Slack not set up, its address says so instead of failing", async () => {
-    const secret = env.SLACK_SIGNING_SECRET;
-    delete process.env.SLACK_SIGNING_SECRET;
-    try { expect((await slack({ type: 'url_verification', challenge: 'x' })).status).toBe(503); }
-    finally { process.env.SLACK_SIGNING_SECRET = secret; }
-  });
-
-  it('the daily scheduled check runs only with the cron secret, posts to the alert channel in India time, and still runs without Slack', async () => {
+  it('the daily scheduled check runs only with the cron secret, and is noted in the database', async () => {
     const run = (job: string, auth?: string) => cron(new Request(`http://localhost:3000/api/cron/${job}`, { headers: auth ? { authorization: auth } : {} }), { params: Promise.resolve({ job }) });
     expect((await run('ping')).status).toBe(401);
     expect((await run('nope', `Bearer ${env.CRON_SECRET}`)).status).toBe(404);
-    const before = slackPosts.length;
-    expect(await (await run('ping', `Bearer ${env.CRON_SECRET}`)).json()).toEqual({ ok: true, slack: true });
-    expect(slackPosts.slice(before)).toEqual([expect.objectContaining({ body: expect.objectContaining({ channel: 'C_ALERT', text: expect.stringMatching(/Scheduled check fired at .+ India time/) }) })]);
-    const token = env.SLACK_BOT_TOKEN;
-    delete process.env.SLACK_BOT_TOKEN;
-    try { expect(await (await run('ping', `Bearer ${env.CRON_SECRET}`)).json()).toEqual({ ok: true, slack: false }); }
-    finally { process.env.SLACK_BOT_TOKEN = token; }
+    expect(await (await run('ping', `Bearer ${env.CRON_SECRET}`)).json()).toEqual({ ok: true });
     expect(await select('service', 'connection_tests?select=id&source=eq.cron')).not.toHaveLength(0);
   });
 
-  it('the connection-check address needs the admin token, then reports the database, Claude and Slack', async () => {
+  it('the connection-check address needs the admin token, then reports the database and Claude', async () => {
     expect((await check(new Request('http://localhost:3000/api/check?token=wrong'))).status).toBe(401);
     const r = await check(new Request(`http://localhost:3000/api/check?token=${env.KI_ADMIN_TOKEN}`));
-    expect(await r.json()).toEqual({ database: 'ok', claude: CLAUDE_CONNECTED, slack: `ok (${SLACK_TEAM})` });
+    expect(await r.json()).toEqual({ database: 'ok', claude: CLAUDE_CONNECTED });
   });
 });

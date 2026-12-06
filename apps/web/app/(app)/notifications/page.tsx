@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Banknote, Bell, CalendarCheck, ChevronRight, ClipboardCheck, Coins, PackageX, ReceiptText, Scale, ShieldAlert, Store, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, Bell, CalendarCheck, ChevronRight, ClipboardCheck, Coins, HandPlatter, PackageX, ReceiptText, Scale, ShieldAlert, Store, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
 import { dueAlerts, notices } from '@/server/notifications';
 import { has, requireViewer } from '@/server/session';
@@ -8,7 +8,7 @@ import { Money } from '@/components/ki/money';
 import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
 import { MarkRead } from './mark-read';
 
-const ICON: Record<string, LucideIcon> = { order: ClipboardCheck, request: ReceiptText, bill: ShieldAlert, delivery: PackageX, supplier: Store, payment: Wallet, day: CalendarCheck, cash: Coins, cost: Wallet, adjustment: Scale };
+const ICON: Record<string, LucideIcon> = { order: ClipboardCheck, request: ReceiptText, bill: ShieldAlert, delivery: PackageX, supplier: Store, payment: Wallet, day: CalendarCheck, cash: Coins, cost: Wallet, adjustment: Scale, floor: HandPlatter };
 
 export default async function Notifications() {
   const v = await requireViewer();

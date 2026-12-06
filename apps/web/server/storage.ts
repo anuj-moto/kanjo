@@ -14,7 +14,7 @@ export const sha256Of = async (bytes: ArrayBuffer) => hex(await crypto.subtle.di
 const base = () => `${env('SUPABASE_URL')}/storage/v1`;
 const already = (status: number, text: string) => status === 409 || /already exists|duplicate/i.test(text);
 
-interface Bucket { id: string; limit: number; types: Record<string, string>; what: string }
+interface Bucket { id: string; limit: number; types: Record<string, string>; what: string; public?: boolean }
 const PHOTOS: Bucket = { id: BUCKET, limit: MAX_PHOTO_BYTES, types: PHOTO_TYPES, what: 'photo' };
 // POS day-end reports as they came: the email's text or CSV, a PDF, or a photo of the printout.
 export const DOCUMENT_TYPES: Record<string, string> = { 'text/plain': 'txt', 'text/csv': 'csv', 'application/pdf': 'pdf', ...PHOTO_TYPES };
@@ -30,7 +30,7 @@ function ensureBucket(b: Bucket = PHOTOS): Promise<void> {
       const res = await fetch(`${base()}/bucket`, {
         method: 'POST',
         headers: { ...(await headers('service')), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: b.id, name: b.id, public: false, file_size_limit: b.limit, allowed_mime_types: Object.keys(b.types) }),
+        body: JSON.stringify({ id: b.id, name: b.id, public: b.public === true, file_size_limit: b.limit, allowed_mime_types: Object.keys(b.types) }),
       });
       if (!res.ok && !already(res.status, await res.text())) { ready.delete(b.id); throw new Error(`Could not prepare ${b.what} storage (${res.status})`); }
     })();
@@ -94,3 +94,29 @@ export async function getDocument(path: string): Promise<ArrayBuffer> {
   if (!res.ok) throw new Error(`The file could not be read (${res.status})`);
   return res.arrayBuffer();
 }
+
+// Dish photos and each floor outlet's logo: a public bucket, because guests' phones load them straight from storage on
+// the menu at their table. Only the server writes to it (with its key), after the owner's or GM's gate; same photo
+// types and size cap as the private photos, each stored under its own fingerprint in the outlet's folder.
+const MENU: Bucket = { id: 'menu', limit: MAX_PHOTO_BYTES, types: PHOTO_TYPES, what: 'menu photo', public: true };
+
+/** Stores a dish photo or logo at `<outlet>/<sha256>.<ext>`, worked out here from the bytes received. Sending it twice is harmless. */
+export async function putMenuPhoto(outletId: string, bytes: ArrayBuffer, mime: string): Promise<{ path: string; sha256: string; bytes: number }> {
+  const ext = PHOTO_TYPES[mime];
+  if (!ext) throw new Error('Send a JPEG, PNG, WebP or HEIC photo.');
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('The photo is empty or larger than 8 MB.');
+  const sha256 = await sha256Of(bytes);
+  const path = `${outletId}/${sha256}.${ext}`;
+  const upload = async () => {
+    await ensureBucket(MENU);
+    const res = await fetch(`${base()}/object/${MENU.id}/${path}`, { method: 'POST', headers: { ...(await headers('service')), 'Content-Type': mime, 'x-upsert': 'false' }, body: bytes });
+    return { status: res.status, ok: res.ok, text: res.ok ? '' : await res.text() };
+  };
+  let res = await upload();
+  if (!res.ok && /bucket not found/i.test(res.text)) { ready.delete(MENU.id); res = await upload(); }
+  if (!res.ok && !already(res.status, res.text)) throw new Error(`The photo could not be stored (${res.status})`);
+  return { path, sha256, bytes: bytes.byteLength };
+}
+
+/** The public address of a menu photo or logo, for an <img> on a staff screen or a guest's phone. */
+export const menuPhotoUrl = (path: string) => `${base()}/object/public/${MENU.id}/${path.split('/').map(encodeURIComponent).join('/')}`;

@@ -1,19 +1,21 @@
-import { canOrder, canReceive, canResolve, has, type Viewer } from '@/server/session';
+import { canCook, canManageMenu, canOrder, canReceive, canResolve, canSeeTableBills, canServe, has, type Viewer } from '@/server/session';
 
 export type IconKey =
   | 'home' | 'today' | 'exceptions' | 'orders' | 'order' | 'receive' | 'record' | 'requests' | 'payments' | 'books' | 'suppliers'
-  | 'reconcile' | 'entries' | 'bills' | 'notifications' | 'close' | 'costs' | 'adjustments' | 'people' | 'limits' | 'activity' | 'insights' | 'outlet' | 'more';
-export type NavGroup = 'day' | 'money' | 'books' | 'team';
+  | 'reconcile' | 'entries' | 'bills' | 'notifications' | 'close' | 'costs' | 'adjustments' | 'people' | 'limits' | 'activity' | 'insights' | 'outlet' | 'more'
+  | 'floor' | 'station' | 'menu' | 'tables' | 'tableBills';
+export type NavGroup = 'day' | 'floor' | 'money' | 'books' | 'team';
 export interface NavItem { href: string; label: string; icon: IconKey; group: NavGroup; badge?: number }
 export interface NavSection { id: NavGroup; label: string; items: NavItem[] }
 
 /** What each screen is for. The groups keep these names for every role; a role only sees the ones it has screens in. */
-const GROUP_LABEL: Record<NavGroup, string> = { day: 'Day to day', money: 'Money', books: 'Books and reports', team: 'Team and settings' };
+const GROUP_LABEL: Record<NavGroup, string> = { day: 'Day to day', floor: 'Floor', money: 'Money', books: 'Books and reports', team: 'Team and settings' };
 const GROUP_OF: Record<IconKey, NavGroup> = {
   home: 'day', today: 'day', exceptions: 'day', orders: 'day', order: 'day', receive: 'day', close: 'day', record: 'day', requests: 'day', bills: 'day', notifications: 'day', more: 'day',
   payments: 'money', costs: 'money', suppliers: 'money',
   insights: 'books', books: 'books', reconcile: 'books', entries: 'books', adjustments: 'books',
   people: 'team', activity: 'team', limits: 'team', outlet: 'team',
+  floor: 'floor', station: 'floor', menu: 'floor', tables: 'floor', tableBills: 'floor',
 };
 
 /**
@@ -28,9 +30,21 @@ export function navFor(v: Viewer, badges: Partial<Record<IconKey, number>> = {})
     all.push(badges[item.icon] ? { ...item, badge: badges[item.icon] } : item);
   };
   const isOwner = has(v, 'owner'), isGm = has(v, 'gm') && !isOwner, manager = has(v, 'gm', 'owner');
+  // The floor's screens, each behind its gate; at an outlet that doesn't run tables every gate is shut, so none shows.
+  // A manager's Floor comes right after Today instead (within a phone's first tabs), so it's left out here then.
+  const floor = (withFloor = true) => {
+    if (withFloor && canServe(v)) add({ href: '/floor', label: 'Floor', icon: 'floor' });
+    if (canCook(v)) add({ href: '/station', label: 'Station', icon: 'station' });
+    if (canManageMenu(v)) {
+      add({ href: '/menu', label: 'Menu', icon: 'menu' });
+      add({ href: '/tables', label: 'Tables', icon: 'tables' });
+    }
+    if (canSeeTableBills(v)) add({ href: '/table-bills', label: 'Table bills', icon: 'tableBills' });
+  };
 
   if (manager) {
     add({ href: '/today', label: 'Today', icon: 'today' });
+    if (canServe(v)) add({ href: '/floor', label: 'Floor', icon: 'floor' }); // one tap away on a phone, at an outlet that runs tables
     if (canResolve(v)) add({ href: '/exceptions', label: isOwner ? 'Approvals' : 'Exceptions', icon: 'exceptions' });
     add({ href: '/orders', label: 'Orders', icon: 'orders' });
     if (isOwner) add({ href: '/payments', label: 'Payments', icon: 'payments' });
@@ -39,6 +53,7 @@ export function navFor(v: Viewer, badges: Partial<Record<IconKey, number>> = {})
     add({ href: '/close', label: 'Close the day', icon: 'close' });
     add({ href: '/record', label: 'Record', icon: 'record' });
     add({ href: '/requests', label: 'Requests', icon: 'requests' });
+    floor(false);
     if (isGm) add({ href: '/payments', label: 'Payments', icon: 'payments' });
     add({ href: '/costs', label: 'Costs', icon: 'costs' });
     add({ href: '/suppliers', label: 'Suppliers', icon: 'suppliers' });
@@ -63,11 +78,13 @@ export function navFor(v: Viewer, badges: Partial<Record<IconKey, number>> = {})
     add({ href: '/adjustments', label: 'Adjustments', icon: 'adjustments' });
     add({ href: '/record', label: 'Record', icon: 'record' });
     add({ href: '/entries', label: 'Entries', icon: 'entries' });
+    floor();
     add({ href: '/orders', label: 'Orders', icon: 'orders' });
     add({ href: '/requests', label: 'Requests', icon: 'requests' });
     add({ href: '/limits', label: 'Limits', icon: 'limits' });
     add({ href: '/outlet', label: 'Outlet details', icon: 'outlet' });
   } else {
+    floor(); // a waiter's or a cook's own screens lead their day
     add({ href: '/home', label: 'Home', icon: 'home' });
     if (canReceive(v)) add({ href: '/receive', label: 'Receive', icon: 'receive' });
     if (canOrder(v)) add({ href: '/order', label: 'Order', icon: 'order' });

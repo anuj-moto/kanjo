@@ -206,3 +206,16 @@ export const canResolve = (v: Viewer) => has(v, 'owner', 'gm');
 export const canOrder = (v: Viewer) => has(v, 'owner', 'gm') || (has(v, 'staff') && v.duties.includes('ordering'));
 /** The GM approves the chef's orders and sends some on to the owner; the accountant can read them. */
 export const canSeeOrders = (v: Viewer) => has(v, 'owner', 'gm', 'accountant');
+
+// The floor: table service, only at an outlet that takes its sales from its own tables. Anywhere else every floor gate
+// is shut, whatever the person's roles or duties.
+/** The outlet on screen runs tables. */
+export const floorOn = (v: Viewer) => v.outlet?.salesSource === 'tables';
+/** Waiters (staff with the service duty), the GM and the owner take orders, serve and take payment. */
+export const canServe = (v: Viewer) => floorOn(v) && (has(v, 'owner', 'gm') || (has(v, 'staff') && v.duties.includes('service')));
+/** Cooks (staff with the kitchen duty), the GM and the owner work the kitchen and bar stations. */
+export const canCook = (v: Viewer) => floorOn(v) && (has(v, 'owner', 'gm') || (has(v, 'staff') && v.duties.includes('kitchen')));
+/** The GM and the owner keep the menu, the stations and the tables. */
+export const canManageMenu = (v: Viewer) => floorOn(v) && has(v, 'owner', 'gm');
+/** The GM and the owner see every table bill; the accountant reads them. */
+export const canSeeTableBills = (v: Viewer) => floorOn(v) && has(v, 'owner', 'gm', 'accountant');

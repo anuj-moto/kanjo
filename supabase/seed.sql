@@ -4,15 +4,18 @@
 -- (the same ten entries at the same times, at an Indian outlet's prices), posted through post_entry so every rule and
 -- the seal apply. Ends on these books: 10 entries, ₹10,32,530 each side, ₹1,82,610 owed to suppliers, cash ₹73,950,
 -- bank ₹7,03,658.
--- Both outlets belong to one business, GST-registered in Maharashtra, with Slack and the emailed POS report switched
--- on. A second, smaller business in Karnataka has its own owner, to show that businesses never see each other, and one
+-- Both outlets belong to one business, GST-registered in Maharashtra, with the emailed POS report switched on. A
+-- second, smaller business in Karnataka has its own owner, to show that businesses never see each other, and one
 -- platform admin (no place at any outlet) runs the console. Times are India time (IST).
+-- The first business has a third outlet, Lower Parel, that runs table service (its sales come from its tables): a small
+-- Indian menu, tables 1 to 8, a waiter and a cook. Its floor settings and its two stations, Kitchen and Bar, come with
+-- the outlet (a trigger makes them).
 
-insert into public.businesses (id, name, legal_name, gstin, address, state, gst_rate_bp, service_charge_bp, slack_enabled, pos_email_enabled) values
+insert into public.businesses (id, name, legal_name, gstin, address, state, gst_rate_bp, service_charge_bp, pos_email_enabled) values
   ('cccccccc-0000-0000-0000-000000000001', 'Saffron & Salt Hospitality', 'Saffron and Salt Hospitality Private Limited', '27AAPCS1234F1ZD',
-   '14 Hill Road, Bandra West, Mumbai 400050', 'Maharashtra', 500, 0, true, true),
+   '14 Hill Road, Bandra West, Mumbai 400050', 'Maharashtra', 500, 0, true),
   ('cccccccc-0000-0000-0000-000000000002', 'Tapri Corner Café', 'Tapri Corner Foods LLP', '29AAQFT4321K1ZO',
-   '22, 12th Main Road, Indiranagar, Bengaluru 560038', 'Karnataka', 500, 0, false, false);
+   '22, 12th Main Road, Indiranagar, Bengaluru 560038', 'Karnataka', 500, 0, false);
 insert into public.outlets (id, name, business_id, kind, address, city, phone, hours, seats) values
   ('11111111-1111-1111-1111-111111111111', 'Bandra', 'cccccccc-0000-0000-0000-000000000001', 'restaurant',
    '14 Hill Road, Bandra West', 'Mumbai', '+919800000011', '12 noon to 11:30 pm', 80),
@@ -20,25 +23,32 @@ insert into public.outlets (id, name, business_id, kind, address, city, phone, h
    'Lane 6, North Main Road, Koregaon Park', 'Pune', '+919800000012', '12 noon to 11:30 pm', 64),
   ('33333333-3333-3333-3333-333333333333', 'Indiranagar', 'cccccccc-0000-0000-0000-000000000002', 'cafe',
    '22, 12th Main Road, Indiranagar', 'Bengaluru', '+919800000013', '8 am to 10 pm', 24);
-insert into public.people (id, display_name, slack_user_id) values
-  ('aaaaaaaa-0000-0000-0000-000000000001', 'Vikram Mehta (owner)', 'U_VIKRAM'),
-  ('aaaaaaaa-0000-0000-0000-000000000002', 'Priya Nair (accountant)', 'U_ACCT'),
-  ('aaaaaaaa-0000-0000-0000-000000000003', 'Kavita Rao (GM)', 'U_GM'),
-  ('aaaaaaaa-0000-0000-0000-000000000004', 'Ravi Kumar (receiver)', 'U_RECV'),
-  ('aaaaaaaa-0000-0000-0000-000000000005', 'Suresh Patil (former receiver)', 'U_FORMER'),
-  ('aaaaaaaa-0000-0000-0000-000000000006', 'Sanjay Shetty (head chef)', 'U_CHEF'),
-  ('aaaaaaaa-0000-0000-0000-000000000007', 'Neha Iyer (owner)', null),
-  ('aaaaaaaa-0000-0000-0000-000000000008', 'Ananya Desai (platform admin)', null);
+insert into public.outlets (id, name, business_id, kind, address, city, phone, hours, seats, sales_source) values
+  ('44444444-4444-4444-4444-444444444444', 'Lower Parel', 'cccccccc-0000-0000-0000-000000000001', 'restaurant',
+   'Kamala Mills Compound, Senapati Bapat Marg, Lower Parel', 'Mumbai', '+919800000014', '12 noon to 1 am', 40, 'tables');
+insert into public.people (id, display_name) values
+  ('aaaaaaaa-0000-0000-0000-000000000001', 'Vikram Mehta (owner)'),
+  ('aaaaaaaa-0000-0000-0000-000000000002', 'Priya Nair (accountant)'),
+  ('aaaaaaaa-0000-0000-0000-000000000003', 'Kavita Rao (GM)'),
+  ('aaaaaaaa-0000-0000-0000-000000000004', 'Ravi Kumar (receiver)'),
+  ('aaaaaaaa-0000-0000-0000-000000000005', 'Suresh Patil (former receiver)'),
+  ('aaaaaaaa-0000-0000-0000-000000000006', 'Sanjay Shetty (head chef)'),
+  ('aaaaaaaa-0000-0000-0000-000000000007', 'Neha Iyer (owner)'),
+  ('aaaaaaaa-0000-0000-0000-000000000008', 'Ananya Desai (platform admin)'),
+  ('aaaaaaaa-0000-0000-0000-000000000009', 'Rohit Sawant (waiter)'),
+  ('aaaaaaaa-0000-0000-0000-000000000010', 'Meena Pawar (cook)');
 -- Local sign-in: each seeded person's phone and PIN, for development only. The live database never runs this file;
 -- its first account, a platform admin, is made by `npm run bootstrap -w @ki/web` (refused here: the seed has one).
 --   Vikram +919800000001 / 410261   Priya +919800000002 / 520372   Kavita +919800000003 / 630483
 --   Ravi +919800000004 / 740594   Suresh +919800000005 / 850605   Sanjay +919800000006 / 960716
 --   Neha (Tapri Corner Café) +919800000007 / 170827   Ananya (platform console, /platform) +919800000008 / 280938
+--   Rohit (waiter, Lower Parel) +919800000009 / 391846   Meena (cook, Lower Parel) +919800000010 / 502957
 update public.people p set phone = v.phone, pin_hash = extensions.crypt(v.pin, extensions.gen_salt('bf', 10)), pin_set_at = now()
 from (values ('aaaaaaaa-0000-0000-0000-000000000001', '+919800000001', '410261'), ('aaaaaaaa-0000-0000-0000-000000000002', '+919800000002', '520372'),
              ('aaaaaaaa-0000-0000-0000-000000000003', '+919800000003', '630483'), ('aaaaaaaa-0000-0000-0000-000000000004', '+919800000004', '740594'),
              ('aaaaaaaa-0000-0000-0000-000000000005', '+919800000005', '850605'), ('aaaaaaaa-0000-0000-0000-000000000006', '+919800000006', '960716'),
-             ('aaaaaaaa-0000-0000-0000-000000000007', '+919800000007', '170827'), ('aaaaaaaa-0000-0000-0000-000000000008', '+919800000008', '280938')) as v(id, phone, pin)
+             ('aaaaaaaa-0000-0000-0000-000000000007', '+919800000007', '170827'), ('aaaaaaaa-0000-0000-0000-000000000008', '+919800000008', '280938'),
+             ('aaaaaaaa-0000-0000-0000-000000000009', '+919800000009', '391846'), ('aaaaaaaa-0000-0000-0000-000000000010', '+919800000010', '502957')) as v(id, phone, pin)
 where p.id = v.id::uuid;
 -- Places start on a fixed day, so the former receiver's fixed leaving day always comes after their start.
 insert into public.memberships (person_id, outlet_id, role, duties, active_from, active_to) values
@@ -51,7 +61,13 @@ insert into public.memberships (person_id, outlet_id, role, duties, active_from,
   ('aaaaaaaa-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', 'staff', '{receiving}', date '2025-10-01', null),
   ('aaaaaaaa-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'staff', '{receiving}', date '2025-10-01', date '2026-10-01'),
   ('aaaaaaaa-0000-0000-0000-000000000006', '11111111-1111-1111-1111-111111111111', 'staff', '{ordering}', date '2025-10-01', null),
-  ('aaaaaaaa-0000-0000-0000-000000000007', '33333333-3333-3333-3333-333333333333', 'owner', '{}', date '2025-10-01', null);
+  ('aaaaaaaa-0000-0000-0000-000000000007', '33333333-3333-3333-3333-333333333333', 'owner', '{}', date '2025-10-01', null),
+  -- Lower Parel, table service: the owner, the GM and the accountant, a waiter (serves tables) and a cook.
+  ('aaaaaaaa-0000-0000-0000-000000000001', '44444444-4444-4444-4444-444444444444', 'owner', '{}', date '2025-10-01', null),
+  ('aaaaaaaa-0000-0000-0000-000000000002', '44444444-4444-4444-4444-444444444444', 'accountant', '{}', date '2025-10-01', null),
+  ('aaaaaaaa-0000-0000-0000-000000000003', '44444444-4444-4444-4444-444444444444', 'gm', '{}', date '2025-10-01', null),
+  ('aaaaaaaa-0000-0000-0000-000000000009', '44444444-4444-4444-4444-444444444444', 'staff', '{service}', date '2025-10-01', null),
+  ('aaaaaaaa-0000-0000-0000-000000000010', '44444444-4444-4444-4444-444444444444', 'staff', '{kitchen}', date '2025-10-01', null);
 -- The platform admin who runs the console: a person with no place at any outlet, so no business's data is theirs.
 insert into public.platform_admins (person_id) values ('aaaaaaaa-0000-0000-0000-000000000008');
 insert into public.suppliers (id, outlet_id, name) values
@@ -250,4 +266,35 @@ insert into public.costs (outlet_id, business_date, line, what, amount_kobo, hea
    '6100', 'words', 'cash', 'proposed', 'aaaaaaaa-0000-0000-0000-000000000003', now() - interval '1 hour');
 select public.notify('11111111-1111-1111-1111-111111111111', '{owner}', null, 'cost', 'Cost to approve',
   'Kavita Rao: Generator diesel top-up, ₹4,600 from the till', '/costs', 'aaaaaaaa-0000-0000-0000-000000000003');
+-- The floor at Lower Parel. Its floor settings (invoice code LP) and its two stations, Kitchen and Bar, came with the
+-- outlet. The menu: veg, non-veg and egg dishes, prices in paise, each going to the station that prepares it; bottled
+-- water takes no preparation, so it skips the stations. Then tables 1 to 8.
+insert into public.menu_categories (outlet_id, name, sort) values
+  ('44444444-4444-4444-4444-444444444444', 'Starters', 1), ('44444444-4444-4444-4444-444444444444', 'Mains', 2),
+  ('44444444-4444-4444-4444-444444444444', 'Breads', 3), ('44444444-4444-4444-4444-444444444444', 'Drinks', 4);
+insert into public.dishes (outlet_id, category_id, name, description, price_kobo, prep_minutes, station_id, diet, sort)
+select c.outlet_id, c.id, d.name, d.description, d.price, d.prep, s.id, d.diet, d.sort
+from (values
+  ('Starters', 'Paneer Tikka', 'Cottage cheese marinated in spiced yoghurt, charred in the tandoor', 32000::bigint, 15, 'Kitchen', 'veg', 1),
+  ('Starters', 'Hara Bhara Kabab', 'Spinach, peas and potato patties with mint chutney', 26000, 12, 'Kitchen', 'veg', 2),
+  ('Starters', 'Chicken 65', 'Fried chicken tossed with curry leaves and red chilli', 36000, 15, 'Kitchen', 'non_veg', 3),
+  ('Starters', 'Masala Omelette', 'Three eggs with onion, tomato and green chilli', 18000, 8, 'Kitchen', 'egg', 4),
+  ('Mains', 'Dal Makhani', 'Black lentils slow-cooked overnight with butter and cream', 34000, 10, 'Kitchen', 'veg', 1),
+  ('Mains', 'Paneer Butter Masala', null, 42000, 15, 'Kitchen', 'veg', 2),
+  ('Mains', 'Butter Chicken', 'Tandoori chicken in a tomato and butter gravy', 48000, 18, 'Kitchen', 'non_veg', 3),
+  ('Mains', 'Egg Curry', 'Boiled eggs in an onion and tomato masala', 30000, 15, 'Kitchen', 'egg', 4),
+  ('Mains', 'Veg Dum Biryani', 'Basmati rice and vegetables sealed and cooked on dum, with raita', 38000, 20, 'Kitchen', 'veg', 5),
+  ('Breads', 'Tandoori Roti', null, 5000, 5, 'Kitchen', 'veg', 1),
+  ('Breads', 'Butter Naan', null, 8000, 6, 'Kitchen', 'veg', 2),
+  ('Breads', 'Garlic Naan', null, 10000, 6, 'Kitchen', 'veg', 3),
+  ('Drinks', 'Masala Chai', null, 9000, 5, 'Bar', 'veg', 1),
+  ('Drinks', 'Fresh Lime Soda', 'Sweet, salted or mixed', 14000, 4, 'Bar', 'veg', 2),
+  ('Drinks', 'Sweet Lassi', null, 15000, 5, 'Bar', 'veg', 3),
+  ('Drinks', 'Mineral Water (1 litre)', null, 6000, 0, null, 'veg', 4)
+) as d(category, name, description, price, prep, station, diet, sort)
+join public.menu_categories c on c.outlet_id = '44444444-4444-4444-4444-444444444444' and c.name = d.category
+left join public.stations s on s.outlet_id = c.outlet_id and s.name = d.station;
+insert into public.dining_tables (outlet_id, label, seats, sort)
+select '44444444-4444-4444-4444-444444444444', t.n::text, t.seats, t.n
+from (values (1, 2), (2, 2), (3, 4), (4, 4), (5, 4), (6, 6), (7, 6), (8, 8)) as t(n, seats);
 reset ki.writer;

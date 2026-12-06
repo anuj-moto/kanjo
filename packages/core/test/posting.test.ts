@@ -31,6 +31,36 @@ describe('posting rules', () => {
     expect(s.lines.find((l) => l.account === '2300')?.credit).toBe(inr(50));
     expect(s.lines.find((l) => l.account === '4000')?.credit).toBe(inr(950));
   });
+  // A floor outlet's day from its paid bills (the Saturday in supabase test 32): dishes ₹2,640, service charge ₹240, GST
+  // ₹132, ₹240 off, and ₹80 of tips on top of the bills, inside the card and cash totals.
+  const FLOOR = { gross: kobo(301_200), discounts: kobo(24_000), taxesAndService: kobo(13_200), service: kobo(24_000), tips: kobo(8_000),
+    card: kobo(156_150), cash: kobo(89_750), transfer: kobo(39_300), guestCredit: kobo(0) };
+  it('a floor outlet’s day posts dishes to sales, GST to 2300, service charge to its own income and tips to what staff are owed', () => {
+    const s = salesDay({ ...B, idempotencyKey: 'f1', ...FLOOR });
+    expect(s.lines.map((l) => [l.account, l.debit, l.credit])).toEqual([
+      ['1010', 156_150, 0], ['1000', 89_750, 0], ['1020', 39_300, 0], ['4900', 24_000, 0],
+      ['4000', 0, 264_000], ['2300', 0, 13_200], ['4100', 0, 24_000], ['2400', 0, 8_000],
+    ]);
+    expect(sum(s.lines.map((l) => l.debit))).toBe(FLOOR.gross + FLOOR.tips);
+    expect(net(s.lines)).toBe(0);
+    expect(s.type).toBe('sales');
+  });
+  it('tips are paid on top of the bills: the split must include them', () => {
+    expect(() => salesDay({ ...B, idempotencyKey: 'f2', ...FLOOR, tips: kobo(0) })).toThrow(/split/);
+    expect(() => salesDay({ ...B, idempotencyKey: 'f3', ...FLOOR, card: kobo(156_150 - 8_000) })).toThrow(/split .* plus tips/);
+    expect(() => salesDay({ ...B, idempotencyKey: 'f4', ...FLOOR, tips: kobo(-100), card: kobo(156_150 - 8_100) })).toThrow(/negative/);
+    expect(() => salesDay({ ...B, idempotencyKey: 'f5', ...FLOOR, service: kobo(-100) })).toThrow(/negative/);
+  });
+  it('GST and service charge together can’t be more than gross', () => {
+    expect(() => salesDay({ ...B, idempotencyKey: 'f6', ...FLOOR, service: kobo(301_200 - 13_200 + 1) })).toThrow(/between zero and gross/);
+  });
+  it('a POS report’s day (no service charge apart, no tips) posts exactly as before', () => {
+    const pos = { gross: inr(1_000), discounts: inr(0), taxesAndService: inr(50), card: inr(1_000), cash: inr(0), transfer: inr(0), guestCredit: inr(0) };
+    const before = salesDay({ ...B, idempotencyKey: 's4', ...pos });
+    expect(salesDay({ ...B, idempotencyKey: 's4', ...pos, service: kobo(0), tips: kobo(0) })).toEqual(before);
+    expect(before.lines.map((l) => l.account)).toEqual(['1010', '4000', '2300']);
+    expect(before.lines.some((l) => l.account === '4100' || l.account === '2400')).toBe(false);
+  });
   it('a card settlement must equal card sales less fees', () => {
     const t = settlement({ ...B, idempotencyKey: 't1', cardSales: inr(52_200), received: inr(51_678), fees: inr(522), reference: 'CS-1026' });
     expect(net(t.lines)).toBe(0);

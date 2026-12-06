@@ -1,5 +1,7 @@
 # Kanjō M1 contract: shared names, signatures, wording and file ownership
 
+Slack was removed on 2026-12-06 (owner's decision).
+
 Every M1 package builds against this file. If a package needs something that is not here, it asks rather than
 inventing a name. Plan: `/Users/anuj/.claude/plans/the-whole-app-seems-cosmic-star.md`. Spec:
 `docs/superpowers/specs/2026-12-06-restaurant-platform-design.md` (the plan overrides it where they differ).

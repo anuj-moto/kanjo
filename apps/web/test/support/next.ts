@@ -24,6 +24,8 @@ vi.mock('next/cache', () => ({ revalidatePath: () => undefined, revalidateTag: (
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => { throw Object.assign(new Error(`NEXT_REDIRECT ${url}`), { url }); },
   notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
+  // As Next's: a redirect or a not-found thrown inside a try is thrown on; anything else is left to the catch.
+  unstable_rethrow: (e: unknown) => { if (e instanceof Error && /^NEXT_(REDIRECT|NOT_FOUND)/.test(e.message)) throw e; },
 }));
 vi.mock('next/server', async (original) => ({
   ...(await original<object>()),

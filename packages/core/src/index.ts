@@ -15,3 +15,4 @@ export * from './parallel';
 export * from './people';
 export * from './countries';
 export * from './insights';
+export * from './floor';

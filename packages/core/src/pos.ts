@@ -80,7 +80,13 @@ export interface ReadGross {
   gross: Kobo;    // including tax and the round-off: what the gates check and the books post
   roundOff: Kobo; // what guests paid beyond (or short of) the report's figures, up to lineRounding; it posts into sales
 }
-type SalesFigures = Pick<PosFields, 'gross' | 'discounts' | 'taxesAndService' | 'card' | 'cash' | 'transfer' | 'guestCredit'>;
+/**
+ * The figures a day's sales are read from. A floor outlet's report (built from its paid bills) also carries the service
+ * charge, kept apart from `taxesAndService` (which is then GST only), and the tips, paid on top of the bills and inside
+ * the card, cash and transfer totals. On a POS report both are absent or 0.
+ */
+export type SalesFigures = Pick<PosFields, 'gross' | 'discounts' | 'taxesAndService' | 'card' | 'cash' | 'transfer' | 'guestCredit'>
+  & { service?: Kobo | null; tips?: Kobo | null };
 
 /**
  * Indian day-end reports print "gross" both ways: some include GST and service charge (guests paid gross less
@@ -91,9 +97,10 @@ type SalesFigures = Pick<PosFields, 'gross' | 'discounts' | 'taxesAndService' | 
  */
 export function readGross(f: SalesFigures, policy: Pick<Policy, 'lineRounding'> = DEFAULT_POLICY): ReadGross | null {
   if (f.gross === null) return null;
-  const taxes = f.taxesAndService ?? 0;
-  const withTax = paymentSplit(f) - netSales(f);  // what guests paid beyond gross less discounts
-  const beforeTax = withTax - taxes;              // ... beyond gross less discounts plus taxes
+  // Service charge kept apart is tax-like here: a gross printed before tax is before it too. Tips are on top of the bills.
+  const taxes = (f.taxesAndService ?? 0) + (f.service ?? 0);
+  const withTax = paymentSplit(f) - (f.tips ?? 0) - netSales(f);  // what guests paid for the bills beyond gross less discounts
+  const beforeTax = withTax - taxes;                               // ... beyond gross less discounts plus taxes
   const fits = (gap: number) => Math.abs(gap) <= policy.lineRounding;
   // The including-tax reading wins a tie (no taxes, or both within the round-off): it is how the report is read today.
   if (fits(withTax) && !(taxes > 0 && fits(beforeTax) && Math.abs(beforeTax) < Math.abs(withTax))) {
@@ -110,11 +117,18 @@ export function cashVerdict(difference: number, policy: Policy = DEFAULT_POLICY)
 }
 
 export interface CloseState {
-  report: PosFields | null; voidsUnexplained: number; slipTotal: Kobo | null;
+  report: (PosFields & { service?: Kobo | null; tips?: Kobo | null }) | null; voidsUnexplained: number; slipTotal: Kobo | null;
   counted: boolean; cashDifference: number | null; cashNote: boolean; cashApproved: boolean;
   openExceptions: number; deliveriesOpen: number;
+  /**
+   * Only at a floor outlet: how many of the day's tables are still open, and whether a bill was paid (or reopened)
+   * since the report was built from the bills. The report and slip gates then speak of the bills, and two gates join.
+   */
+  tables?: { open: number; stale: boolean } | null;
 }
-export interface Gate { key: 'report' | 'split' | 'slip' | 'voids' | 'cash' | 'exceptions' | 'deliveries'; label: string; ok: boolean; detail?: string }
+export interface Gate {
+  key: 'report' | 'tables' | 'fresh' | 'split' | 'slip' | 'voids' | 'cash' | 'exceptions' | 'deliveries'; label: string; ok: boolean; detail?: string;
+}
 
 /** Everything that must be true before the GM can close the day. The database checks the same gates at the moment of closing. */
 export function closeGates(s: CloseState, policy: Policy = DEFAULT_POLICY): Gate[] {
@@ -122,14 +136,25 @@ export function closeGates(s: CloseState, policy: Policy = DEFAULT_POLICY): Gate
   // Gross read either way (readGross); a saved report is already in the including-tax form, so this is exact there.
   const adds = !!r && readGross(r, policy) !== null;
   const verdict = s.cashDifference === null ? null : cashVerdict(s.cashDifference, policy);
+  const t = s.tables ?? null;
+  const tips = r?.tips ?? 0;
+  // The card the slip must match: the report's card total, card tips included (the terminal charged them).
+  const card = r?.card ?? 0;
+  const floor: Gate[] = t ? [
+    { key: 'tables', label: 'No table still open', ok: t.open === 0, ...(t.open ? { detail: `${t.open} still open` } : {}) },
+    { key: 'fresh', label: 'Report up to date with the bills', ok: !!r && !t.stale, ...(r && t.stale ? { detail: 'Build the report again' } : {}) },
+  ] : [];
   return [
-    { key: 'report', label: 'Sales report in', ok: !!r && r.gross !== null },
-    { key: 'split', label: 'Payments add up to net sales', ok: adds, ...(r && !adds ? { detail: `Payments ${formatRupees(paymentSplit(r))}, net sales ${formatRupees(netSales(r))}` } : {}) },
-    { key: 'slip', label: 'Card slip matches the POS card total', ok: !!r && s.slipTotal !== null && s.slipTotal === (r.card ?? 0),
-      ...(s.slipTotal === null ? { detail: 'Type the card slip total' } : r && s.slipTotal !== (r.card ?? 0) ? { detail: `Slip ${formatRupees(s.slipTotal)}, POS card ${formatRupees(r.card ?? 0)}` } : {}) },
+    { key: 'report', label: t ? 'Sales report built from the bills' : 'Sales report in', ok: !!r && r.gross !== null },
+    ...floor,
+    { key: 'split', label: tips > 0 ? 'Payments add up to net sales and tips' : 'Payments add up to net sales', ok: adds,
+      ...(r && !adds ? { detail: `Payments ${formatRupees(paymentSplit(r))}, net sales ${formatRupees(netSales(r))}${tips > 0 ? `, tips ${formatRupees(tips)}` : ''}` } : {}) },
+    { key: 'slip', label: t ? 'Card slip matches the card paid on the bills' : 'Card slip matches the POS card total', ok: !!r && s.slipTotal !== null && s.slipTotal === card,
+      ...(s.slipTotal === null ? { detail: 'Type the card slip total' }
+        : r && s.slipTotal !== card ? { detail: `Slip ${formatRupees(s.slipTotal)}, ${t ? 'card on the bills' : 'POS card'} ${formatRupees(card)}` } : {}) },
     { key: 'voids', label: 'Every void has a reason', ok: s.voidsUnexplained === 0, ...(s.voidsUnexplained ? { detail: `${s.voidsUnexplained} without a reason` } : {}) },
     { key: 'cash', label: 'Cash counted, any difference explained', ok: s.counted && (verdict === 'ok' || (verdict === 'explain' && s.cashNote) || (verdict === 'owner' && s.cashNote && s.cashApproved)),
-      ...(!s.counted ? { detail: 'Count the cash' } : verdict === 'explain' && !s.cashNote ? { detail: 'Explain the difference' } : verdict === 'owner' && !s.cashApproved ? { detail: 'The owner approves a difference this size' } : {}) },
+      ...(!s.counted ? { detail: 'Count the cash' } : (verdict === 'explain' || verdict === 'owner') && !s.cashNote ? { detail: 'Explain the difference' } : verdict === 'owner' && !s.cashApproved ? { detail: 'The owner approves a difference this size' } : {}) },
     { key: 'exceptions', label: 'No bill from today waiting', ok: s.openExceptions === 0, ...(s.openExceptions ? { detail: `${s.openExceptions} waiting` } : {}) },
     { key: 'deliveries', label: 'Every expected delivery received or marked', ok: s.deliveriesOpen === 0, ...(s.deliveriesOpen ? { detail: `${s.deliveriesOpen} not accounted for` } : {}) },
   ];
