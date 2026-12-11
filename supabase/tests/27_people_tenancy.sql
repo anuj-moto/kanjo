@@ -20,7 +20,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2026-12-20 10:00+05:30';
+set kanjo.test_clock = '2026-12-20 10:00+05:30';
 create temp table pt (k text primary key, id uuid);
 create function pg_temp.id(p_key text) returns uuid language sql stable as $$ select id from pt where k = p_key $$;
 -- How many businesses a person's places span (0 for none).
@@ -150,5 +150,5 @@ select pg_temp.is('signed by a second person, an accountant, the new limits are 
 select pg_temp.is('and the other business''s limits are untouched',
   (select count(*)::text from public.policies where business_id = 'cccccccc-0000-0000-0000-000000000001' and note = 'Tighter tills'), '0');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

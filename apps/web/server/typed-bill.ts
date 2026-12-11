@@ -1,4 +1,4 @@
-import { type BillRead, type Kobo, type Outcome, checkBill, parseRupees } from '@ki/core';
+import { type BillRead, type Kobo, type Outcome, checkBill, parseRupees } from '@kanjo/core';
 import { type LineInput, billContext, dbChecks, dbLines, parseLines } from './bills';
 import { DbError, rpc, select } from './db';
 import { activePolicy } from './policy';

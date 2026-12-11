@@ -31,7 +31,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2026-12-20 22:00+05:30';
+set kanjo.test_clock = '2026-12-20 22:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 create temp table ids (k text primary key, id uuid);
 create function pg_temp.id(p_key text) returns uuid language sql stable as $$ select id from ids where k = p_key $$;
@@ -70,32 +70,32 @@ select pg_temp.is('the new functions are the server''s only',
 create function pg_temp.visit(p_outlet uuid, p_table text, p_date date, p_covers int) returns uuid language plpgsql as $$
 declare v uuid;
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.visits (outlet_id, table_id, business_date, covers)
   values (p_outlet, (select id from public.dining_tables where outlet_id = p_outlet and label = p_table), p_date, p_covers) returning id into v;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return v;
 end $$;
 create function pg_temp.paid(p_visit uuid, p_at timestamptz, p_dishes bigint, p_disc bigint, p_service bigint, p_half bigint, p_total bigint, p_tips bigint)
 returns void language plpgsql as $$
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.visits set status = 'paid', paid_at = p_at, paid_by = (select id from ids where k = 'a_gm'), dishes_kobo = p_dishes,
     discounts_kobo = p_disc, service_kobo = p_service, cgst_kobo = p_half, sgst_kobo = p_half, total_kobo = p_total, tips_kobo = p_tips
   where id = p_visit;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 create function pg_temp.pay(p_visit uuid, p_method text, p_amount bigint, p_tip bigint, p_reversed boolean default false,
   p_tendered bigint default null) returns void language plpgsql as $$
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, tip_kobo, tendered_kobo, change_kobo, taken_by, taken_at, payment_key,
                                     reversed_at, reversed_by, reverse_reason)
-  select v.id, v.outlet_id, p_method, p_amount, p_tip, p_tendered, p_tendered - p_amount - p_tip, (select id from ids where k = 'a_gm'), public.ki_now(),
-         gen_random_uuid(), case when p_reversed then public.ki_now() end, case when p_reversed then (select id from ids where k = 'a_gm') end,
+  select v.id, v.outlet_id, p_method, p_amount, p_tip, p_tendered, p_tendered - p_amount - p_tip, (select id from ids where k = 'a_gm'), public.kanjo_now(),
+         gen_random_uuid(), case when p_reversed then public.kanjo_now() end, case when p_reversed then (select id from ids where k = 'a_gm') end,
          case when p_reversed then 'Paid on the wrong card' end
   from public.visits v where v.id = p_visit;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 create function pg_temp.summary(p_outlet uuid, p_date date) returns text language sql as $$
   select concat_ws(',', s->>'bills', s->>'covers', s->>'dishes', s->>'discounts', s->>'service', s->>'cgst', s->>'sgst', s->>'taxes', s->>'gross',
@@ -107,8 +107,9 @@ create function pg_temp.report(p_report bigint) returns text language sql as $$
                    card_kobo, cash_kobo, transfer_kobo, guest_credit_kobo)
   from public.pos_reports where id = p_report
 $$;
--- The sales entry as core salesDay builds it from a report: payments and discounts debited; dishes (gross less GST and
--- service), GST, service and tips credited; a zero leaves its line out.
+-- The sales entry as core salesDay builds it from a report: payments (UPI to UPI clearing, bank transfers to the bank)
+-- and discounts debited; dishes (gross less taxes and service), CGST, SGST, VAT, service and tips credited; a zero
+-- leaves its line out.
 create function pg_temp.side(p_account text, p_side text, p_amount bigint) returns jsonb language sql as $$
   select case when p_amount > 0 then jsonb_build_array(jsonb_build_object('account', p_account, p_side, p_amount)) else '[]'::jsonb end
 $$;
@@ -116,9 +117,11 @@ create function pg_temp.entry(p_lines jsonb) returns jsonb language sql as $$
   select jsonb_build_object('memo', 'Sales', 'rule_version', 'posting-1.0', 'lines', p_lines)
 $$;
 create function pg_temp.sales(p_report bigint) returns jsonb language sql as $$
-  select pg_temp.entry(pg_temp.side('1010', 'debit', card_kobo) || pg_temp.side('1000', 'debit', cash_kobo) || pg_temp.side('1020', 'debit', transfer_kobo)
+  select pg_temp.entry(pg_temp.side('1010', 'debit', card_kobo) || pg_temp.side('1000', 'debit', cash_kobo)
+    || pg_temp.side('1015', 'debit', coalesce(upi_kobo, 0)) || pg_temp.side('1020', 'debit', transfer_kobo - coalesce(upi_kobo, 0))
     || pg_temp.side('1100', 'debit', guest_credit_kobo) || pg_temp.side('4900', 'debit', discounts_kobo)
-    || pg_temp.side('4000', 'credit', gross_kobo - taxes_kobo - service_charge_kobo) || pg_temp.side('2300', 'credit', taxes_kobo)
+    || pg_temp.side('4000', 'credit', gross_kobo - taxes_kobo - service_charge_kobo) || pg_temp.side('2310', 'credit', coalesce(cgst_kobo, 0))
+    || pg_temp.side('2320', 'credit', coalesce(sgst_kobo, 0)) || pg_temp.side('2330', 'credit', coalesce(vat_kobo, 0))
     || pg_temp.side('4100', 'credit', service_charge_kobo) || pg_temp.side('2400', 'credit', tips_kobo))
   from public.pos_reports where id = p_report
 $$;
@@ -156,9 +159,9 @@ select pg_temp.paid(pg_temp.id('b4'), '2026-12-20 21:30+05:30', 20000, 25000, 0,
 select pg_temp.paid(pg_temp.id('b5'), '2026-12-19 22:00+05:30', 99900, 0, 0, 2498, 104896, 0);
 select pg_temp.pay(pg_temp.id('b5'), 'cash', 104896, 0);
 insert into ids values ('empty', pg_temp.visit(pg_temp.id('floor'), '5', '2026-12-20', 1));
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 update public.visits set status = 'empty' where id = pg_temp.id('empty');
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 
 -- ---------------------------------------------------------------- the day's summary
 -- bills, covers, dishes, discounts, service, CGST, SGST, GST, gross, tips, card, cash, transfer, open tables, which ones.
@@ -255,8 +258,8 @@ select pg_temp.is('the till is counted, and counted is now the cash cut-off (not
   public.till_counted(pg_temp.id('floor'), '2026-12-20')::text || ',' || public.cash_counted(pg_temp.id('floor'), '2026-12-20')
   || ',' || (select (closed_at is null)::text from public.day_closes where outlet_id = pg_temp.id('floor') and business_date = '2026-12-20'), 'true,true,true');
 select pg_temp.is('a table opened after the count belongs to tomorrow',
-  public.tables_day(pg_temp.id('floor'), public.ki_now())::text, '2026-12-21');
-insert into ids values ('late', pg_temp.visit(pg_temp.id('floor'), '1', public.tables_day(pg_temp.id('floor'), public.ki_now()), 2));
+  public.tables_day(pg_temp.id('floor'), public.kanjo_now())::text, '2026-12-21');
+insert into ids values ('late', pg_temp.visit(pg_temp.id('floor'), '1', public.tables_day(pg_temp.id('floor'), public.kanjo_now()), 2));
 select pg_temp.is('so tonight still has no open table, and tomorrow has one',
   (public.tables_day_summary(pg_temp.id('floor'), '2026-12-20')->>'open_tables') || ',' || (public.tables_day_summary(pg_temp.id('floor'), '2026-12-21')->>'open_tables'), '0,1');
 select public.post_entry(pg_temp.id('floor'), '2026-12-20', 'cost', 'Ice after the count', 'b3-ice:' || pg_temp.id('floor'),
@@ -267,7 +270,7 @@ select pg_temp.is('so tonight''s till is still what was counted', public.expecte
 select pg_temp.is('what the till holds now, before the close posts tonight''s sales: the count, less the ice bought after it',
   public.till_now(pg_temp.id('floor'))::text, (89750 - 1500)::text);
 select pg_temp.is('a cash cost within it passes the till check without a note', public.check_till(pg_temp.id('floor'), 88250, null)::text, 'false');
-select pg_temp.refused($q$select public.check_till(pg_temp.id('floor'), 88251, null)$q$, 'the till should hold only ₹882.50 before today''s cash sales%',
+select pg_temp.refused($q$select public.check_till(pg_temp.id('floor'), 88251, null)$q$, 'the cash counter should hold only ₹882.50 before today''s cash sales%',
   'one paisa more needs a note');
 
 -- ---------------------------------------------------------------- the close posts service and tips on their own
@@ -287,7 +290,7 @@ select pg_temp.is('the close goes through',
   (public.close_business_day(pg_temp.id('floor'), '2026-12-20', pg_temp.id('a_gm'), pg_temp.sales((select id from reports where k = 'r2')), null, null)->>'status'), 'closed');
 select pg_temp.is('the sales entry: card, cash and UPI with their tips, and discounts; dishes to 4000, GST to 2300, service to 4100, tips to 2400',
   pg_temp.posted('sales:' || pg_temp.id('floor') || ':2026-12-20'),
-  '1010:156150:0,1000:89750:0,1020:39300:0,4900:24000:0,4000:0:264000,2300:0:13200,4100:0:24000,2400:0:8000');
+  '1010:156150:0,1000:89750:0,1015:39300:0,4900:24000:0,4000:0:264000,2310:0:6600,2320:0:6600,4100:0:24000,2400:0:8000');
 select pg_temp.is('the close''s own entry stays on its night, though the till was counted before it',
   (select business_date::text || ' ' || coalesce(linked_business_date::text, 'unlinked') from public.journal_entries
     where idempotency_key = 'sales:' || pg_temp.id('floor') || ':2026-12-20'), '2026-12-20 unlinked');
@@ -299,7 +302,7 @@ select pg_temp.is('tonight''s tips are now owed to staff, and the service charge
 select pg_temp.is('the close changes nothing in what the till holds', public.till_now(pg_temp.id('floor'))::text, (89750 - 1500)::text);
 select pg_temp.is('the owner is told, with the tips',
   (select body from public.notifications where person_id = pg_temp.id('a_owner') and outlet_id = pg_temp.id('floor') and title like 'Day closed%'),
-  'Net sales ₹2,772, 10 covers, tips ₹80, cash exact. Closed by GM.');
+  'Net sales ₹2,400, 10 covers, tips ₹80, cash exact. Closed by GM.');
 
 -- ---------------------------------------------------------------- tips paid out
 select pg_temp.refused($q$select public.pay_out_tips(pg_temp.id('floor'), pg_temp.id('waiter'), '2026-12-20', 1000, 'Kavita')$q$,
@@ -347,12 +350,13 @@ select pg_temp.is('the outlet''s books balance and its seal holds',
   (select (sum(l.debit_kobo) = sum(l.credit_kobo))::text from public.journal_lines l join public.journal_entries e on e.id = l.entry_id where e.outlet_id = pg_temp.id('floor'))
   || ',' || coalesce(public.verify_chain(pg_temp.id('floor'))::text, 'intact'), 'true,intact');
 
--- ---------------------------------------------------------------- a POS-report outlet closes as before
--- ₹1,000 gross with ₹45.24 of GST and service inside it, ₹50 of discounts; ₹500 card, ₹400 cash, ₹50 transfer.
+-- ---------------------------------------------------------------- a POS-report outlet closes with its taxes split
+-- ₹1,000 gross with ₹40 of GST (₹20 CGST, ₹20 SGST) and ₹5.24 of service charge inside it, ₹50 of discounts; ₹500 card,
+-- ₹400 cash, ₹50 of transfers of which ₹30 by UPI.
 insert into reports values ('pos', public.save_pos_report(pg_temp.id('pos'), pg_temp.id('a_gm'), '2026-12-20', 'typed', null, null, null,
-  '{"gross":100000,"discounts":5000,"taxes":4524,"covers":10,"bills":4,"card":50000,"cash":40000,"transfer":5000,"guest_credit":0,"gross_read":"with_tax"}', '[]'));
-select pg_temp.is('a typed report carries no service and no tips', pg_temp.report((select id from reports where k = 'pos')),
-  'typed,with_tax,0,4,10,100000,5000,4524,0,0,50000,40000,5000,0');
+  '{"gross":100000,"discounts":5000,"taxes":4000,"cgst":2000,"sgst":2000,"vat":0,"service":524,"covers":10,"bills":4,"card":50000,"cash":40000,"transfer":5000,"upi":3000,"guest_credit":0,"gross_read":"with_tax"}', '[]'));
+select pg_temp.is('a typed report carries its service charge apart from its taxes, and no tips', pg_temp.report((select id from reports where k = 'pos')),
+  'typed,with_tax,0,4,10,100000,5000,4000,524,0,50000,40000,5000,0');
 select pg_temp.refused($q$select public.save_pos_report(pg_temp.id('pos'), pg_temp.id('a_gm'), '2026-12-20', 'tables', null, null, null, '{"gross":1}', '[]')$q$,
   'unknown source tables', 'only a floor outlet''s bills make a report from the tables');
 select public.record_slip(pg_temp.id('pos'), '2026-12-20', pg_temp.id('a_gm'), 50000);
@@ -362,15 +366,15 @@ select pg_temp.is('between its count and its close the till holds what was count
 select pg_temp.refused(format($q$select public.close_business_day(%L, '2026-12-20', %L, %L, null, null)$q$, pg_temp.id('pos'), pg_temp.id('a_gm'),
     pg_temp.entry('[{"account":"1010","debit":50000},{"account":"1000","debit":40000},{"account":"1020","debit":5000},{"account":"4900","debit":5000},
                     {"account":"4000","credit":95476},{"account":"2300","credit":4000},{"account":"4100","credit":524}]')),
-  'the sales entry doesn''t match the report', 'its taxes still mean GST and service together, into 2300');
-select pg_temp.is('it closes with the entry it always had',
+  'the sales entry doesn''t match the report', 'nothing posts to the old tax account, nor UPI to the bank');
+select pg_temp.is('it closes with each tax in its own account and its UPI waiting to settle',
   (public.close_business_day(pg_temp.id('pos'), '2026-12-20', pg_temp.id('a_gm'), pg_temp.sales((select id from reports where k = 'pos')), null, null)->>'status')
   || ' ' || pg_temp.posted('sales:' || pg_temp.id('pos') || ':2026-12-20'),
-  'closed 1010:50000:0,1000:40000:0,1020:5000:0,4900:5000:0,4000:0:95476,2300:0:4524');
+  'closed 1010:50000:0,1000:40000:0,1015:3000:0,1020:2000:0,4900:5000:0,4000:0:95476,2310:0:2000,2320:0:2000,4100:0:524');
 select pg_temp.is('and after the close the same', public.till_now(pg_temp.id('pos'))::text, '40000');
-select pg_temp.is('its owner is told as before',
+select pg_temp.is('its owner is told its net sales, before taxes and service charge',
   (select body from public.notifications where person_id = pg_temp.id('a_owner') and outlet_id = pg_temp.id('pos') and title like 'Day closed%'),
-  'Net sales ₹950, 10 covers, cash exact. Closed by GM.');
+  'Net sales ₹904.76, 10 covers, cash exact. Closed by GM.');
 
 -- ---------------------------------------------------------------- a randomized run of days
 -- Juhu Tara, a third floor outlet with twelve tables, for four days. Each bill: the business's rates drawn afresh (GST 5%
@@ -399,7 +403,7 @@ declare
   i int; j int; parts int; covers int; remaining bigint; part bigint; tip bigint; tips bigint; method text; diff bigint; owed bigint;
 begin
   for d in select g::date from generate_series(date '2026-12-22', date '2026-12-25', interval '1 day') g loop
-    perform set_config('ki.test_clock', d::text || ' 12:00+05:30', true);
+    perform set_config('kanjo.test_clock', d::text || ' 12:00+05:30', true);
     x := row(d, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null)::prop_day;
     -- The morning: some of the tips the closed days left owed go to staff from the till.
     owed := pg_temp.balance(o, '2400');
@@ -412,7 +416,7 @@ begin
         service_charge_bp = case when random() < 0.5 then 0 else 1000 end where id = (select id from ids where k = 'a');
       covers := 1 + floor(random() * 8)::int;
       v := pg_temp.visit(o, (1 + (i - 1) % 12)::text, d, covers);
-      perform set_config('ki.writer', 'fn', true);
+      perform set_config('kanjo.writer', 'fn', true);
       insert into public.table_orders (outlet_id, table_id, visit_id, source, status)
       select o, table_id, v, 'staff', 'accepted' from public.visits where id = v returning id into ord;
       for j in 1 .. 1 + floor(random() * 6)::int loop
@@ -429,7 +433,7 @@ begin
         insert into public.bill_discounts (visit_id, amount_kobo, reason, requested_by, status)
         values (v, 1 + floor(random() * 60000)::bigint, 'A regular guest', gm, 'approved');
       end if;
-      perform set_config('ki.writer', '', true);
+      perform set_config('kanjo.writer', '', true);
       select * into t from public.bill_totals(v);
       if t.total_kobo > 0 and random() < 0.1 then   -- paid once, then reopened: that payment is reversed
         perform pg_temp.pay(v, methods[1 + floor(random() * 3)::int], t.total_kobo, floor(random() * 5000)::bigint, true);
@@ -453,7 +457,7 @@ begin
     end loop;
 
     -- The night.
-    perform set_config('ki.test_clock', d::text || ' 23:30+05:30', true);
+    perform set_config('kanjo.test_clock', d::text || ' 23:30+05:30', true);
     s := public.tables_day_summary(o, d);
     if concat_ws(',', s->>'bills', s->>'covers', s->>'dishes', s->>'discounts', s->>'service', s->>'taxes', s->>'tips', s->>'card', s->>'cash', s->>'transfer',
                  s->>'gross', s->>'open_tables')
@@ -497,14 +501,16 @@ select pg_temp.is('each night''s report is the bills added up',
 select pg_temp.is('each night''s sales entry is the bills added up, line by line, and balances',
   (select bool_and(pg_temp.posted('sales:' || pg_temp.id('prop') || ':' || p.d) = (
      select string_agg(a || ':' || dr || ':' || cr, ',' order by n) from (values
-       (1, '1010', p.card, 0), (2, '1000', p.cash, 0), (3, '1020', p.transfer, 0), (4, '4900', p.discounts, 0), (5, '4000', 0, p.dishes),
-       (6, '2300', 0, p.taxes), (7, '4100', 0, p.service), (8, '2400', 0, p.tips)) e(n, a, dr, cr) where dr + cr > 0))::text from prop_day p)
+       (1, '1010', p.card, 0), (2, '1000', p.cash, 0), (3, '1015', p.transfer, 0), (4, '4900', p.discounts, 0), (5, '4000', 0, p.dishes),
+       (6, '2310', 0, (select cgst_kobo from public.pos_reports where id = p.report)), (7, '2320', 0, (select sgst_kobo from public.pos_reports where id = p.report)),
+       (8, '4100', 0, p.service), (9, '2400', 0, p.tips)) e(n, a, dr, cr) where dr + cr > 0))::text from prop_day p)
   || ' ' || (select bool_and(dr = cr)::text from (select sum(l.debit_kobo) dr, sum(l.credit_kobo) cr from public.journal_lines l
        join public.journal_entries e on e.id = l.entry_id where e.outlet_id = pg_temp.id('prop') and e.entry_type = 'sales' group by e.id) x), 'true true');
-select pg_temp.is('over the days: 4000 is the dishes, 4900 what came off, 2300 the GST, 4100 the service charge, 1010 the card',
+select pg_temp.is('over the days: 4000 is the dishes, 4900 what came off, 2310 and 2320 the GST (2300 nothing), 4100 the service charge, 1010 the card',
   (select (pg_temp.balance(pg_temp.id('prop'), '4000') = sum(dishes))::text from prop_day) || ','
   || (select (-pg_temp.balance(pg_temp.id('prop'), '4900') = sum(discounts))::text from prop_day) || ','
-  || (select (pg_temp.balance(pg_temp.id('prop'), '2300') = sum(taxes))::text from prop_day) || ','
+  || (select (pg_temp.balance(pg_temp.id('prop'), '2310') + pg_temp.balance(pg_temp.id('prop'), '2320') = sum(taxes)
+              and pg_temp.balance(pg_temp.id('prop'), '2300') = 0)::text from prop_day) || ','
   || (select (pg_temp.balance(pg_temp.id('prop'), '4100') = sum(service))::text from prop_day) || ','
   || (select (-pg_temp.balance(pg_temp.id('prop'), '1010') = sum(card))::text from prop_day), 'true,true,true,true,true');
 select pg_temp.is('the tips owed are the tips taken less those paid out, and some were paid out',
@@ -515,5 +521,5 @@ select pg_temp.is('the outlet''s books balance and its seal holds',
   (select (sum(l.debit_kobo) = sum(l.credit_kobo))::text from public.journal_lines l join public.journal_entries e on e.id = l.entry_id where e.outlet_id = pg_temp.id('prop'))
   || ',' || coalesce(public.verify_chain(pg_temp.id('prop'))::text, 'intact'), 'true,intact');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

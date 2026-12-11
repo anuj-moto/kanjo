@@ -3,10 +3,10 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleCheck, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { ACCOUNTS, NEEDS_SUPPLIER, type AccountCode, formatRupees } from '@ki/core';
+import { ACCOUNTS, NEEDS_SUPPLIER, type AccountCode, formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { kobo } from '@/components/ki/bill/lines';
-import { Status } from '@/components/ki/status';
+import { kobo } from '@/components/kanjo/bill/lines';
+import { Status } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +14,7 @@ import type { LineInput } from '@/server/adjustments';
 import { decide, propose } from './actions';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox } from '@/components/ki/combobox';
+import { Combobox } from '@/components/kanjo/combobox';
 
 const blank = (): LineInput => ({ account: '', supplierId: '', debit: '', credit: '' });
 
@@ -36,7 +36,7 @@ export function ProposeAdjustment({ suppliers, owner }: { suppliers: { id: strin
     } catch { toast.error(UNREACHABLE); }
   });
   return (
-    <div className="space-y-4 rounded-xl border bg-card p-4">
+    <div className="space-y-4 rounded-2xl bg-card p-5">
       <div>
         <Label htmlFor="adj-reason" className="font-semibold">Why the books need adjusting</Label>
         <Textarea id="adj-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: September stock count, inventory up ₹1,20,000"
@@ -97,7 +97,7 @@ export function DecideAdjustment({ id }: { id: number }) {
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button disabled={busy} onClick={() => run(true)}>{busy ? <Spinner aria-hidden /> : <CircleCheck aria-hidden />}Approve and post</Button>
-          <Button variant="outline" className="bg-card text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => setRejecting(true)}><X aria-hidden />Reject</Button>
+          <Button variant="outline" className="text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => setRejecting(true)}><X aria-hidden />Reject</Button>
         </div>
       )}
       {problem ? <p role="alert" className="text-sm font-medium text-destructive">{problem}</p> : null}

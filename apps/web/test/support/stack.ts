@@ -19,13 +19,13 @@ const cli = (args: string[]) => execFileSync('supabase', [...args, '--workdir', 
 
 /** Fixed stand-ins for the app's other secrets. They mean nothing outside this test stack. */
 export const TEST_SECRETS = {
-  KI_SESSION_SECRET: 'ki-test-session-secret-not-used-anywhere-else',
-  KI_ADMIN_TOKEN: 'ki-test-admin-token',
-  CRON_SECRET: 'ki-test-cron-secret',
+  KANJO_SESSION_SECRET: 'kanjo-test-session-secret-not-used-anywhere-else',
+  KANJO_ADMIN_TOKEN: 'kanjo-test-admin-token',
+  CRON_SECRET: 'kanjo-test-cron-secret',
   POSTMARK_INBOUND_USER: 'postmark',
-  POSTMARK_INBOUND_PASSWORD: 'ki-test-postmark-password',
+  POSTMARK_INBOUND_PASSWORD: 'kanjo-test-postmark-password',
   POS_REPORT_SENDERS: 'reports@pos.test',
-  ANTHROPIC_API_KEY: 'ki-test-key', // only ever sent to the fake Claude server the tests start
+  ANTHROPIC_API_KEY: 'kanjo-test-key', // only ever sent to the fake Claude server the tests start
 } as const;
 
 /** Whether one of the test stack's containers is running (only ever a kanjo-test name). */

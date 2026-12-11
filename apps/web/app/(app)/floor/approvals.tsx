@@ -3,8 +3,8 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { Check, Lock, Undo2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { UNREACHABLE } from '@/lib/brand';
-import { ReasonDialog } from '@/components/ki/floor/reason-dialog';
-import { useArmed } from '@/components/ki/floor/use-armed';
+import { ReasonDialog } from '@/components/kanjo/floor/reason-dialog';
+import { useArmed } from '@/components/kanjo/floor/use-armed';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { decideApproval, withdrawDiscountRequest } from './actions';
@@ -46,7 +46,7 @@ export function ApprovalCard({ kind, id, title, children, needsOwner, mine, mana
   });
 
   return (
-    <article aria-label={title} className="rounded-2xl border bg-card p-4 shadow-card">
+    <article aria-label={title} className="rounded-2xl bg-card p-5">
       <h3 className="font-bold">{title}</h3>
       <div className="mt-1 space-y-0.5 text-sm text-muted-foreground">{children}</div>
       {manager ? (
@@ -57,7 +57,7 @@ export function ApprovalCard({ kind, id, title, children, needsOwner, mine, mana
             </p>
           ) : null}
           <div className={canApprove ? 'mt-3 grid grid-cols-2 gap-2' : 'mt-3 grid gap-2'}>
-            <Button variant="outline" className="bg-card text-destructive hover:bg-danger-soft" disabled={off} onClick={() => { setProblem(null); setRefusing(true); }}>
+            <Button variant="outline" className="text-destructive hover:bg-danger-soft" disabled={off} onClick={() => { setProblem(null); setRefusing(true); }}>
               <X aria-hidden />Refuse
             </Button>
             {canApprove ? (
@@ -70,7 +70,7 @@ export function ApprovalCard({ kind, id, title, children, needsOwner, mine, mana
           <p className="mt-3 flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Lock aria-hidden className="size-4" />{needsOwner ? 'Over the discount limit: waiting for the owner' : 'Waiting for the GM or the owner'}
           </p>
-          <Button variant="outline" className="mt-2 w-full bg-card" disabled={off} onClick={withdraw}>
+          <Button variant="outline" className="mt-2 w-full" disabled={off} onClick={withdraw}>
             {busy ? <Spinner aria-hidden /> : <Undo2 aria-hidden />}Withdraw
           </Button>
         </>

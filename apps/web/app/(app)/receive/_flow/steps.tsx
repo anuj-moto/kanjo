@@ -3,17 +3,17 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Camera, Check, ChevronRight, CircleAlert, CircleCheck, Info, Keyboard, Lock, LoaderCircle, Search } from 'lucide-react';
 import { cn } from 'cn';
-import { formatRupees } from '@ki/core';
-import { Avatar } from '@/components/ki/brand';
-import { DetailsFields, LinesEditor, kobo, linesTotal, usedLines, type LineInput } from '@/components/ki/bill/fields';
-import { initials } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { Status } from '@/components/ki/status';
+import { formatRupees } from '@kanjo/core';
+import { Avatar } from '@/components/kanjo/brand';
+import { DetailsFields, LinesEditor, kobo, linesTotal, usedLines, type LineInput } from '@/components/kanjo/bill/fields';
+import { initials } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { Status } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { shrinkPhoto } from './photo';
 import type { Draft, ExpectedItem, Photo, PhotoKind, Step } from './state';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 
 export interface Supplier { id: string; name: string }
@@ -48,7 +48,7 @@ function PhotoTile({ kind, label, photo, onPhoto }: { kind: PhotoKind; label: st
         <Spinner aria-label="Preparing the photo" className="size-7 text-muted-foreground" />
       ) : (
         <span className="flex flex-col items-center gap-2 p-3">
-          <span className="grid size-12 place-items-center rounded-full bg-muted text-foreground"><Camera aria-hidden className="size-6" /></span>
+          <span className="grid size-12 place-items-center rounded-md bg-muted text-foreground"><Camera aria-hidden className="size-6" /></span>
           <span className="font-semibold">{label} photo</span>
           <span className="text-sm text-muted-foreground">Tap to take it</span>
         </span>
@@ -70,8 +70,8 @@ export function PhotosStep({ draft, onPhoto }: { draft: Draft; onPhoto: (kind: P
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         Photos are kept with the bill. Only the people who check bills can see them.
       </p>
-      <Link href="/record?type=bill" className="mt-5 flex items-center gap-3 rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-foreground/20 hover:bg-accent/40">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground"><Keyboard aria-hidden className="size-5" /></span>
+      <Link href="/record?type=bill" className="mt-5 flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 transition-colors hover:border-foreground/20 hover:bg-accent/40">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-foreground"><Keyboard aria-hidden className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">No photo? Type the bill in</span>
           <span className="block text-sm text-muted-foreground">It waits for the GM before it goes into the books.</span>
@@ -86,7 +86,7 @@ export function TotalStep({ value, locked, onChange, onEnter }: { value: string;
   const parsed = kobo(value);
   return (
     <>
-      <div className="rounded-xl border bg-card p-5 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20">
+      <div className="rounded-2xl bg-card p-5 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20">
         <label htmlFor="typedTotal" className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
           {locked ? <Lock aria-hidden className="size-3.5" /> : null}Total on the paper
         </label>
@@ -120,7 +120,7 @@ export function SupplierStep({ suppliers, selected, printed, onPick }: { supplie
           <Input aria-label="Find a supplier" placeholder="Find a supplier" value={q} onChange={(e) => setQ(e.target.value)} className="pl-11" />
         </div>
       ) : null}
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+      <ul className="divide-y overflow-hidden rounded-2xl bg-card">
         {shown.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s.id)} aria-pressed={selected === s.id}
@@ -168,7 +168,7 @@ export function ReviewStep({ draft, supplierName, order, onEdit }: { draft: Draf
     : 'Not given';
   const [read1, read2] = draft.reading?.totals ?? [null, null];
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-2xl bg-card">
       {order ? (
         <ReviewRow label="Supplier and order" onEdit={() => onEdit('photos')}>
           {supplierName}
@@ -193,7 +193,7 @@ export function ReviewStep({ draft, supplierName, order, onEdit }: { draft: Draf
           </span>
         ) : null}
       </ReviewRow>
-      <ReviewRow label="Paid" onEdit={() => onEdit('details')}>{draft.mode === 'credit' ? 'On credit' : draft.mode === 'cash' ? 'Cash, from the till' : 'Not given'}</ReviewRow>
+      <ReviewRow label="Paid" onEdit={() => onEdit('details')}>{draft.mode === 'credit' ? 'On credit' : draft.mode === 'cash' ? 'Cash, from the cash counter' : 'Not given'}</ReviewRow>
       <ReviewRow label="Invoice number" onEdit={() => onEdit('details')}>{draft.noInvoiceNo ? 'None printed' : draft.invoiceNo.trim().toUpperCase() || 'Not given'}</ReviewRow>
       <ReviewRow label="Date on the bill" onEdit={() => onEdit('details')}>{billDate}</ReviewRow>
       <ReviewRow label="Lines" onEdit={() => onEdit('lines')}>

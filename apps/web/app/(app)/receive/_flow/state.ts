@@ -1,7 +1,7 @@
-import type { Check } from '@ki/core';
-import type { Prefill } from '@ki/reader';
+import type { Check } from '@kanjo/core';
+import type { Prefill } from '@kanjo/reader';
 import type { ReceiveResult } from '@/server/receive';
-import { type LineInput, kobo, lineIssue, usedLines } from '@/components/ki/bill/lines';
+import { type LineInput, kobo, lineIssue, usedLines } from '@/components/kanjo/bill/lines';
 
 // Receiving a bill, one decision per screen, like a bank transfer. Photos come first and are stored as they are
 // taken; the total is typed from the paper before Claude's reading is shown, then locks; the reading fills the rest.

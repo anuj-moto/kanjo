@@ -34,7 +34,7 @@ describe('Outlets', () => {
     // And back to the first outlet from the switcher.
     const back = new FormData(); back.set('outletId', a.outlet);
     expect(await redirectOf(() => switchOutlet(back))).toBe('/');
-    expect(cookieJar().get('ki_outlet')).toBe(a.outlet);
+    expect(cookieJar().get('kanjo_outlet')).toBe(a.outlet);
   });
 
   it('a wrong detail is refused in plain words, and the outlet is not added', async () => {

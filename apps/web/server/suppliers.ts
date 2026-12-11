@@ -1,4 +1,4 @@
-import { countryOf, readPhone } from '@ki/core';
+import { countryOf, readPhone } from '@kanjo/core';
 import { DbError, rpc, select } from './db';
 
 // The supplier list: the owner adds a supplier and it's live at once; the GM proposes one and it waits for the owner.

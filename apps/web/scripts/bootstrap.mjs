@@ -1,7 +1,7 @@
 // One-time setup of a fresh live database: the first platform admin, who signs in to the platform console at
 // /platform/login and sets up every restaurant business from there (each with its first outlet and its owner).
 // Run it once after `supabase db push`, from a computer you trust:
-//   SUPABASE_URL=https://<project>.supabase.co SUPABASE_SECRET_KEY=<secret key> npm run bootstrap -w @ki/web
+//   SUPABASE_URL=https://<project>.supabase.co SUPABASE_SECRET_KEY=<secret key> npm run bootstrap -w @kanjo/web
 // (or put both in apps/web/.env.production.local, which is never committed). Nothing typed here is saved anywhere but
 // the live database; the PIN is never shown or printed, and the database keeps only its bcrypt hash. Once any platform
 // admin exists the database refuses another run, and so does this script, politely.

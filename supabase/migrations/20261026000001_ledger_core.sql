@@ -1,4 +1,4 @@
--- Ki Control, Phase 1: ledger core.
+-- Kanjō, Phase 1: ledger core.
 -- The database is the last line of defence: every rule below holds even if application code is wrong.
 -- Money is bigint kobo. Business dates are local business days.
 
@@ -146,10 +146,10 @@ create table public.connection_tests (   -- Phase 0: proves app form -> database
 );
 
 -- ---------------------------------------------------------------- clock and day rules
--- ki_now() is now(), unless a test session sets ki.test_clock. Production never sets it.
-create or replace function public.ki_now() returns timestamptz
+-- kanjo_now() is now(), unless a test session sets kanjo.test_clock. Production never sets it.
+create or replace function public.kanjo_now() returns timestamptz
 language sql stable as $$
-  select coalesce(nullif(current_setting('ki.test_clock', true), '')::timestamptz, now())
+  select coalesce(nullif(current_setting('kanjo.test_clock', true), '')::timestamptz, now())
 $$;
 
 -- A business day locks at 11:00 local time the next morning.
@@ -160,7 +160,7 @@ $$;
 
 create or replace function public.day_accepts_entries(p_outlet uuid, p_date date) returns boolean
 language plpgsql stable as $$
-declare d public.business_days%rowtype; t timestamptz := public.ki_now();
+declare d public.business_days%rowtype; t timestamptz := public.kanjo_now();
 begin
   select * into d from public.business_days where outlet_id = p_outlet and business_date = p_date;
   if found and d.unlocked_until is not null and t < d.unlocked_until then return true; end if;
@@ -317,7 +317,7 @@ begin
     raise exception 'only the GM or the owner can close a day';
   end if;
   insert into public.business_days (outlet_id, business_date, state, closed_by, closed_at)
-  values (p_outlet, p_date, 'shift_closed', p_by, public.ki_now())
+  values (p_outlet, p_date, 'shift_closed', p_by, public.kanjo_now())
   on conflict (outlet_id, business_date) do update set state = 'shift_closed', closed_by = excluded.closed_by, closed_at = excluded.closed_at
     where public.business_days.state = 'open';
 end $$;
@@ -332,7 +332,7 @@ begin
   if p_reason is null or length(trim(p_reason)) = 0 then raise exception 'an unlock needs a reason'; end if;
   insert into public.business_days (outlet_id, business_date, state) values (p_outlet, p_date, 'locked')
     on conflict (outlet_id, business_date) do nothing;
-  update public.business_days set unlocked_until = public.ki_now() + make_interval(mins => p_minutes), unlock_reason = p_reason
+  update public.business_days set unlocked_until = public.kanjo_now() + make_interval(mins => p_minutes), unlock_reason = p_reason
     where outlet_id = p_outlet and business_date = p_date;
   insert into public.audit_log (actor, action, detail)
     values (p_by, 'unlock_day', jsonb_build_object('outlet', p_outlet, 'date', p_date, 'reason', p_reason, 'minutes', p_minutes));

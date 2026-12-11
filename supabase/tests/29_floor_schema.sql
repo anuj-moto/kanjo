@@ -29,7 +29,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2026-12-20 13:00+05:30';
+set kanjo.test_clock = '2026-12-20 13:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 create temp table ids (k text primary key, id uuid, words text);
 create function pg_temp.id(p_key text) returns uuid language sql stable as $$ select id from ids where k = p_key $$;
@@ -286,10 +286,10 @@ select pg_temp.is('switched to the tables again, it has the same floor: no secon
 create function pg_temp.visit(p_outlet uuid, p_label text) returns uuid language plpgsql as $$
 declare v uuid;
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.visits (outlet_id, table_id, business_date, covers)
   values (p_outlet, (select id from public.dining_tables where outlet_id = p_outlet and label = p_label), '2026-12-20', 2) returning id into v;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return v;
 end $$;
 -- A line of p_price on the visit with the status given, on an order of its own (waiting when the line waits).
@@ -297,29 +297,29 @@ create function pg_temp.line(p_visit uuid, p_price bigint, p_status text) return
 declare v public.visits%rowtype; o bigint; l bigint;
 begin
   select * into v from public.visits where id = p_visit;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.table_orders (outlet_id, table_id, visit_id, source, status)
   values (v.outlet_id, v.table_id, v.id, 'staff', case when p_status = 'waiting' then 'waiting' else 'accepted' end) returning id into o;
   insert into public.table_order_lines (order_id, outlet_id, visit_id, dish_id, name, price_kobo, prep_minutes, status)
   values (o, v.outlet_id, v.id, (select id from public.dishes where outlet_id = v.outlet_id order by created_at, id limit 1), 'Test dish', p_price, 0, p_status)
   returning id into l;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return l;
 end $$;
 -- A discount on the whole bill, or on one line when p_line is given; its outlet comes from the visit.
 create function pg_temp.discount(p_visit uuid, p_amount bigint, p_status text, p_line bigint default null) returns void language plpgsql as $$
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.bill_discounts (visit_id, line_id, amount_kobo, reason, requested_by, status)
   values (p_visit, p_line, p_amount, 'A regular guest', (select id from ids where k = 'a_gm'), p_status);
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
--- A statement run the way the floor's functions run theirs (ki.writer raised).
+-- A statement run the way the floor's functions run theirs (kanjo.writer raised).
 create function pg_temp.as_fn(p_sql text) returns void language plpgsql as $$
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   execute p_sql;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 create function pg_temp.bill(p_visit uuid) returns text language sql stable as $$
   select concat_ws(',', dishes_kobo, discounts_kobo, base_kobo, service_kobo, cgst_kobo, sgst_kobo, gst_kobo, total_kobo, rev) from public.bill_totals(p_visit)
@@ -356,9 +356,9 @@ select pg_temp.discount(pg_temp.id('v7'), 3000, 'approved', (select words::bigin
        pg_temp.discount(pg_temp.id('v7'), 1500, 'approved', (select words::bigint from ids where k = 'v7_waiting')),
        pg_temp.discount(pg_temp.id('v7'), 1000, 'approved'),
        pg_temp.discount(pg_temp.id('v7'), 500, 'requested', (select words::bigint from ids where k = 'v7_served'));
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 update public.visits set rev = 3 where id = pg_temp.id('v1');
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 
 -- ---------------------------------------------------------------- the bill
 -- Columns: dishes, discounts, base, service, CGST, SGST, GST, total, rev.
@@ -386,7 +386,7 @@ select pg_temp.is('5% with a 10% service charge', pg_temp.bill(pg_temp.id('v4'))
 select pg_temp.rates(500, 0);
 
 -- ---------------------------------------------------------------- the rest of the floor's rows, for both businesses
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.invoice_series (outlet_id, fy, next_seq) values (pg_temp.id('a_floor'), '2026-27', 2);
 insert into public.visit_devices (device_id, table_id, visit_id, last_ip)
 values (gen_random_uuid(), (select table_id from public.visits where id = pg_temp.id('v1')), pg_temp.id('v1'), '203.0.113.7');
@@ -396,11 +396,11 @@ insert into public.line_voids (line_id, visit_id, requested_by, reason, status)
 select l.id, l.visit_id, pg_temp.id('a_waiter'), 'The guest changed their mind', 'approved' from public.table_order_lines l
 where l.visit_id = pg_temp.id('v1') and l.status = 'voided';
 insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, tip_kobo, tendered_kobo, change_kobo, taken_by, taken_at, payment_key)
-values (pg_temp.id('v2'), pg_temp.id('a_floor'), 'cash', 4222, 100, 5000, 678, pg_temp.id('a_waiter'), public.ki_now(), gen_random_uuid());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('v2'), pg_temp.id('a_floor'), 'cash', 4222, 100, 5000, 678, pg_temp.id('a_waiter'), public.kanjo_now(), gen_random_uuid());
+select set_config('kanjo.writer', '', true);
 insert into ids values ('vb', pg_temp.visit(pg_temp.id('b_outlet'), '1'), null);
 select pg_temp.line(pg_temp.id('vb'), 15000, 'new');
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.invoice_series (outlet_id, fy) values (pg_temp.id('b_outlet'), '2026-27');
 insert into public.visit_devices (device_id, table_id) values (gen_random_uuid(), pg_temp.id('b_table'));
 insert into public.station_tickets (outlet_id, order_id, station_id)
@@ -409,8 +409,8 @@ insert into public.line_voids (line_id, visit_id, requested_by, reason)
 select l.id, l.visit_id, pg_temp.id('b_waiter'), 'Sent to the wrong table' from public.table_order_lines l where l.visit_id = pg_temp.id('vb');
 insert into public.bill_discounts (visit_id, amount_kobo, reason, requested_by) values (pg_temp.id('vb'), 1000, 'A regular guest', pg_temp.id('b_owner'));
 insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, taken_by, taken_at, payment_key)
-values (pg_temp.id('vb'), pg_temp.id('b_outlet'), 'upi_transfer', 15750, pg_temp.id('b_waiter'), public.ki_now(), gen_random_uuid());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('vb'), pg_temp.id('b_outlet'), 'upi_transfer', 15750, pg_temp.id('b_waiter'), public.kanjo_now(), gen_random_uuid());
+select set_config('kanjo.writer', '', true);
 select pg_temp.is('a void, a discount and a phone take their outlet from their visit or table when none is given',
   (select string_agg(distinct outlet_id::text, ',') from (select outlet_id from public.line_voids where visit_id = pg_temp.id('v1')
      union all select outlet_id from public.bill_discounts where visit_id = pg_temp.id('v1')
@@ -479,7 +479,7 @@ select pg_temp.is('business B''s owner reads B''s floor, and none of A''s',
 select pg_temp.is('someone with no place reads nothing of either',
   pg_temp.off('stranger', pg_temp.id('a_floor'), 'none') || ' | ' || pg_temp.off('stranger', pg_temp.id('b_outlet'), 'none'), 'none | none');
 savepoint switched_off;
-update public.memberships set ended_at = public.ki_now() - interval '1 minute' where person_id = pg_temp.id('a_waiter');
+update public.memberships set ended_at = public.kanjo_now() - interval '1 minute' where person_id = pg_temp.id('a_waiter');
 select pg_temp.is('a waiter whose place is switched off reads nothing', pg_temp.off('a_waiter', pg_temp.id('a_floor'), 'none'), 'none');
 rollback to savepoint switched_off;
 
@@ -550,9 +550,9 @@ select pg_temp.is('the floor functions are the server''s alone; the policies'' t
 
 -- ---------------------------------------------------------------- the keys that hold
 select pg_temp.refused($q$select pg_temp.visit(pg_temp.id('a_floor'), '1')$q$, '%visits_one_open_per_table%', 'a table has one open visit at a time');
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 update public.visits set status = 'paid', invoice_fy = '2026-27', invoice_seq = 1, invoice_no = 'FTW/2026-27/1' where id = pg_temp.id('v2');
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 select pg_temp.refused($q$select pg_temp.as_fn('update public.visits set status = ''paid'', invoice_fy = ''2026-27'', invoice_seq = 1 where id = pg_temp.id(''v3'')')$q$,
   '%visits_invoice%', 'an invoice number is used once per outlet and year');
 select pg_temp.refused($q$select pg_temp.as_fn('insert into public.table_order_lines (order_id, outlet_id, visit_id, dish_id, name, price_kobo, prep_minutes, status)
@@ -596,20 +596,20 @@ select pg_temp.is('every change is in the audit log against the outlet and its b
 select pg_temp.is('before the cash count, a table belongs to the day it opens on (from 06:00 India time)',
   concat_ws(',', public.tables_day(pg_temp.id('a_floor'), '2026-12-20 23:00+05:30'), public.tables_day(pg_temp.id('a_floor'), '2026-12-21 05:59+05:30'),
             public.tables_day(pg_temp.id('a_floor'), '2026-12-21 06:00+05:30')), '2026-12-20,2026-12-20,2026-12-21');
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.day_closes (outlet_id, business_date, counted_kobo, counted_by, counted_at)
-values (pg_temp.id('a_floor'), '2026-12-20', 0, pg_temp.id('a_gm'), public.ki_now());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('a_floor'), '2026-12-20', 0, pg_temp.id('a_gm'), public.kanjo_now());
+select set_config('kanjo.writer', '', true);
 select pg_temp.is('once the till is counted (not yet closed), the count is recorded but the day isn''t counted-and-closed',
   public.till_counted(pg_temp.id('a_floor'), '2026-12-20')::text || ',' || public.cash_counted(pg_temp.id('a_floor'), '2026-12-20'), 'true,true');
 select pg_temp.is('after the count, a new table belongs to the next day, even before 06:00',
   public.tables_day(pg_temp.id('a_floor'), '2026-12-20 23:00+05:30') || ',' || public.tables_day(pg_temp.id('a_floor'), '2026-12-21 02:00+05:30'),
   '2026-12-21,2026-12-21');
 select pg_temp.is('the count at one outlet moves no other outlet''s tables', public.tables_day(pg_temp.id('a_floor2'), '2026-12-20 23:00+05:30')::text, '2026-12-20');
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.day_closes (outlet_id, business_date, counted_kobo, counted_by, counted_at)
-select pg_temp.id('a_floor'), d::date, 0, pg_temp.id('a_gm'), public.ki_now() from generate_series(date '2026-12-21', date '2027-01-05', interval '1 day') d;
-select set_config('ki.writer', '', true);
+select pg_temp.id('a_floor'), d::date, 0, pg_temp.id('a_gm'), public.kanjo_now() from generate_series(date '2026-12-21', date '2027-01-05', interval '1 day') d;
+select set_config('kanjo.writer', '', true);
 select pg_temp.is('it looks at most 14 days ahead, as the cash day does', public.tables_day(pg_temp.id('a_floor'), '2026-12-20 23:00+05:30')::text, '2027-01-03');
 
 -- ---------------------------------------------------------------- the invoice year
@@ -617,5 +617,5 @@ select pg_temp.is('the financial year runs April to March',
   concat_ws(',', public.invoice_fy('2026-12-06'), public.invoice_fy('2027-03-31'), public.invoice_fy('2027-04-01'), public.invoice_fy('2099-06-01')),
   '2026-27,2026-27,2027-28,2099-00');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

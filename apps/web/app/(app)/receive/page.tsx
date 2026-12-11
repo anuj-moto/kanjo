@@ -1,7 +1,7 @@
 import { select } from '@/server/db';
 import { expectedDeliveries, qtyText } from '@/server/orders';
 import { calendarDate, canReceive, requireViewer, today } from '@/server/session';
-import { longDate } from '@/components/ki/format';
+import { longDate } from '@/components/kanjo/format';
 import { ReceiveFlow } from './_flow/receive-flow';
 import type { ExpectedItem } from './_flow/state';
 

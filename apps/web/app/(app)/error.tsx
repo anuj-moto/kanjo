@@ -3,7 +3,7 @@ import { CloudOff } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ki/primitives';
+import { EmptyState } from '@/components/kanjo/primitives';
 
 /** Next 16 hands an error boundary `error` and `retry` (the docs bundled in node_modules/next). */
 export default function ScreenError({ error, retry }: { error: unknown; retry: () => void }) {

@@ -9,12 +9,12 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { ConfirmButton } from '@/components/ki/confirm-button';
-import { Notice } from '@/components/ki/notice';
+import { ConfirmButton } from '@/components/kanjo/confirm-button';
+import { Notice } from '@/components/kanjo/notice';
 import {
   ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogClose, ResponsiveDialogContent, ResponsiveDialogDescription,
   ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle, ResponsiveDialogTrigger,
-} from '@/components/ki/responsive-dialog';
+} from '@/components/kanjo/responsive-dialog';
 import type { NewPin } from '@/server/platform/businesses';
 import { BusinessFields, type BusinessValues, type RateOption, type RequiredNumbers } from '../../business-fields';
 import { TemporaryPin } from '../../temporary-pin';
@@ -95,7 +95,7 @@ export function AddOutletForm({ businessId }: { businessId: string }) {
   const [name, setName] = useState('');
   useEffect(() => { if (state?.ok) { setName(''); toast.success('Outlet added'); } }, [state]);
   return (
-    <form action={action} className="mt-4 rounded-2xl bg-card p-4 shadow-card sm:p-5">
+    <form action={action} className="mt-4 rounded-2xl bg-card p-4 sm:p-5">
       <input type="hidden" name="business" value={businessId} />
       <Label htmlFor="new-outlet" className="font-semibold">Add an outlet</Label>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">

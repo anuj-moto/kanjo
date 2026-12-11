@@ -1,31 +1,32 @@
 import path from 'node:path';
 import type { ReactNode } from 'react';
 import { Document, Font, Page, Path, StyleSheet, Svg, Text, View, renderToBuffer } from '@react-pdf/renderer';
-import { MARK } from '@/components/ki/wordmark-paths';
-import { FLOW_LABEL, HEAD_NAMES, formatRupees } from '@ki/core';
+import { MARK } from '@/components/kanjo/wordmark-paths';
+import { FLOW_LABEL, HEAD_NAMES, formatRupees } from '@kanjo/core';
 import { PRODUCT_NAME } from '@/lib/brand';
 import type { Insights, TransactionRow, supplierReport, TrialBalance } from '../insights';
 import type { ReportMeta } from './xlsx';
 import { BarsChart, LinesChart, PDF_COLOURS } from './pdf-charts';
 
 // The owner's exports as PDF: A4, ink on paper like the app, the Kanjō mark at the top and page numbers at the foot.
-// Set in Inter, because Geist has no rupee sign. Totals carry the accountant's single-over, double-under rule.
+// Set in Inter, the app's own text face. Totals carry the accountant's single-over, double-under rule.
 
 const fonts = path.join(process.cwd(), 'server/reports/fonts');
+// Inter, as the app sets its text, the ₹ drawn by the face itself (OFL.txt beside the files).
 Font.register({ family: 'Inter', fonts: [{ src: path.join(fonts, 'Inter-Regular.ttf') }, { src: path.join(fonts, 'Inter-SemiBold.ttf'), fontWeight: 600 }] });
 Font.registerHyphenationCallback((word) => [word]);
 
-const INK = '#16191c', MUTED = '#5b6168', RULE = '#e2e5e8', FOREST = '#16191c'; // ink and neutrals; green only in the mark's bar and the charts
-// The mark on its 24pt tile, 5/8 of the tile high like the app icon (app/icon.svg), its width kept in proportion.
-const MARK_H = 15, MARK_W = (MARK.width / MARK.height) * MARK_H;
+const INK = '#0a0a0b', MUTED = '#5c5f66', RULE = '#e4e4e7', FOREST = '#050506'; // black and neutrals; the royal blue only in the mark's bar, colour in the charts
+// The mark on its 24pt tile, 0.56 of the tile high like the app icon (app/icon.svg), its width kept in proportion.
+const MARK_H = 13.5, MARK_W = (MARK.width / MARK.height) * MARK_H;
 const s = StyleSheet.create({
   // No page-wide line height: inherited by the fixed page-number footer, it breaks react-pdf's layout on long reports.
   page: { fontFamily: 'Inter', fontSize: 9, color: INK, paddingTop: 36, paddingBottom: 48, paddingHorizontal: 40 },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
   mark: { width: 24, height: 24, borderRadius: 6, backgroundColor: FOREST, alignItems: 'center', justifyContent: 'center', marginRight: 8 },
   markText: { color: '#ffffff', fontSize: 9.5, fontWeight: 600, letterSpacing: -0.4 },
-  dot: { position: 'absolute', top: 4, right: 4, width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: '#1f4ed8' },
-  title: { fontSize: 19, fontWeight: 600, letterSpacing: -0.4, color: FOREST },
+  dot: { position: 'absolute', top: 4, right: 4, width: 3.5, height: 3.5, borderRadius: 2, backgroundColor: '#4c7dff' },
+  title: { fontSize: 19, fontWeight: 600, letterSpacing: -0.4, color: INK },
   meta: { color: MUTED, marginTop: 3, lineHeight: 1.35 },
   section: { marginTop: 18 },
   h2: { fontSize: 11, fontWeight: 600, marginBottom: 6 },
@@ -53,7 +54,7 @@ function Frame({ meta, title, period, landscape, children }: { meta: ReportMeta;
       <View style={s.head}>
         <View style={s.mark}>
           <Svg width={MARK_W} height={MARK_H} viewBox={`0 0 ${MARK.width} ${MARK.height}`}>
-            <Path d={MARK.k} fill="#ffffff" /><Path d={MARK.macron} fill="#3cc48d" />
+            <Path d={MARK.k} fill="#ffffff" /><Path d={MARK.macron} fill="#4c7dff" />
           </Svg>
         </View>
         <Text style={{ fontWeight: 600, fontSize: 10 }}>{PRODUCT_NAME}</Text>
@@ -137,6 +138,7 @@ export async function summaryPdf(meta: ReportMeta, d: Insights) {
           <Tbl cols={[{ head: '', width: 56 }, { head: 'This period', width: 22, num: true }, { head: 'The period before', width: 22, num: true }]}
             rows={[
               ['Net sales', money(t.netSales), money(b.netSales)],
+              ['Service charge', money(t.serviceCharge), money(b.serviceCharge)],
               ['Purchases and cost of sales', money(-t.costOfSales), money(-b.costOfSales)],
               ...Object.entries(t.heads).filter(([code, n]) => n !== 0 || (b.heads[code] ?? 0) !== 0).map(([code, n]) => [`   ${HEAD_NAMES[code] ?? code}`, money(-n), money(-(b.heads[code] ?? 0))]),
               ['Operating costs', money(-t.operating), money(-b.operating)],

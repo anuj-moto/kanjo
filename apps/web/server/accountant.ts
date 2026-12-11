@@ -1,4 +1,4 @@
-import { type Kobo, parseRupees, parseStatementCsv, purchasesSheet, sheetCsv, type PurchaseRow } from '@ki/core';
+import { type Kobo, parseRupees, parseStatementCsv, purchasesSheet, sheetCsv, type PurchaseRow } from '@kanjo/core';
 import { today } from './dates';
 import { DbError, rpc, select } from './db';
 import { sha256Of } from './storage';
@@ -16,6 +16,8 @@ const money = (v: string): number | null => { try { return parseRupees(v.replace
 export interface StatementLineRow {
   id: number; line_date: string; description: string; amount_kobo: number; reference: string; source: string;
   payment_clearances: { payment_id: number } | null; statement_line_notes: { note: string } | null;
+  // Money in, matched to the card or UPI settlement, or the platform payout, it is.
+  settlements: { channel: string; reference: string } | null; platform_payouts: { platform: string; utr: string } | null;
 }
 export interface UnclearedPayment { id: number; supplier_id: string; invoice_no: string | null; amount_kobo: number; business_date: string; suppliers: { name: string } | null }
 
@@ -24,7 +26,7 @@ export async function bankView(personId: string, outletId: string) {
   const [balances, lines, payments, cleared, book] = await Promise.all([
     select<{ id: number; as_of: string; balance_kobo: number; book_kobo: number; note: string | null; entered_at: string }>(who,
       `bank_balances?select=id,as_of,balance_kobo,book_kobo,note,entered_at&outlet_id=eq.${outletId}&order=as_of.desc,id.desc&limit=8`),
-    select<StatementLineRow>(who, `bank_statement_lines?select=id,line_date,description,amount_kobo,reference,source,payment_clearances(payment_id),statement_line_notes(note)&outlet_id=eq.${outletId}&order=line_date.desc,id.desc&limit=100`),
+    select<StatementLineRow>(who, `bank_statement_lines?select=id,line_date,description,amount_kobo,reference,source,payment_clearances(payment_id),statement_line_notes(note),settlements(channel,reference),platform_payouts(platform,utr)&outlet_id=eq.${outletId}&order=line_date.desc,id.desc&limit=100`),
     select<UnclearedPayment>(who, `documents?select=id,supplier_id,invoice_no,amount_kobo,business_date,suppliers(name)&outlet_id=eq.${outletId}&doc_type=eq.payment&status=eq.posted&method=eq.bank&order=business_date`),
     select<{ payment_id: number }>(who, `payment_clearances?select=payment_id`),
     rpc<number>('service', 'account_balance', { p_outlet: outletId, p_account: '1020', p_through: today(), p_supplier: null }),
@@ -87,7 +89,7 @@ const lastDay = (month: string) => new Date(Date.parse(`${month}T00:00:00Z`) + 3
 const monthEnd = (month: string) => new Date(Date.parse(`${lastDay(month)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 export const monthOf = (asked: string | undefined) => (asked && /^\d{4}-\d{2}$/.test(asked) ? `${asked}-01` : `${today().slice(0, 7)}-01`);
 
-/** The month's purchases, from posted entries only: credit bills (accounts payable) and cash buys (the till). */
+/** The month's purchases, from posted entries only: credit bills (accounts payable) and cash buys (the cash counter). */
 export async function monthSheet(outletId: string, month: string) {
   const entries = await select<{ id: number; business_date: string; memo: string; linked_business_date: string | null; journal_lines: { account_code: string; debit_kobo: number; credit_kobo: number }[] }>('service',
     `journal_entries?select=id,business_date,memo,linked_business_date,journal_lines(account_code,debit_kobo,credit_kobo)&outlet_id=eq.${outletId}&entry_type=eq.purchase&business_date=gte.${month}&business_date=lte.${monthEnd(month)}&order=business_date,id`);

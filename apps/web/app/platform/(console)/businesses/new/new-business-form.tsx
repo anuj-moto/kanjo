@@ -2,15 +2,15 @@
 import { useActionState, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Building2 } from 'lucide-react';
-import { DEFAULT_COUNTRY } from '@ki/core';
+import { DEFAULT_COUNTRY } from '@kanjo/core';
 import { createBusinessAction } from '@/app/platform/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { Notice } from '@/components/ki/notice';
-import { PhoneField } from '@/components/ki/phone-field';
-import { Section } from '@/components/ki/primitives';
+import { Notice } from '@/components/kanjo/notice';
+import { PhoneField } from '@/components/kanjo/phone-field';
+import { Section } from '@/components/kanjo/primitives';
 import { BusinessFields, type RateOption } from '../../business-fields';
 import { TemporaryPin } from '../../temporary-pin';
 

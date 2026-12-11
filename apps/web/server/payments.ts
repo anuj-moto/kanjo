@@ -1,4 +1,4 @@
-import { type Kobo, advance, applyAdvance, parseRupees, payment } from '@ki/core';
+import { type Kobo, advance, applyAdvance, parseRupees, payment } from '@kanjo/core';
 import { today } from './dates';
 import { DbError, rpc, select } from './db';
 import { PHOTO_TYPES, putEvidence } from './storage';
@@ -8,8 +8,8 @@ import { PHOTO_TYPES, putEvidence } from './storage';
 
 type Who = { personId: string; outletId: string };
 const message = (e: unknown) => (e instanceof DbError ? e.message.replace(/^[a-z]/, (c) => c.toUpperCase()) + '.' : 'Something went wrong. Try again.');
-/** The database's till check: cash out beyond what the till should hold needs a note saying where the cash came from. */
-export const tillShort = (e: unknown) => e instanceof DbError && /^the till should (hold only|be empty)/.test(e.message);
+/** The database's till check: cash out beyond what the cash counter should hold needs a note saying where the cash came from. */
+export const tillShort = (e: unknown) => e instanceof DbError && /^the cash counter should (hold only|be empty)/.test(e.message);
 const failed = (e: unknown): ActResult => ({ ok: false, message: message(e), ...(tillShort(e) ? { till: true as const } : {}) });
 
 export interface Due {

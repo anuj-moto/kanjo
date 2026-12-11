@@ -45,6 +45,6 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ci
           SUPABASE_SECRET_KEY: ci
           SUPABASE_JWT_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
-          KI_SESSION_SECRET: ci-only-not-a-secret
+          KANJO_SESSION_SECRET: ci-only-not-a-secret
           NEXT_TELEMETRY_DISABLED: '1'
         run: npx next build

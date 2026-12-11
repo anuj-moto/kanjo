@@ -133,25 +133,25 @@ $$;
 -- The order's lines, one per unit, waiting: the dish's name, price, preparation time and station copied from the menu.
 create or replace function public.floor_add_lines(p_order bigint, p_outlet uuid, p_visit uuid, p_items jsonb) returns void
 language plpgsql security definer set search_path = public as $$
-declare prev text := current_setting('ki.writer', true);
+declare prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.table_order_lines (order_id, outlet_id, visit_id, dish_id, name, price_kobo, prep_minutes, station_id, note, status, created_at)
-  select p_order, p_outlet, p_visit, d.id, d.name, d.price_kobo, d.prep_minutes, d.station_id, e.item->>'note', 'waiting', public.ki_now()
+  select p_order, p_outlet, p_visit, d.id, d.name, d.price_kobo, d.prep_minutes, d.station_id, e.item->>'note', 'waiting', public.kanjo_now()
   from jsonb_array_elements(p_items) with ordinality e(item, k)
   join public.dishes d on d.id = (e.item->>'dish_id')::uuid and d.outlet_id = p_outlet
   cross join lateral generate_series(1, (e.item->>'qty')::int) u(n)
   order by e.k, u.n;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
 end $$;
 
 -- An accepted order goes on: its waiting lines join the visit, each new (or ready at once when it takes no
 -- preparation), and each station gets one ticket for the order's dishes it makes.
 create or replace function public.floor_accept_lines(p_order bigint, p_visit uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare at_ timestamptz := public.ki_now(); prev text := current_setting('ki.writer', true);
+declare at_ timestamptz := public.kanjo_now(); prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.table_order_lines
   set visit_id = p_visit, status = case when prep_minutes = 0 then 'ready' else 'new' end,
       ready_at = case when prep_minutes = 0 then at_ end
@@ -163,7 +163,7 @@ begin
   update public.table_order_lines l set ticket_id = s.id
   from public.station_tickets s
   where l.order_id = p_order and l.status = 'new' and l.ticket_id is null and s.order_id = l.order_id and s.station_id = l.station_id;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
 end $$;
 
 -- After dishes of a visit are served, cancelled or voided: a discount still asked for on a dish that is gone is refused
@@ -171,27 +171,27 @@ end $$;
 -- closed (served), so it leaves the station screens.
 create or replace function public.floor_settle(p_visit uuid, p_lines bigint[]) returns void
 language plpgsql security definer set search_path = public as $$
-declare prev text := current_setting('ki.writer', true);
+declare prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
-  update public.bill_discounts d set status = 'refused', decided_at = public.ki_now(), note = 'the dish was removed'
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.bill_discounts d set status = 'refused', decided_at = public.kanjo_now(), note = 'the dish was removed'
   where d.visit_id = p_visit and d.line_id = any (p_lines) and d.status = 'requested'
     and exists (select 1 from public.table_order_lines l where l.id = d.line_id and l.status in ('cancelled', 'voided'));
   update public.station_tickets s set status = 'served'
   where s.id in (select l.ticket_id from public.table_order_lines l where l.id = any (p_lines) and l.ticket_id is not null)
     and s.status <> 'served'
     and not exists (select 1 from public.table_order_lines l where l.ticket_id = s.id and l.status in ('new', 'preparing', 'ready'));
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
 end $$;
 
 -- Something on a visit changed: its rev goes up; the answer is the channel its joined phones listen to.
 create or replace function public.bump_visit(p_visit uuid) returns text
 language plpgsql security definer set search_path = public as $$
-declare k text; prev text := current_setting('ki.writer', true);
+declare k text; prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.visits set rev = rev + 1 where id = p_visit returning live_key into k;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return 'visit:' || k;
 end $$;
 
@@ -263,7 +263,7 @@ declare
   joined boolean;
   total bigint;
   orders jsonb;
-  since timestamptz := public.ki_now() - interval '12 hours';
+  since timestamptz := public.kanjo_now() - interval '12 hours';
   no_phone constant boolean := p_device is null or p_device = '00000000-0000-0000-0000-000000000000'::uuid;
 begin
   t := public.floor_guest_table(p_token);
@@ -334,7 +334,7 @@ declare
   bound uuid;
   o_id bigint;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   t := public.floor_guest_table(p_token);
   if t.id is null then raise exception 'this table''s code no longer works'; end if;
@@ -363,32 +363,32 @@ begin
   select * into dev from public.visit_devices where device_id = p_device and table_id = t.id;
   bound := case when v.id is not null and dev.visit_id = v.id then v.id end;
   if exists (select 1 from public.table_orders where device_id = p_device and outlet_id = t.outlet_id and status = 'waiting'
-             and created_at > public.ki_now() - interval '12 hours') then
+             and created_at > public.kanjo_now() - interval '12 hours') then
     raise exception 'your last order is still waiting for the waiter';
   end if;
-  if (select count(*) from public.table_orders where device_id = p_device and created_at > public.ki_now() - interval '1 hour') >= 6 then
+  if (select count(*) from public.table_orders where device_id = p_device and created_at > public.kanjo_now() - interval '1 hour') >= 6 then
     raise exception 'that''s a lot of orders from this phone in an hour: please ask your waiter';
   end if;
   if bound is null and (select count(*) from public.table_orders where table_id = t.id and status = 'waiting' and visit_id is null) >= 3 then
     raise exception 'orders from this table are already waiting for the waiter: please wait a moment';
   end if;
   if p_ip is not null and (select count(*) from public.table_orders
-                           where ip = p_ip and outlet_id = t.outlet_id and created_at > public.ki_now() - interval '1 hour') >= 60 then
+                           where ip = p_ip and outlet_id = t.outlet_id and created_at > public.kanjo_now() - interval '1 hour') >= 60 then
     raise exception 'too many orders from this connection: please ask your waiter';
   end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.visit_devices (device_id, table_id, outlet_id, last_ip, last_seen)
-  values (p_device, t.id, t.outlet_id, p_ip, public.ki_now())
+  values (p_device, t.id, t.outlet_id, p_ip, public.kanjo_now())
   on conflict (device_id, table_id) do update set last_ip = coalesce(excluded.last_ip, visit_devices.last_ip), last_seen = excluded.last_seen
   returning * into dev;
   insert into public.table_orders (outlet_id, table_id, visit_id, source, device_id, status, note, ip, idem_key, created_at)
-  values (t.outlet_id, t.id, bound, 'guest', p_device, 'waiting', n, p_ip, p_key, public.ki_now())
+  values (t.outlet_id, t.id, bound, 'guest', p_device, 'waiting', n, p_ip, p_key, public.kanjo_now())
   returning id into o_id;
   perform public.floor_add_lines(o_id, t.outlet_id, bound, items);
   if bound is not null then pv := public.bump_visit(bound); end if;
   pf := public.bump_floor(t.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('order_id', o_id, 'pings', jsonb_build_array(pf, 'device:' || dev.live_key));
 end $$;
 
@@ -399,7 +399,7 @@ declare
   t public.dining_tables%rowtype;
   ord public.table_orders%rowtype;
   pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   t := public.floor_guest_table(p_token);
   if t.id is null then raise exception 'this table''s code no longer works'; end if;
@@ -413,12 +413,12 @@ begin
   end if;
   if ord.status = 'accepted' then raise exception 'the waiter has already accepted this order'; end if;
   if ord.status = 'declined' then raise exception 'the waiter couldn''t take this order'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.table_orders set status = 'cancelled' where id = ord.id;
   update public.table_order_lines set status = 'cancelled', cancel_reason = 'cancelled by the guest' where order_id = ord.id and status = 'waiting';
   if ord.visit_id is not null then perform public.bump_visit(ord.visit_id); end if;
   pf := public.bump_floor(t.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf) || public.floor_pings(null, null, p_device, t.id));
 end $$;
 
@@ -429,7 +429,7 @@ declare
   t public.dining_tables%rowtype;
   v public.visits%rowtype;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   t := public.floor_guest_table(p_token);
   if t.id is null then raise exception 'this table''s code no longer works'; end if;
@@ -441,11 +441,11 @@ begin
   if v.bill_asked_at is not null then
     return jsonb_build_object('pings', public.floor_pings(t.outlet_id, v.id, null, null));
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.visits set bill_asked_at = public.ki_now() where id = v.id;
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.visits set bill_asked_at = public.kanjo_now() where id = v.id;
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(t.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -461,7 +461,7 @@ declare
   v public.visits%rowtype;
   dev_key text;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into ord from public.table_orders where id = p_order;
   if not found then raise exception '%', refusal; end if;
@@ -476,25 +476,25 @@ begin
   if ord.status = 'declined' then raise exception 'this order was declined'; end if;
   if ord.status = 'cancelled' then raise exception 'the guest cancelled this order'; end if;
   if ord.visit_id is not null and ord.visit_id is distinct from v.id then raise exception 'this order belongs to a bill that is closed'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if v.id is null then
     if p_covers is null or p_covers not between 1 and 99 then raise exception 'say how many guests are at the table (1 to 99)'; end if;
     if not (select active from public.dining_tables where id = ord.table_id) then raise exception 'this table is switched off'; end if;
     insert into public.visits (outlet_id, table_id, business_date, covers, opened_by, created_at)
-    values (ord.outlet_id, ord.table_id, public.tables_day(ord.outlet_id, public.ki_now()), p_covers, p_by, public.ki_now())
+    values (ord.outlet_id, ord.table_id, public.tables_day(ord.outlet_id, public.kanjo_now()), p_covers, p_by, public.kanjo_now())
     returning * into v;
   end if;
-  update public.table_orders set status = 'accepted', decided_by = p_by, decided_at = public.ki_now(), visit_id = v.id where id = ord.id;
+  update public.table_orders set status = 'accepted', decided_by = p_by, decided_at = public.kanjo_now(), visit_id = v.id where id = ord.id;
   perform public.floor_accept_lines(ord.id, v.id);
   if ord.device_id is not null then
     insert into public.visit_devices (device_id, table_id, outlet_id, visit_id, last_seen)
-    values (ord.device_id, ord.table_id, ord.outlet_id, v.id, public.ki_now())
+    values (ord.device_id, ord.table_id, ord.outlet_id, v.id, public.kanjo_now())
     on conflict (device_id, table_id) do update set visit_id = excluded.visit_id
     returning live_key into dev_key;
   end if;
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(ord.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('visit_id', v.id, 'pings',
     jsonb_build_array(pf, pv) || case when dev_key is not null then jsonb_build_array('device:' || dev_key) else '[]'::jsonb end);
 end $$;
@@ -507,7 +507,7 @@ declare
   ord public.table_orders%rowtype;
   r text;
   pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into ord from public.table_orders where id = p_order;
   if not found then raise exception '%', refusal; end if;
@@ -520,15 +520,15 @@ begin
   end if;
   if ord.status = 'accepted' then raise exception 'this order was already accepted'; end if;
   if ord.status = 'cancelled' then raise exception 'the guest cancelled this order'; end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.table_orders set status = 'declined', decided_by = p_by, decided_at = public.ki_now(), decline_reason = r where id = ord.id;
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.table_orders set status = 'declined', decided_by = p_by, decided_at = public.kanjo_now(), decline_reason = r where id = ord.id;
   update public.table_order_lines set status = 'cancelled', cancel_reason = r where order_id = ord.id and status = 'waiting';
   if ord.visit_id is not null then
     perform public.floor_settle(ord.visit_id, array(select id from public.table_order_lines where order_id = ord.id));
     perform public.bump_visit(ord.visit_id);
   end if;
   pf := public.bump_floor(ord.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'decline_guest_order', jsonb_build_object('outlet', ord.outlet_id, 'order', ord.id, 'table', ord.table_id, 'reason', r));
   return jsonb_build_object('pings', jsonb_build_array(pf) || public.floor_pings(null, null, ord.device_id, ord.table_id));
@@ -549,7 +549,7 @@ declare
   items jsonb;
   o_id bigint;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into t from public.dining_tables where id = p_table;
   if not found then raise exception '%', refusal; end if;
@@ -571,22 +571,22 @@ begin
   perform 1 from public.outlets where id = t.outlet_id for key share;
   perform 1 from public.dining_tables where id = t.id for no key update;
   select * into v from public.visits where table_id = t.id and status = 'open' for update;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if v.id is null then
     if p_covers is null or p_covers not between 1 and 99 then raise exception 'say how many guests are at the table (1 to 99)'; end if;
     if not t.active then raise exception 'this table is switched off'; end if;
     insert into public.visits (outlet_id, table_id, business_date, covers, opened_by, created_at)
-    values (t.outlet_id, t.id, public.tables_day(t.outlet_id, public.ki_now()), p_covers, p_by, public.ki_now())
+    values (t.outlet_id, t.id, public.tables_day(t.outlet_id, public.kanjo_now()), p_covers, p_by, public.kanjo_now())
     returning * into v;
   end if;
   insert into public.table_orders (outlet_id, table_id, visit_id, source, placed_by, status, note, decided_by, decided_at, idem_key, created_at)
-  values (t.outlet_id, t.id, v.id, 'staff', p_by, 'accepted', n, p_by, public.ki_now(), p_key, public.ki_now())
+  values (t.outlet_id, t.id, v.id, 'staff', p_by, 'accepted', n, p_by, public.kanjo_now(), p_key, public.kanjo_now())
   returning id into o_id;
   perform public.floor_add_lines(o_id, t.outlet_id, v.id, items);
   perform public.floor_accept_lines(o_id, v.id);
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(t.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('order_id', o_id, 'visit_id', v.id, 'pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -599,9 +599,9 @@ declare
   refusal constant text := 'only the owner, the GM or the kitchen starts tickets';
   s public.station_tickets%rowtype;
   v public.visits%rowtype;
-  at_ timestamptz := public.ki_now();
+  at_ timestamptz := public.kanjo_now();
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into s from public.station_tickets where id = p_ticket;
   if not found then raise exception '%', refusal; end if;
@@ -613,14 +613,14 @@ begin
     return jsonb_build_object('pings', public.floor_pings(s.outlet_id, v.id, null, null));
   end if;
   if v.status <> 'open' then raise exception 'this bill is already closed'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.station_tickets set status = 'preparing', started_at = at_, started_by = p_by,
     due_at = at_ + make_interval(mins => (select coalesce(max(prep_minutes), 0) from public.table_order_lines where ticket_id = s.id and status = 'new'))
   where id = s.id;
   update public.table_order_lines set status = 'preparing', started_at = at_ where ticket_id = s.id and status = 'new';
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(s.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -632,9 +632,9 @@ declare
   refusal constant text := 'only the owner, the GM or the kitchen marks tickets ready';
   s public.station_tickets%rowtype;
   v public.visits%rowtype;
-  at_ timestamptz := public.ki_now();
+  at_ timestamptz := public.kanjo_now();
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into s from public.station_tickets where id = p_ticket;
   if not found then raise exception '%', refusal; end if;
@@ -647,12 +647,12 @@ begin
     return jsonb_build_object('pings', public.floor_pings(s.outlet_id, v.id, null, null));
   end if;
   if v.status <> 'open' then raise exception 'this bill is already closed'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.station_tickets set status = 'ready', ready_at = at_, ready_by = p_by where id = s.id;
   update public.table_order_lines set status = 'ready', ready_at = at_ where ticket_id = s.id and status = 'preparing';
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(s.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -668,7 +668,7 @@ declare
   v public.visits%rowtype;
   st text[];
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   if cardinality(ids) = 0 then raise exception 'pick the dishes to serve'; end if;
   if cardinality(ids) > 200 then raise exception 'serve at most 200 dishes at a time'; end if;
@@ -689,12 +689,12 @@ begin
     return jsonb_build_object('pings', public.floor_pings(o, v.id, null, null));
   end if;
   if v.status <> 'open' then raise exception 'this bill is already closed'; end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.table_order_lines set status = 'served', served_at = public.ki_now(), served_by = p_by where id = any (ids) and status = 'ready';
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.table_order_lines set status = 'served', served_at = public.kanjo_now(), served_by = p_by where id = any (ids) and status = 'ready';
   perform public.floor_settle(v.id, ids);
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(o);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -708,7 +708,7 @@ declare
   v public.visits%rowtype;
   r text;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into l from public.table_order_lines where id = p_line;
   if not found then raise exception '%', refusal; end if;
@@ -725,12 +725,12 @@ begin
   if l.status = 'served' then raise exception 'a served dish can only be discounted'; end if;
   if l.status <> 'new' then raise exception 'only a dish the kitchen hasn''t started can be cancelled: ask for a void instead'; end if;
   if v.status <> 'open' then raise exception 'this bill is already closed'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.table_order_lines set status = 'cancelled', cancel_reason = r where id = l.id;
   perform public.floor_settle(v.id, array[l.id]);
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(l.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return jsonb_build_object('pings', jsonb_build_array(pf, pv));
 end $$;
 
@@ -751,7 +751,7 @@ declare
   manager boolean;
   void_id bigint;
   pings jsonb;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into l from public.table_order_lines where id = p_line;
   if not found then raise exception '%', refusal; end if;
@@ -771,10 +771,10 @@ begin
   if v.status <> 'open' then raise exception 'this bill is already closed'; end if;
   if l.status = 'served' then raise exception 'a served dish can only be discounted'; end if;
   manager := public.floor_member(l.outlet_id, p_by, array['owner', 'gm']::public.app_role[]);
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.line_voids (line_id, visit_id, outlet_id, requested_by, reason, status, decided_by, decided_at, created_at)
   values (l.id, v.id, l.outlet_id, p_by, r, case when manager then 'approved' else 'requested' end,
-          case when manager then p_by end, case when manager then public.ki_now() end, public.ki_now())
+          case when manager then p_by end, case when manager then public.kanjo_now() end, public.kanjo_now())
   returning id into void_id;
   if manager then
     update public.table_order_lines set status = 'voided' where id = l.id;
@@ -782,7 +782,7 @@ begin
   end if;
   pings := jsonb_build_array(public.bump_visit(v.id));
   pings := jsonb_build_array(public.bump_floor(l.outlet_id)) || case when manager then pings else '[]'::jsonb end;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'request_void', jsonb_build_object('outlet', l.outlet_id, 'visit', v.id, 'line', l.id, 'void', void_id, 'dish', l.name,
                                                    'price_kobo', l.price_kobo, 'reason', r, 'status', case when manager then 'approved' else 'requested' end));
@@ -804,7 +804,7 @@ declare
   v public.visits%rowtype;
   n text;
   pings jsonb;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into d from public.line_voids where id = p_void;
   if not found then raise exception '%', refusal; end if;
@@ -824,9 +824,9 @@ begin
   if p_approve and exists (select 1 from public.table_order_lines where id = d.line_id and status = 'served') then
     raise exception 'a served dish can only be discounted';
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.line_voids set status = case when p_approve then 'approved' else 'refused' end, decided_by = p_by,
-    decided_at = public.ki_now(), note = n
+    decided_at = public.kanjo_now(), note = n
   where id = d.id;
   if p_approve then
     update public.table_order_lines set status = 'voided' where id = d.line_id and status in ('preparing', 'ready');
@@ -834,7 +834,7 @@ begin
   end if;
   pings := jsonb_build_array(public.bump_visit(v.id));
   pings := jsonb_build_array(public.bump_floor(d.outlet_id)) || case when p_approve then pings else '[]'::jsonb end;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'decide_void', jsonb_build_object('outlet', d.outlet_id, 'visit', v.id, 'line', d.line_id, 'void', d.id,
                                                   'approved', p_approve, 'note', n));
@@ -863,7 +863,7 @@ declare
   approved boolean;
   disc_id bigint;
   pings jsonb;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   if o is null then raise exception '%', refusal; end if;
   perform public.floor_gate(o, p_by, array['owner', 'gm']::public.app_role[], 'service', refusal);
@@ -893,14 +893,14 @@ begin
                  > (select b.discount_limit_kobo from public.outlets x join public.businesses b on b.id = x.business_id where x.id = o);
   approved := public.floor_member(o, p_by, array['owner']::public.app_role[])
               or (not needs_owner and public.floor_member(o, p_by, array['gm']::public.app_role[]));
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.bill_discounts (visit_id, outlet_id, line_id, amount_kobo, reason, requested_by, status, needs_owner, decided_by, decided_at, created_at)
   values (v.id, o, p_line, p_amount_kobo, r, p_by, case when approved then 'approved' else 'requested' end, needs_owner,
-          case when approved then p_by end, case when approved then public.ki_now() end, public.ki_now())
+          case when approved then p_by end, case when approved then public.kanjo_now() end, public.kanjo_now())
   returning id into disc_id;
   pings := jsonb_build_array(public.bump_visit(v.id));
   pings := jsonb_build_array(public.bump_floor(o)) || case when approved then pings else '[]'::jsonb end;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'request_discount', jsonb_build_object('outlet', o, 'visit', v.id, 'line', p_line, 'discount', disc_id, 'amount_kobo', p_amount_kobo,
                                                        'reason', r, 'needs_owner', needs_owner, 'status', case when approved then 'approved' else 'requested' end));
@@ -927,7 +927,7 @@ declare
   v public.visits%rowtype;
   n text;
   pings jsonb;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into d from public.bill_discounts where id = p_discount;
   if not found then raise exception '%', refusal; end if;
@@ -950,13 +950,13 @@ begin
      and not exists (select 1 from public.table_order_lines where id = d.line_id and status in ('new', 'preparing', 'ready', 'served')) then
     raise exception 'that dish was taken off the bill';
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.bill_discounts set status = case when p_approve then 'approved' else 'refused' end, decided_by = p_by,
-    decided_at = public.ki_now(), note = n
+    decided_at = public.kanjo_now(), note = n
   where id = d.id;
   pings := jsonb_build_array(public.bump_visit(v.id));
   pings := jsonb_build_array(public.bump_floor(d.outlet_id)) || case when p_approve then pings else '[]'::jsonb end;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'decide_discount', jsonb_build_object('outlet', d.outlet_id, 'visit', v.id, 'discount', d.id, 'amount_kobo', d.amount_kobo,
                                                       'approved', p_approve, 'note', n));
@@ -972,7 +972,7 @@ declare
   refusal constant text := 'only the person who asked for a discount withdraws it';
   d public.bill_discounts%rowtype;
   v public.visits%rowtype;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
   pf text;
 begin
   select * into d from public.bill_discounts where id = p_discount;
@@ -987,11 +987,11 @@ begin
     end if;
     raise exception 'this discount was already %', d.status;
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.bill_discounts set status = 'refused', decided_by = p_by, decided_at = public.ki_now(), note = 'withdrawn' where id = d.id;
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.bill_discounts set status = 'refused', decided_by = p_by, decided_at = public.kanjo_now(), note = 'withdrawn' where id = d.id;
   perform public.bump_visit(v.id);
   pf := public.bump_floor(d.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'withdraw_discount', jsonb_build_object('outlet', d.outlet_id, 'visit', v.id, 'discount', d.id, 'amount_kobo', d.amount_kobo));
   return jsonb_build_object('pings', jsonb_build_array(pf));
@@ -1025,7 +1025,7 @@ declare
   amount bigint; tips bigint; change bigint;
   v_fy text; seq int; code text; inv text;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   if o is null then raise exception '%', refusal; end if;
   perform public.floor_gate(o, p_by, array['owner', 'gm']::public.app_role[], 'service', refusal);
@@ -1094,10 +1094,10 @@ begin
   select b.gst_rate_bp, b.service_charge_bp into rates
   from public.outlets x join public.businesses b on b.id = x.business_id where x.id = o;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if closes_empty then
     -- Nothing was eaten and no number was ever issued: the table closes as empty, without an invoice number.
-    update public.visits set status = 'empty', paid_at = public.ki_now(), paid_by = p_by, dishes_kobo = 0, discounts_kobo = 0, service_kobo = 0,
+    update public.visits set status = 'empty', paid_at = public.kanjo_now(), paid_by = p_by, dishes_kobo = 0, discounts_kobo = 0, service_kobo = 0,
       cgst_kobo = 0, sgst_kobo = 0, total_kobo = 0, tips_kobo = 0, gst_rate_bp = rates.gst_rate_bp, service_charge_bp = rates.service_charge_bp
     where id = v.id;
     pv := public.bump_visit(v.id);
@@ -1114,7 +1114,7 @@ begin
     -- The floor's rev goes up here, under its row lock, so the invoice code read with it can't change before this commits.
     update public.floor_settings set rev = rev + 1 where outlet_id = o returning 'floor:' || live_key, invoice_code into pf, code;
     if inv is null then inv := code || '/' || substr(v_fy, 3) || '/' || lpad(seq::text, 6, '0'); end if;
-    update public.visits set status = 'paid', paid_at = public.ki_now(), paid_by = p_by,
+    update public.visits set status = 'paid', paid_at = public.kanjo_now(), paid_by = p_by,
       invoice_fy = coalesce(invoice_fy, v_fy), invoice_seq = coalesce(invoice_seq, seq), invoice_no = inv,
       dishes_kobo = bt.dishes_kobo, discounts_kobo = bt.dishes_kobo - bt.base_kobo, service_kobo = bt.service_kobo,
       cgst_kobo = bt.cgst_kobo, sgst_kobo = bt.sgst_kobo, total_kobo = bt.total_kobo, tips_kobo = tips,
@@ -1122,13 +1122,13 @@ begin
     where id = v.id;
     insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, tip_kobo, tendered_kobo, change_kobo, taken_by, taken_at, payment_key, created_at)
     select v.id, o, e.x->>'method', (e.x->>'amount_kobo')::bigint, (e.x->>'tip_kobo')::bigint, (e.x->>'tendered_kobo')::bigint,
-           (e.x->>'change_kobo')::bigint, p_by, public.ki_now(),
-           case when p_key is not null then public.floor_part_key(p_key, e.k::int) else gen_random_uuid() end, public.ki_now()
+           (e.x->>'change_kobo')::bigint, p_by, public.kanjo_now(),
+           case when p_key is not null then public.floor_part_key(p_key, e.k::int) else gen_random_uuid() end, public.kanjo_now()
     from jsonb_array_elements(parts) with ordinality e(x, k)
     order by e.k;
     pv := public.bump_visit(v.id);
   end if;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'take_payment', jsonb_build_object('outlet', o, 'visit', v.id, 'status', case when closes_empty then 'empty' else 'paid' end,
                                                    'invoice_no', inv, 'total_kobo', bt.total_kobo, 'tips_kobo', tips,
@@ -1148,7 +1148,7 @@ declare
   v public.visits%rowtype;
   r text;
   pv text; pf text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   select * into v from public.visits where id = p_visit;
   if not found then raise exception '%', refusal; end if;
@@ -1166,15 +1166,15 @@ begin
   if exists (select 1 from public.visits where table_id = v.table_id and status = 'open' and id <> v.id) then
     raise exception 'this table has another open bill: settle it first';
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.bill_payments set reversed_at = public.ki_now(), reversed_by = p_by, reverse_reason = r where visit_id = v.id and reversed_at is null;
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.bill_payments set reversed_at = public.kanjo_now(), reversed_by = p_by, reverse_reason = r where visit_id = v.id and reversed_at is null;
   update public.visits set status = 'open', reopened_count = reopened_count + 1, paid_at = null, paid_by = null, dishes_kobo = null,
     discounts_kobo = null, service_kobo = null, cgst_kobo = null, sgst_kobo = null, total_kobo = null, tips_kobo = null,
     gst_rate_bp = null, service_charge_bp = null
   where id = v.id;
   pv := public.bump_visit(v.id);
   pf := public.bump_floor(v.outlet_id);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'reopen_bill', jsonb_build_object('outlet', v.outlet_id, 'visit', v.id, 'invoice_no', v.invoice_no, 'total_kobo', v.total_kobo,
                                                   'reason', r));

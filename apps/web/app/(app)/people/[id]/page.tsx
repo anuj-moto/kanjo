@@ -1,16 +1,16 @@
 import Link from 'next/link';
-import { prettyPhone } from '@ki/core';
+import { prettyPhone } from '@kanjo/core';
 import { notFound } from 'next/navigation';
 import { ChevronLeft, Eye, History } from 'lucide-react';
 import { viewAs } from '@/app/actions';
 import { accountDetail, activity } from '@/server/people';
 import { has, mayViewAs, requireViewer, today } from '@/server/session';
-import { ActivityList } from '@/components/ki/activity-list';
-import { Avatar } from '@/components/ki/brand';
-import { initials, clock, dayOf, longDate, plainName, roleLabel } from '@/components/ki/format';
-import { PendingButton } from '@/components/ki/pending-button';
-import { EmptyState, ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { ActivityList } from '@/components/kanjo/activity-list';
+import { Avatar } from '@/components/kanjo/brand';
+import { initials, clock, dayOf, longDate, plainName, roleLabel } from '@/components/kanjo/format';
+import { PendingButton } from '@/components/kanjo/pending-button';
+import { EmptyState, ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { AccessButton, AccessForm, EditAccount, SetPinForm, SignOutAll } from '../forms';
 
 /** One account: the person's details, their roles at each outlet, their sessions, and everything they did. The owner only. */
@@ -88,7 +88,7 @@ export default async function Account({ params }: { params: Promise<{ id: string
             {canViewAs ? (
               <form action={viewAs}>
                 <input type="hidden" name="personId" value={id} />
-                <PendingButton variant="outline" className="w-full bg-card"><Eye aria-hidden />See the app as {name} (read only)</PendingButton>
+                <PendingButton variant="outline" className="w-full"><Eye aria-hidden />See the app as {name} (read only)</PendingButton>
               </form>
             ) : null}
           </div>

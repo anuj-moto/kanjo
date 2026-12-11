@@ -1,7 +1,7 @@
 import {
   ACCOUNTS, addDays, cashFlow, compare, figures, growth, periods, previousRange, spendSeries, weekStart,
   type AccountCode, type Flow, type Growth, type LedgerDay, type Period, type PosDay, type Range, type SpendSeries,
-} from '@ki/core';
+} from '@kanjo/core';
 import { ENTRY_LABEL, personNames, supplierBalances } from './books';
 import { today as businessToday } from './dates';
 import { rpc, select } from './db';
@@ -27,8 +27,8 @@ const ledger = (personId: string, outletId: string, from: string | null, to: str
 
 /** The POS report each closed day posted from: covers and average spend come from these. */
 async function posDays(personId: string, outletId: string, from: string, to: string): Promise<PosDay[]> {
-  const rows = await selectAll<{ business_date: string; pos_reports: { gross_kobo: number; discounts_kobo: number; covers: number | null } | null }>({ personId },
-    `day_closes?select=business_date,pos_reports(gross_kobo,discounts_kobo,covers)&outlet_id=eq.${outletId}&closed_at=not.is.null&business_date=gte.${from}&business_date=lte.${to}&order=business_date`);
+  const rows = await selectAll<{ business_date: string; pos_reports: { gross_kobo: number; discounts_kobo: number; taxes_kobo: number; service_charge_kobo: number; covers: number | null } | null }>({ personId },
+    `day_closes?select=business_date,pos_reports(gross_kobo,discounts_kobo,taxes_kobo,service_charge_kobo,covers)&outlet_id=eq.${outletId}&closed_at=not.is.null&business_date=gte.${from}&business_date=lte.${to}&order=business_date`);
   return rows.filter((r) => r.pos_reports).map((r) => ({ business_date: r.business_date, ...r.pos_reports! }));
 }
 

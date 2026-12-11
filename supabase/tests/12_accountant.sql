@@ -22,7 +22,7 @@ create temp table t (name text primary key, id bigint);
 insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
   ('aaaaaaaa-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'accountant', '{}', date '2025-10-01') on conflict do nothing;
 
-set ki.test_clock = '2027-01-05 10:00+05:30';
+set kanjo.test_clock = '2027-01-05 10:00+05:30';
 
 -- ---------------------------------------------------------------- the bank
 select pg_temp.refused($q$select public.record_bank_balance('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000003', '2027-01-04', 1)$q$,
@@ -68,6 +68,9 @@ select pg_temp.refused($q$select public.sign_month('22222222-2222-2222-2222-2222
   '%difference isn''t explained%', 'a month with an unexplained difference isn''t signed');
 select public.explain_item((select id from t where name = 'difference'), 'aaaaaaaa-0000-0000-0000-000000000002', 'Invoice TS-88 for ₹15,000 not received yet; chasing');
 select public.explain_item(id, 'aaaaaaaa-0000-0000-0000-000000000002', 'Bank charges not yet posted') from public.reconciliation_items where kind = 'bank_balance' and status = 'open' and outlet_id = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($q$select public.sign_month('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000002', 'DAY,DESCRIPTION,AMOUNT,REMARKS', repeat('e', 64))$q$,
+  '%stock isn''t counted%', 'a month isn''t signed until its stock is counted, or marked not counted');
+select public.record_stock_count('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000002', '2026-12-01', false, null, 'The test outlet keeps no stock', null);
 select pg_temp.refused($q$select public.sign_month('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000001', null, null)$q$,
   '%accountant signs first%', 'the owner signs after the accountant');
 select pg_temp.refused($q$select public.sign_month('22222222-2222-2222-2222-222222222222', '2027-01-01', 'aaaaaaaa-0000-0000-0000-000000000002', 'x', repeat('e', 64))$q$,
@@ -95,4 +98,4 @@ begin; set local role authenticated; set local request.jwt.claim.sub = 'aaaaaaaa
 select pg_temp.sees('the GM doesn''t see bank or statement work', 0,
   $q$select (select count(*) from public.bank_statement_lines) + (select count(*) from public.supplier_statements) + (select count(*) from public.reconciliation_items)$q$);
 commit;
-reset ki.test_clock;
+reset kanjo.test_clock;

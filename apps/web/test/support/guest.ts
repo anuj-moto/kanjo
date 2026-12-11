@@ -4,7 +4,7 @@ import { GET as feedRoute } from '@/app/t/[token]/feed/route';
 import { DELETE as cancelRoute, POST as orderRoute } from '@/app/t/[token]/order/route';
 import { POST as billRoute } from '@/app/t/[token]/bill/route';
 
-// Guests' phones at a table, for the scenarios and the simulator: each phone keeps its own signed `ki_guest` cookie
+// Guests' phones at a table, for the scenarios and the simulator: each phone keeps its own signed `kanjo_guest` cookie
 // (the device id the guest route handlers give it on its first call) and its own address, and calls the table's route
 // handlers (/t/<code>/feed, /order, /bill) exactly as the guest page does: same-origin, JSON, at most 8 kB. A phone has
 // no session: each call clears the cookie jar first, so the next staff step must `as()` its person again.
@@ -43,9 +43,9 @@ function request(p: Phone, token: string, path: string, method: 'GET' | 'POST' |
 /** Runs one call as this phone: only its own cookie in the jar, and whatever cookie the answer sets kept for next time. */
 async function asPhone(p: Phone, run: () => Promise<Response>): Promise<Answer> {
   signedOut();
-  if (p.cookie) cookieJar().set('ki_guest', p.cookie);
+  if (p.cookie) cookieJar().set('kanjo_guest', p.cookie);
   const res = await run();
-  const after = cookieJar().get('ki_guest') ?? null;
+  const after = cookieJar().get('kanjo_guest') ?? null;
   const setsCookie = after !== null && after !== p.cookie;
   if (after) p.cookie = after;
   const text = await res.text();

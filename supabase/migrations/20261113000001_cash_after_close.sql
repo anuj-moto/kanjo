@@ -77,7 +77,7 @@ end $$;
 -- What the till should hold right now, for the next count: after tonight's close, that is tomorrow's.
 create or replace function public.till_now(p_outlet uuid) returns bigint
 language sql stable security definer set search_path = public as $$
-  select public.expected_cash(p_outlet, public.cash_day(p_outlet, public.business_date_for(public.ki_now())))
+  select public.expected_cash(p_outlet, public.cash_day(p_outlet, public.business_date_for(public.kanjo_now())))
 $$;
 revoke execute on function public.till_now(uuid) from public, anon, authenticated;
 grant execute on function public.till_now(uuid) to service_role;
@@ -114,10 +114,10 @@ begin
       over_till := p_amount > public.till_now(p_outlet);
     end if;
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.costs (outlet_id, business_date, line, what, amount_kobo, head, head_source, paid_by, status, proposed_by, decided_by, decided_at, self_approved, till_note)
-  values (p_outlet, public.business_date_for(public.ki_now()), btrim(p_line), btrim(p_what), p_amount, p_head, p_head_source, p_paid_by,
-          case when owner then 'posted' else 'proposed' end, p_by, case when owner then p_by end, case when owner then public.ki_now() end, owner, tnote)
+  values (p_outlet, public.business_date_for(public.kanjo_now()), btrim(p_line), btrim(p_what), p_amount, p_head, p_head_source, p_paid_by,
+          case when owner then 'posted' else 'proposed' end, p_by, case when owner then p_by end, case when owner then public.kanjo_now() end, owner, tnote)
   returning * into c;
   if owner then
     eid := public.post_cost(c, p_entry);
@@ -128,6 +128,6 @@ begin
       || case when over_till then ', more than the till holds now' else '' end,
       '/costs', p_by);
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('cost_id', c.id, 'status', case when owner then 'posted' else 'proposed' end, 'entry_id', eid);
 end $$;

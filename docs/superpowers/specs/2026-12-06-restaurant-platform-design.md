@@ -4,7 +4,7 @@ Status: design, for approval. Date: 6 December 2026. Branch: `worktree-restauran
 
 ## Intent and why
 
-Ki Control was built for one restaurant group and does the financial controls: supplier bills, orders, payments, the
+Kanjō was built for one restaurant group and does the financial controls: supplier bills, orders, payments, the
 day close, the books and the owner's view. It is now becoming a **B2B product sold to many restaurants**, run by us as
 a platform. It also takes a step onto the floor: guests order from their table by scanning a QR code, the kitchen
 cooks from a screen, staff serve and take payment, and every one of those steps feeds the financial side
@@ -137,10 +137,10 @@ broadcast pings**, polling every 15 s as a fallback.
 
 ### A4. A generic product
 
-- Every mention of the previous owner by name in screens, alerts, Ask Ki's instructions, database messages and tests
+- Every mention of the previous owner by name in screens, alerts, Ask Kanjō's instructions, database messages and tests
   becomes the role: "the owner", "Owner". Where a person's name helps, it is their real display name from the data.
-- The previous client's restaurant name disappears from the product. The product name ("Ki Control") and the
-  assistant's name ("Ask Ki") come from one constant, so a rename is one change. The guest-facing pages carry the
+- The previous client's restaurant name disappears from the product. The product name ("Kanjō") and the
+  assistant's name ("Ask Kanjō") come from one constant, so a rename is one change. The guest-facing pages carry the
   **restaurant's** name.
 - Demo and seed data get generic names (none of the previous client's).
 

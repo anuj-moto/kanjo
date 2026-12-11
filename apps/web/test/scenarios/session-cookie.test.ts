@@ -12,10 +12,10 @@ import { getViewer } from '@/server/session';
 let w: World;
 beforeAll(() => { w = world('Session cookie'); });
 
-/** Whether a request carrying this `ki_session` value is signed in as the owner. */
+/** Whether a request carrying this `kanjo_session` value is signed in as the owner. */
 async function signedInWith(cookie: string): Promise<boolean> {
   signedOut();
-  cookieJar().set('ki_session', cookie);
+  cookieJar().set('kanjo_session', cookie);
   return (await getViewer())?.signedIn.id === w.people.owner.id;
 }
 

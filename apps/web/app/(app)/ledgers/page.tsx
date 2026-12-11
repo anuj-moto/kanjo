@@ -1,10 +1,12 @@
 
+import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
+import { accountHref } from '@/lib/links';
 import { trialBalance } from '../../../server/books';
 import { has, requireViewer } from '../../../server/session';
-import { Money } from '@/components/ki/money';
-import { EmptyState, PageHeader } from '@/components/ki/primitives';
-import { Status } from '@/components/ki/status';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, PageHeader } from '@/components/kanjo/primitives';
+import { Status } from '@/components/kanjo/status';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -18,9 +20,9 @@ export default async function Ledgers() {
 
   return (
     <>
-      <PageHeader wide title="Trial balance" subtitle={<>Every account&apos;s balance from all posted entries. {debits === credits
+      <PageHeader wide title="Trial balance" subtitle={debits === credits
         ? <Status tone="ok">Debits equal credits</Status>
-        : <Status tone="stop">Out of balance by <Money kobo={debits - credits} /></Status>}</>} />
+        : <Status tone="stop">Out of balance by <Money kobo={debits - credits} /></Status>} />
       {shown.length === 0 ? <EmptyState icon={BookOpen}>No balances yet.</EmptyState> : (
         <Card className="gap-0 overflow-hidden py-0">
           {/* A phone shows one balance per account, marked Dr or Cr, so the names have room; wider screens show both columns. */}
@@ -37,7 +39,7 @@ export default async function Ledgers() {
               {shown.map((r) => (
                 <TableRow key={r.account_code}>
                   <TableCell className="px-4 py-3 whitespace-normal">
-                    <span className="figures block text-xs text-muted-foreground sm:mr-2 sm:inline sm:text-sm">{r.account_code}</span>{r.name}
+                    <Link href={accountHref(r.account_code)} className="hover:underline"><span className="figures block text-xs text-muted-foreground sm:mr-2 sm:inline sm:text-sm">{r.account_code}</span>{r.name}</Link>
                   </TableCell>
                   <TableCell className="px-4 py-3 text-right align-bottom sm:hidden">
                     <Money kobo={Math.abs(r.net)} /><span className="ml-1.5 inline-block w-5 text-left text-xs font-medium text-muted-foreground">{r.net > 0 ? 'Dr' : 'Cr'}</span>

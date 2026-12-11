@@ -1,4 +1,4 @@
--- Ki Control, app phase 6: people, suppliers and limits. Switching someone off ends their access the same minute (the
+-- Kanjō, app phase 6: people, suppliers and limits. Switching someone off ends their access the same minute (the
 -- membership checks compare the exact time, not only the date). Suppliers' printed names and switching a supplier off.
 -- The money limits as versioned policies that apply only once the owner and the accountant have both signed.
 
@@ -7,7 +7,7 @@ alter table public.memberships add column ended_at timestamptz, add column ended
 
 create or replace function public.membership_live(p_from date, p_to date, p_ended timestamptz) returns boolean
 language sql stable as $$
-  select p_from <= current_date and (p_to is null or p_to >= current_date) and (p_ended is null or p_ended > public.ki_now())
+  select p_from <= current_date and (p_to is null or p_to >= current_date) and (p_ended is null or p_ended > public.kanjo_now())
 $$;
 
 -- Every access check now asks membership_live, so a switch-off lands on the next request.
@@ -58,7 +58,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.member_has_role(p_outlet, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner can close a day'; end if;
   insert into public.business_days (outlet_id, business_date, state, closed_by, closed_at)
-  values (p_outlet, p_date, 'shift_closed', p_by, public.ki_now())
+  values (p_outlet, p_date, 'shift_closed', p_by, public.kanjo_now())
   on conflict (outlet_id, business_date) do update set state = 'shift_closed', closed_by = excluded.closed_by, closed_at = excluded.closed_at
     where public.business_days.state = 'open';
 end $$;
@@ -102,7 +102,7 @@ begin
   perform public.assert_owner(p_outlet, p_by);
   if p_person = p_by then raise exception 'you can''t switch yourself off'; end if;
   if length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'say why, for the record'; end if;
-  update public.memberships set ended_at = public.ki_now(), ended_by = p_by, end_reason = btrim(p_reason)
+  update public.memberships set ended_at = public.kanjo_now(), ended_by = p_by, end_reason = btrim(p_reason)
   where person_id = p_person and outlet_id = p_outlet and ended_at is null and role <> 'owner';
   if not found then raise exception 'this person has no access here to end'; end if;
   insert into public.audit_log (actor, action, detail) values (p_by, 'switch_off', jsonb_build_object('person', p_person, 'outlet', p_outlet, 'reason', btrim(p_reason)));
@@ -171,7 +171,7 @@ $$;
 
 create or replace function public.policy_value(p_key text) returns bigint
 language sql stable security definer set search_path = public as $$
-  select (p.body->>p_key)::bigint from public.policy_in_force(public.business_date_for(public.ki_now())) p
+  select (p.body->>p_key)::bigint from public.policy_in_force(public.business_date_for(public.kanjo_now())) p
 $$;
 
 create or replace function public.propose_policy(p_by uuid, p_version text, p_body jsonb, p_from date, p_note text default null) returns void

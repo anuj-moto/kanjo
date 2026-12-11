@@ -2,12 +2,12 @@ import { CircleCheck, CircleX, Clock, FileClock, Receipt, type LucideIcon } from
 import { select } from '@/server/db';
 import { myBills, type MyBill } from '@/server/documents';
 import { canReceive, requireViewer } from '@/server/session';
-import { EntrySheet } from '@/components/ki/entries/entry-sheet';
-import { EvidenceImage } from '@/components/ki/evidence-image';
-import { clock, longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge, type Tone } from '@/components/ki/status';
+import { EntrySheet } from '@/components/kanjo/entries/entry-sheet';
+import { EvidenceImage } from '@/components/kanjo/evidence-image';
+import { clock, longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge, type Tone } from '@/components/kanjo/status';
 import { AddPhoto } from './add-photo';
 
 function standing(b: MyBill): { tone: Tone; icon: LucideIcon; label: string; why: string | null } {
@@ -37,11 +37,11 @@ export default async function Bills() {
 
   return (
     <>
-      <PageHeader title="My bills" subtitle="Every bill you handed in, and where it stands." />
+      <PageHeader title="My bills" />
       {bills.length === 0 ? <EmptyState icon={Receipt} title="No bills yet">Bills you receive show here, with whether they posted or are waiting for the GM.</EmptyState> : null}
       {days.map((day) => (
         <Section key={day} title={longDate(day)}>
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          <ul className="divide-y overflow-hidden rounded-2xl bg-card">
             {bills.filter((b) => dayOf(b) === day).map((b) => {
               const s = standing(b);
               const name = (b.supplier_id && supplierName.get(b.supplier_id)) || b.printed_supplier || 'Supplier not picked';
@@ -49,7 +49,7 @@ export default async function Bills() {
               const mine = photos.filter((p) => p.document_id === b.id);
               const row = (
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <span className={`grid size-10 shrink-0 place-items-center rounded-full ${s.tone === 'ok' ? 'bg-success-soft text-success' : s.tone === 'wait' ? 'bg-warning-soft text-warning' : s.tone === 'stop' ? 'bg-danger-soft text-destructive' : 'bg-muted text-muted-foreground'}`}>
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-md ${s.tone === 'ok' ? 'bg-success-soft text-success' : s.tone === 'wait' ? 'bg-warning-soft text-warning' : s.tone === 'stop' ? 'bg-danger-soft text-destructive' : 'bg-muted text-muted-foreground'}`}>
                     <s.icon aria-hidden className="size-5" />
                   </span>
                   <div className="min-w-0 flex-1">

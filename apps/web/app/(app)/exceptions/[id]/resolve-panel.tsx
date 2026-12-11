@@ -4,18 +4,18 @@ import { useRouter } from 'next/navigation';
 import { CircleCheck, Lock, Pencil, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { UNREACHABLE } from '@/lib/brand';
-import { DetailsFields, LinesEditor, kobo, type DetailsValue, type LineInput } from '@/components/ki/bill/fields';
-import { ChecksList } from '@/components/ki/checks-list';
+import { DetailsFields, LinesEditor, kobo, type DetailsValue, type LineInput } from '@/components/kanjo/bill/fields';
+import { ChecksList } from '@/components/kanjo/checks-list';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Label } from '@/components/ui/label';
 import type { Action, ActResult } from '@/server/exceptions';
 import { fixException, resolveException } from '../actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox } from '@/components/ki/combobox';
-import { MoneyInput } from '@/components/ki/money-input';
+import { Combobox } from '@/components/kanjo/combobox';
+import { MoneyInput } from '@/components/kanjo/money-input';
 
 interface Initial extends DetailsValue { supplierId: string; total: string; lines: LineInput[] }
 

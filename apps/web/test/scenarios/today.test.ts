@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_POLICY } from '@ki/core';
+import { DEFAULT_POLICY } from '@kanjo/core';
 import { as } from '../support/next';
 import { world, type World } from '../support/world';
 import { noticesOf, plusDays, today, waitingFor } from '../support/views';
@@ -102,8 +102,8 @@ describe('Today on a busy day', () => {
 
 /** A day's POS report with no voids: ₹1,61,700 paid after ₹3,300 of discounts, ₹52,200 of it by card, ₹31,500 in cash. */
 const REPORT: ReportInput = {
-  source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', taxes: '7,700', covers: '142', bills: '58',
-  card: '52,200', cash: '31,500', transfer: '78,000', guestCredit: '', voids: [],
+  source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', cgst: '3,850', sgst: '3,850', vat: '', service: '', covers: '142', bills: '58',
+  card: '52,200', cash: '31,500', upi: '', transfer: '78,000', guestCredit: '', voids: [],
 };
 
 /** The props of every element in what a page returns, and of the elements inside those props. */

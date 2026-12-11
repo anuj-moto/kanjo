@@ -11,7 +11,7 @@ end $$;
 grant execute on function pg_temp.sees(text, int, text) to authenticated;
 
 -- A bill whose photo Claude has read, but whose receiver hasn't typed the total yet.
-set ki.test_clock = '2026-11-05 10:00+05:30';
+set kanjo.test_clock = '2026-11-05 10:00+05:30';
 do $$
 declare r jsonb;
 begin
@@ -77,4 +77,4 @@ do $$ begin
   end;
 end $$;
 commit;
-reset ki.test_clock;
+reset kanjo.test_clock;

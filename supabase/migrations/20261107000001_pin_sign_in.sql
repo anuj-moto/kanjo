@@ -1,4 +1,4 @@
--- Ki Control: real sign-in with a phone number and a PIN. The PIN is kept only as a bcrypt hash. Five wrong PINs lock
+-- Kanjō: real sign-in with a phone number and a PIN. The PIN is kept only as a bcrypt hash. Five wrong PINs lock
 -- the account for 15 minutes and tell the owner. The owner sets temporary PINs; each person picks their own at first sign-in.
 
 -- Phone numbers are kept one way (+91…), so the number typed at sign-in finds the account.
@@ -63,7 +63,7 @@ end $$;
 -- whether the number is unknown or the PIN is wrong, so nobody learns which numbers have accounts.
 create or replace function public.sign_in_with_pin(p_phone text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare p public.people%rowtype; t timestamptz := public.ki_now(); fails int;
+declare p public.people%rowtype; t timestamptz := public.kanjo_now(); fails int;
 begin
   select * into p from public.people where phone = p_phone;
   if not found or p.pin_hash is null then

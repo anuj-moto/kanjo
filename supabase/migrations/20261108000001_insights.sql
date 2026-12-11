@@ -1,4 +1,4 @@
--- Ki Control: the owner's Insights. The journal summed per day, entry type and account, so growth and cash flow can be
+-- Kanjō: the owner's Insights. The journal summed per day, entry type and account, so growth and cash flow can be
 -- charted over weeks and months without fetching every line. A late entry counts on the day it belongs to; a reversed
 -- entry and its reversal are both left out, as system_purchases does. Only the owner and the accountant may ask.
 --

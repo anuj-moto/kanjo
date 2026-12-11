@@ -4,7 +4,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "kanjo-test"  # not Ki Control's test stack id
+project_id = "kanjo-test"
 
 [api]
 enabled = true
@@ -88,7 +88,7 @@ allowed_cidrs_v6 = ["::/0"]
 # enabled = true
 
 [realtime]
-# On: the floor's live updates (the live browser run, KI_LIVE=on). A stack started while this was off must be restarted.
+# On: the floor's live updates (the live browser run, KANJO_LIVE=on). A stack started while this was off must be restarted.
 enabled = true
 # Bind realtime via either IPv4 or IPv6. (default: IPv4)
 # ip_version = "IPv6"

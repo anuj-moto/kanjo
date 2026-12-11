@@ -17,7 +17,7 @@
 --   - the bill maths, kept here and nowhere else (bill_totals), the day a new table belongs to (tables_day: after the
 --     till is counted, new tables belong to the next day), the financial year an invoice is numbered in (invoice_fy),
 --     and the two duties the floor adds (kitchen and service).
--- Everything is written only by database functions (ki.writer), like the rest of the books. Nothing is deleted.
+-- Everything is written only by database functions (kanjo.writer), like the rest of the books. Nothing is deleted.
 
 -- ---------------------------------------------------------------- the duties the floor adds
 -- The duties a staff member can hold: the floor adds kitchen (cooks at a station) and service (serves tables, takes
@@ -363,11 +363,11 @@ create trigger bill_discounts_fill_outlet before insert on public.bill_discounts
 create trigger visit_devices_fill_outlet before insert on public.visit_devices for each row execute function public.floor_fill_outlet();
 
 -- ---------------------------------------------------------------- guards
--- Floor rows change only inside database functions, which raise ki.writer for their own transaction; no truncate.
+-- Floor rows change only inside database functions, which raise kanjo.writer for their own transaction; no truncate.
 create or replace function public.guard_floor() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then
     raise exception '% change only through their database functions', replace(tg_table_name, '_', ' ');
   end if;
   return coalesce(new, old);
@@ -493,19 +493,19 @@ end $$;
 -- back deletes nothing and makes nothing twice, however its stations have been renamed since.
 create or replace function public.floor_setup(p_outlet uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare b uuid; n text; made uuid; prev text := current_setting('ki.writer', true);
+declare b uuid; n text; made uuid; prev text := current_setting('kanjo.writer', true);
 begin
   select business_id, name into b, n from public.outlets where id = p_outlet;
   if b is null or exists (select 1 from public.floor_settings where outlet_id = p_outlet) then return; end if;
   perform pg_advisory_xact_lock(hashtext('invoice-code:' || b::text));
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.floor_settings (outlet_id, invoice_code) values (p_outlet, public.free_invoice_code(b, n))
   on conflict (outlet_id) do nothing
   returning outlet_id into made;
   if made is not null then
     insert into public.stations (outlet_id, name, kind, sort) values (p_outlet, 'Kitchen', 'kitchen', 1), (p_outlet, 'Bar', 'bar', 2);
   end if;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
 end $$;
 
 create or replace function public.outlets_floor_setup() returns trigger
@@ -611,22 +611,22 @@ end $$;
 -- Something on the outlet's staff screens changed: its rev goes up; the answer is the channel to ping.
 create or replace function public.bump_floor(p_outlet uuid) returns text
 language plpgsql security definer set search_path = public as $$
-declare k text; prev text := current_setting('ki.writer', true);
+declare k text; prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.floor_settings set rev = rev + 1 where outlet_id = p_outlet returning live_key into k;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return 'floor:' || k;
 end $$;
 
 -- Something on the outlet's guest menu changed: its menu_rev goes up; the answer is the channel to ping.
 create or replace function public.bump_menu(p_outlet uuid) returns text
 language plpgsql security definer set search_path = public as $$
-declare k text; prev text := current_setting('ki.writer', true);
+declare k text; prev text := current_setting('kanjo.writer', true);
 begin
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.floor_settings set menu_rev = menu_rev + 1 where outlet_id = p_outlet returning menu_key into k;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   return 'menu:' || k;
 end $$;
 
@@ -643,7 +643,7 @@ declare
   v_colour text := nullif(lower(btrim(coalesce(p_brand_colour, ''))), '');
   v_logo text := nullif(btrim(coalesce(p_logo_path, '')), '');
   v_code text := nullif(upper(btrim(coalesce(p_invoice_code, ''))), '');
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
   c text;
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the owner or the GM changes the floor settings');
@@ -661,12 +661,12 @@ begin
       raise exception 'the invoice code can''t change once bills carry it';
     end if;
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.floor_settings set guest_ordering = coalesce(p_guest_ordering, guest_ordering), brand_colour = v_colour, logo_path = v_logo,
     invoice_code = v_code, rev = rev + 1, menu_rev = menu_rev + 1
   where outlet_id = p_outlet
   returning * into f;
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'save_floor_settings', jsonb_build_object('outlet', p_outlet, 'guest_ordering', f.guest_ordering, 'brand_colour', f.brand_colour,
                                                           'logo_path', f.logo_path, 'invoice_code', f.invoice_code));
@@ -689,7 +689,7 @@ declare
   s public.stations%rowtype;
   v_id uuid := p_id;
   taken text; ping text; c text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the owner or the GM changes the stations');
   if p_id is not null then
@@ -708,7 +708,7 @@ begin
      and exists (select 1 from public.station_tickets where station_id = p_id and status in ('new', 'preparing', 'ready')) then
     raise exception 'this station still has tickets to finish: finish them first';
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_id is null then
     insert into public.stations (outlet_id, name, kind, sort, active) values (p_outlet, n, k, coalesce(p_sort, 0), coalesce(p_active, true))
     returning id into v_id;
@@ -716,7 +716,7 @@ begin
     update public.stations set name = n, kind = k, sort = coalesce(p_sort, sort), active = coalesce(p_active, active) where id = p_id;
   end if;
   ping := public.bump_floor(p_outlet);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'save_station', jsonb_build_object('outlet', p_outlet, 'station', v_id, 'name', n, 'kind', k, 'new', p_id is null));
   return jsonb_build_object('id', v_id, 'pings', jsonb_build_array(ping));
@@ -735,7 +735,7 @@ declare
   n text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
   v_id uuid := p_id;
   taken text; ping text; c text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the owner or the GM changes the menu');
   if p_id is not null and not exists (select 1 from public.menu_categories where id = p_id and outlet_id = p_outlet) then
@@ -744,7 +744,7 @@ begin
   if char_length(n) not between 1 and 60 then raise exception 'give the category a name of 1 to 60 characters'; end if;
   select name into taken from public.menu_categories where outlet_id = p_outlet and lower(name) = lower(n) and id is distinct from p_id;
   if taken is not null then raise exception 'there is already a category called %', taken; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_id is null then
     insert into public.menu_categories (outlet_id, name, sort, active) values (p_outlet, n, coalesce(p_sort, 0), coalesce(p_active, true))
     returning id into v_id;
@@ -752,7 +752,7 @@ begin
     update public.menu_categories set name = n, sort = coalesce(p_sort, sort), active = coalesce(p_active, active) where id = p_id;
   end if;
   ping := public.bump_menu(p_outlet);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'save_category', jsonb_build_object('outlet', p_outlet, 'category', v_id, 'name', n, 'new', p_id is null));
   return jsonb_build_object('id', v_id, 'pings', jsonb_build_array(ping));
@@ -776,7 +776,7 @@ declare
   v_category uuid; v_name text; v_desc text; v_price bigint; v_prep int; v_station uuid; v_station_on boolean; v_diet text; v_photo text;
   v_sort int := 0; v_active boolean := true;
   v_id uuid := p_id; ping text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the owner or the GM changes the menu');
   if jsonb_typeof(d) <> 'object' then raise exception 'the dish must be a JSON object'; end if;
@@ -853,7 +853,7 @@ begin
   -- Only a dish on the menu needs its station on: one left off the menu on a switched-off station can still be edited.
   if v_active and v_prep > 0 and not v_station_on then raise exception 'that station is switched off'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_id is null then
     insert into public.dishes (outlet_id, category_id, name, description, price_kobo, prep_minutes, station_id, diet, photo_path, sort, active)
     values (p_outlet, v_category, v_name, v_desc, v_price, v_prep, v_station, v_diet, v_photo, v_sort, v_active)
@@ -864,7 +864,7 @@ begin
     where id = p_id;
   end if;
   ping := public.bump_menu(p_outlet);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'save_dish', jsonb_build_object('outlet', p_outlet, 'dish', v_id, 'name', v_name, 'price_kobo', v_price, 'new', p_id is null));
   return jsonb_build_object('id', v_id, 'pings', jsonb_build_array(ping));
@@ -878,17 +878,17 @@ declare
   refusal constant text := 'only the owner, the GM or the kitchen marks a dish sold out';
   floor_ping text;
   menu_ping text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   if o is null then raise exception '%', refusal; end if;
   perform public.floor_gate(o, p_by, array['owner', 'gm']::public.app_role[], 'kitchen', refusal);
   if p_available is null then raise exception 'say whether the dish is available'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.dishes set available = p_available where id = p_dish;
   -- The station screens and the waiters' take-order screens show availability too, not just the guest menus.
   floor_ping := public.bump_floor(o);
   menu_ping := public.bump_menu(o);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'set_dish_available', jsonb_build_object('outlet', o, 'dish', p_dish, 'available', p_available));
   return jsonb_build_object('id', p_dish, 'pings', jsonb_build_array(floor_ping, menu_ping));
@@ -905,7 +905,7 @@ declare
   t public.dining_tables%rowtype;
   v_id uuid := p_id;
   taken text; ping text; c text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the owner or the GM changes the tables');
   if p_id is not null then
@@ -920,7 +920,7 @@ begin
      and exists (select 1 from public.visits where table_id = p_id and status = 'open') then
     raise exception 'this table has an open bill: settle it before switching the table off';
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_id is null then
     insert into public.dining_tables (outlet_id, label, seats, sort, active) values (p_outlet, n, p_seats, coalesce(p_sort, 0), coalesce(p_active, true))
     returning id into v_id;
@@ -928,7 +928,7 @@ begin
     update public.dining_tables set label = n, seats = p_seats, sort = coalesce(p_sort, sort), active = coalesce(p_active, active) where id = p_id;
   end if;
   ping := public.bump_floor(p_outlet);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'save_table', jsonb_build_object('outlet', p_outlet, 'table', v_id, 'label', n, 'new', p_id is null));
   return jsonb_build_object('id', v_id, 'pings', jsonb_build_array(ping));
@@ -945,14 +945,14 @@ declare
   o uuid := (select outlet_id from public.dining_tables where id = p_table);
   refusal constant text := 'only the owner or the GM changes the tables';
   ping text;
-  prev text := current_setting('ki.writer', true);
+  prev text := current_setting('kanjo.writer', true);
 begin
   if o is null then raise exception '%', refusal; end if;
   perform public.floor_gate(o, p_by, array['owner', 'gm']::public.app_role[], null, refusal);
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.dining_tables set token = public.new_table_token() where id = p_table;
   ping := public.bump_floor(o);
-  perform set_config('ki.writer', coalesce(prev, ''), true);
+  perform set_config('kanjo.writer', coalesce(prev, ''), true);
   insert into public.audit_log (actor, action, detail) values (p_by, 'replace_table_token', jsonb_build_object('outlet', o, 'table', p_table));
   return jsonb_build_object('id', p_table, 'pings', jsonb_build_array(ping));
 end $$;

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Camera, ImageOff, Pencil, Plus, Save } from 'lucide-react';
-import { plainRupees } from '@ki/core';
+import { plainRupees } from '@kanjo/core';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,15 +11,15 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { MoneyInput } from '@/components/ki/money-input';
-import { Notice } from '@/components/ki/notice';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
-import { useAct } from '@/components/ki/menu/use-act';
+import { MoneyInput } from '@/components/kanjo/money-input';
+import { Notice } from '@/components/kanjo/notice';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
+import { useAct } from '@/components/kanjo/menu/use-act';
 import type { CategoryRow, DishRow, StationRow } from '@/server/menu';
 import { shrinkPhoto } from '../receive/_flow/photo';
 import { saveCategoryAction, saveDishAction, saveGuestPageAction, saveStationAction, setAvailableAction } from './actions';
 
-const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+const pill = 'h-11 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
 const fieldLabel = 'font-semibold';
 const LOGO_AS_IS_BYTES = 1_500_000; // under the server's 6 MB request limit with room to spare
 
@@ -40,7 +40,7 @@ function Sheet({ open, onOpenChange, title, description, children, footer }: { o
 /** A switch on a card-like row, its words on the left: the whole row is the label. */
 function SwitchRow({ id, label, note, checked, onChange, disabled }: { id: string; label: string; note?: string; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
       <span className="min-w-0"><span className="block font-medium">{label}</span>{note ? <span className="mt-0.5 block text-sm text-muted-foreground">{note}</span> : null}</span>
       <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} />
     </label>
@@ -68,7 +68,7 @@ function PhotoField({ id, label, hint, current, file, onFile, removed, onRemoved
           {shown ? <img src={shown} alt={`${label}, as guests will see it`} className="size-full object-cover" /> : <ImageOff aria-hidden className="size-5 text-muted-foreground" />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label htmlFor={id} className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold transition-colors hover:bg-accent focus-within:ring-[3px] focus-within:ring-ring/40">
+          <label htmlFor={id} className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-card px-4 text-sm font-semibold transition-colors hover:bg-accent focus-within:ring-[3px] focus-within:ring-ring/40">
             <Camera aria-hidden className="size-4" />{shown ? 'Change photo' : 'Add a photo'}
             <input id={id} type="file" accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0] ?? null); onRemoved(false); e.target.value = ''; }} />
           </label>
@@ -92,7 +92,7 @@ export function StationButton({ station }: { station?: StationRow }) {
   return (
     <>
       {station ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${station.name}`} onClick={reset}><Pencil aria-hidden /></Button>
-        : <Button variant="outline" className="w-full bg-card" onClick={reset}><Plus aria-hidden />Add a station</Button>}
+        : <Button variant="outline" className="w-full" onClick={reset}><Plus aria-hidden />Add a station</Button>}
       <Sheet open={open} onOpenChange={setOpen} title={station ? station.name : 'Add a station'}
         description="Where dishes are prepared. Each station has its own screen: the kitchen sees only kitchen tickets, the bar only bar tickets."
         footer={<Button size="lg" disabled={busy || !name.trim()} onClick={() => run(() => saveStationAction({ id: station?.id ?? null, name, kind, active }), station ? 'Station saved' : `${name.trim()} added`, () => setOpen(false))}>
@@ -122,7 +122,7 @@ export function CategoryButton({ category }: { category?: CategoryRow }) {
   return (
     <>
       {category ? <Button size="icon-sm" variant="ghost" aria-label={`Edit the category ${category.name}`} onClick={reset}><Pencil aria-hidden /></Button>
-        : <Button variant="outline" className="w-full bg-card" onClick={reset}><Plus aria-hidden />Add a category</Button>}
+        : <Button variant="outline" className="w-full" onClick={reset}><Plus aria-hidden />Add a category</Button>}
       <Sheet open={open} onOpenChange={setOpen} title={category ? category.name : 'Add a category'}
         description="A heading on the menu, like Starters or Drinks. Guests see the categories in this order."
         footer={<Button size="lg" disabled={busy || !name.trim()} onClick={() => run(() => saveCategoryAction({ id: category?.id ?? null, name, active }), category ? 'Category saved' : `${name.trim()} added`, () => setOpen(false))}>
@@ -167,7 +167,7 @@ export function DishButton({ dish, photoUrl, categoryId, categories, stations }:
   return (
     <>
       {dish ? <Button size="icon-sm" variant="ghost" aria-label={`Edit ${dish.name}`} onClick={reset}><Pencil aria-hidden /></Button>
-        : <Button variant="outline" className="w-full bg-card" onClick={reset}><Plus aria-hidden />Add a dish</Button>}
+        : <Button variant="outline" className="w-full" onClick={reset}><Plus aria-hidden />Add a dish</Button>}
       <Sheet open={open} onOpenChange={setOpen} title={dish ? dish.name : 'Add a dish'}
         description="The name, price and preparation time are copied onto each order as it is placed, so a change applies to new orders only."
         footer={<Button size="lg" disabled={busy || !f.name.trim() || !f.price.trim() || !f.categoryId || (prepares && !f.stationId)} onClick={save}>
@@ -250,7 +250,7 @@ export function GuestPageForm({ initial, fy, disabled }: { initial: GuestPageVal
     return saveGuestPageAction(fd);
   }, 'Guest page saved', () => { setLogo(null); setRemoved(false); });
   return (
-    <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
+    <div className="space-y-4 rounded-2xl bg-card p-4">
       <SwitchRow id="gp-ordering" label="Guests order from their phones" disabled={disabled}
         note={guestOrdering ? 'Each order waits for a waiter to accept it before it goes to the kitchen or the bar.' : 'Off, the menu still shows when guests scan the code, and they order through a waiter.'}
         checked={guestOrdering} onChange={setGuestOrdering} />
@@ -258,7 +258,7 @@ export function GuestPageForm({ initial, fy, disabled }: { initial: GuestPageVal
         <Label htmlFor="gp-colour-text" className={fieldLabel}>Brand colour (optional)</Label>
         <div className="mt-2 flex items-center gap-2">
           <input type="color" aria-label="Pick the brand colour" disabled={disabled} value={validColour ? colour.toLowerCase() : '#1f6f4a'} onChange={(e) => setColour(e.target.value)}
-            className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border bg-card p-1" />
+            className="h-11 w-14 shrink-0 cursor-pointer rounded-2xl bg-card p-1" />
           <Input id="gp-colour-text" className="figures" maxLength={7} disabled={disabled} value={colour} onChange={(e) => setColour(e.target.value.trim())} placeholder="#1f6f4a" />
           {colour ? <Button type="button" variant="ghost" disabled={disabled} onClick={() => setColour('')}>Clear</Button> : null}
         </div>

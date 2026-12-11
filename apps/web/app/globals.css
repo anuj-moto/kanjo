@@ -5,187 +5,137 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Kanjō tokens: neutral surfaces, one green.
- * The app is carried by neutrals: a soft grey page, white cards, ink text, grey lines. Green is kept for what it means:
- * the main action, a link, what's selected, the focus ring, the dot in the wordmark. Status green, amber and red still
- * mean posted, waiting and stopped, always with an icon and a word. Every text pair is at least 4.5:1, an input's border
- * at least 3:1.
+ * Kanjō tokens: black canvas, frosted glass.
+ * The page is black, lit from behind by royal blue, and holds the big figures, labels and actions in white. Anything
+ * that lists or asks (a list of rows, a form, a menu, a dialog) is a sheet of frosted glass laid on it.
+ * Corners are gently rounded; avatars, dots and switches are round. Royal blue is the one colour that acts. Green, amber
+ * and red keep their meaning (posted, waiting, stopped). Every text pair is at least 4.5:1, an input's border 3:1.
+ *
+ * The root names describe the canvas. A sheet (.bg-card, .bg-popover, a Card, .paper) re-points the same names at
+ * paper values, so anything set on a sheet reads right without a variant of its own.
  */
 :root {
-  color-scheme: light;
-  --radius: 0.875rem;
+  color-scheme: dark;
+  --radius: 0.5rem;
 
-  /* Ink as a surface: the Kanjō mark's tile and anything that must sit dark on the page. */
-  --forest: #16191c;
-  --forest-2: #24282c;
+  --shell: #000000;
+  --cover: #050506;
+  --cover-2: #141417;
+  --cover-foreground: #ffffff;
+  --cover-muted: rgb(255 255 255 / 0.72);
+  --forest: #050506;
+  --forest-2: #141417;
   --forest-foreground: #ffffff;
-  /* The green of small marks: the wordmark's dot, a busy indicator. */
-  --leaf: #12a06b;
-  /* A soft neutral for quiet surfaces: icon circles, avatars. */
-  --mint: #eef0f2;
-  /* What's selected (the current tab, outlet or choice): the primary green, white on it. */
-  --selected: #0e7c56;
+  /* The light blue that reads as text on black: a link, the macron of the mark, the current tab. */
+  --gilt: #7da2ff;
+  --leaf: #7da2ff;
+  --mint: #1e1e22;
+  --selected: #2a5cf0;
   --selected-foreground: #ffffff;
-  /* The floating tab bar: frosted glass, a little opaque, with a fine grain, a bright top edge and a soft shadow. */
-  --glass-top: rgb(255 255 255 / 0.82);
-  --glass-bottom: rgb(248 249 250 / 0.7);
-  --glass-sheen: rgb(255 255 255 / 0.7);
-  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --glass-border: rgb(255 255 255 / 0.85);
-  --glass-shadow: 0 18px 40px -14px rgb(16 24 32 / 0.28), 0 2px 8px rgb(16 24 32 / 0.06), 0 0 0 0.5px rgb(16 24 32 / 0.1),
-    inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 1px rgb(255 255 255 / 0.35);
 
-  --background: #f5f6f7;
-  --foreground: #16191c;
-  --card: #ffffff;
-  --card-foreground: #16191c;
-  --popover: #ffffff;
-  --popover-foreground: #16191c;
+  --background: #0a0a0b;
+  --foreground: #f5f5f6;
+  /* The sheet's own colour. Use bg-card (not a variant of it) so the sheet's names come with it. */
+  --card: rgb(255 255 255 / 0.065);
+  --card-foreground: #f5f5f6;
+  --popover: rgb(22 22 27 / 0.78);
+  --popover-foreground: #f5f5f6;
+  /* The panel's colour as the eye sees it on the dimmed page, solid: for a bar that rows scroll under (a panel's footer). */
+  --popover-solid: #131317;
+  /* Frosted glass: how far a sheet blurs what is behind it, and the light caught on its edge. */
+  --glass-blur: blur(22px) saturate(150%);
+  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.12);
 
-  --primary: #0e7c56;
+  /* Royal blue as a fill, under white text. */
+  --primary: #2a5cf0;
   --primary-foreground: #ffffff;
-  --primary-hover: #0b6b4a;
-  --primary-soft: #e9f4ef;
+  --primary-hover: #416ff5;
+  --primary-soft: #111b38;
 
-  --brand: #0e7c56;
-  --brand-foreground: #ffffff;
-  --brand-soft: #e9f4ef;
+  /* Royal blue as text on black. */
+  --brand: #7da2ff;
+  --brand-foreground: #03060f;
+  --brand-soft: rgb(125 162 255 / 0.16);
+  /* A tag or chip that isn't a status (a role, a count, a kind): a light blue wash with light blue words, 6:1. */
+  --chip: rgb(91 140 255 / 0.3);
+  --chip-foreground: #a8c2ff;
 
-  --secondary: #eff1f3;
-  --secondary-foreground: #16191c;
-  --muted: #eff1f3;
-  --muted-foreground: #5b6168;
-  --accent: #eef0f2;
-  --accent-foreground: #16191c;
-  --tab-inactive: #4b5157;
+  --secondary: #1c1c1f;
+  --secondary-foreground: #f5f5f6;
+  --muted: #161618;
+  --muted-foreground: #9c9ea6;
+  --accent: #1e1e22;
+  --accent-foreground: #f5f5f6;
+  --tab-inactive: #9c9ea6;
 
-  --success: #0b7a4b;
-  --success-soft: #e7f5ee;
-  --warning: #9a5300;
-  --warning-soft: #fdf2e2;
-  --destructive: #c42b1c;
-  --destructive-foreground: #ffffff;
-  --danger-soft: #fdecea;
+  --success: #6fd3a3;
+  --success-soft: #10271e;
+  --warning: #eab765;
+  --warning-soft: #2b2212;
+  --destructive: #ff8f84;
+  --destructive-foreground: #1b0a08;
+  --danger-soft: #2e1715;
 
-  --border: #e2e5e8;
-  --input: #868d95;
-  --ring: #0e7c56;
+  --border: #242428;
+  --rule: #3a3a40;
+  --input: #787a82;
+  --ring: #7da2ff;
 
-  /* The sidebar is a white panel; only the current screen picks up a pale green. */
-  --sidebar: #ffffff;
-  --sidebar-foreground: #3f454b;
-  --sidebar-primary: #0e7c56;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f2f4f5;
-  --sidebar-accent-foreground: #16191c;
-  --sidebar-selected: #e9f4ef;
-  --sidebar-selected-foreground: #0b6b4a;
-  --sidebar-border: #e6e8eb;
-  --sidebar-ring: #0e7c56;
+  --wordmark-bar: #5b8cff;
+  --sidebar: rgb(255 255 255 / 0.025);
+  --sidebar-foreground: #b4b6bd;
+  --sidebar-primary: #7da2ff;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #18181b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-selected: #17171a;
+  --sidebar-selected-foreground: #ffffff;
+  --sidebar-border: #1f1f24;
+  --sidebar-ring: #7da2ff;
 
-  /* Chart series, in this order only: checked for colour-blind and normal-vision separation on the card (dataviz
-     validator). Status green, amber and red are never used as a series. */
-  --chart-1: #178a5c;
-  --chart-2: #2a78d6;
-  --chart-3: #eda100;
-  --chart-4: #e87ba4;
-  --chart-5: #6250d6;
-  --chart-muted: #b9c0c6;
+  /* Chart series, in this order only; the brand's blue leads. No series is green, amber or red: those three mean posted,
+     waiting and stopped, so a loss or money going out is never drawn in a status colour. */
+  --chart-1: #5b8cff;
+  --chart-2: #c084fc;
+  --chart-3: #2fb8c6;
+  --chart-4: #e0679a;
+  --chart-5: #b8bcc6;
+  --chart-muted: #4a515b;
 
-  --card-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 16px -4px rgb(16 24 40 / 0.08);
+  --card-shadow: 0 0 0 0 transparent;
 
   --header-h: 3.5rem;
-  --tabbar-h: 4.25rem;
-  --tabbar-gap: 0.625rem; /* the tab bar floats this far above the bottom edge */
+  --tabbar-h: 3.75rem;
+  --tabbar-gap: 0rem; /* the tab bar sits on the bottom edge */
 }
 
+/* The dark theme keeps the canvas's names and only darkens the paper. */
 .dark {
-  color-scheme: dark;
-
-  --forest: #2a2d31;
-  --forest-2: #33373b;
-  --forest-foreground: #ffffff;
-  --leaf: #3cc48d;
-  --mint: #222427;
-  --selected: #1b7d57;
-  --selected-foreground: #ffffff;
-  --glass-top: rgb(40 43 46 / 0.78);
-  --glass-bottom: rgb(24 26 28 / 0.7);
-  --glass-sheen: rgb(255 255 255 / 0.1);
-  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --glass-border: rgb(255 255 255 / 0.1);
-  --glass-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.75), 0 0 0 0.5px rgb(0 0 0 / 0.4),
-    inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -1px 1px rgb(255 255 255 / 0.04);
-
-  --background: #0f1012;
-  --foreground: #ececee;
-  --card: #17191b;
-  --card-foreground: #ececee;
-  --popover: #1c1e21;
-  --popover-foreground: #ececee;
-
-  --primary: #3cc48d;
-  --primary-foreground: #05140d;
-  --primary-hover: #35b07e;
-  --primary-soft: #16261f;
-
-  --brand: #4cc995;
-  --brand-foreground: #05140d;
-  --brand-soft: rgb(76 201 149 / 0.12);
-
-  --secondary: #222427;
-  --secondary-foreground: #ececee;
-  --muted: #222427;
-  --muted-foreground: #a1a6ac;
-  --accent: #24272a;
-  --accent-foreground: #ececee;
-  --tab-inactive: #a1a6ac;
-
-  --success: #3dd68c;
-  --success-soft: rgb(61 214 140 / 0.14);
-  --warning: #f5a524;
-  --warning-soft: rgb(245 165 36 / 0.14);
-  --destructive: #ff6b5e;
-  --destructive-foreground: #1b0a08;
-  --danger-soft: rgb(255 107 94 / 0.14);
-
-  --border: #2a2d31;
-  --input: #6c727a;
-  --ring: #4cc995;
-
-  --sidebar: #141517;
-  --sidebar-foreground: #c4c8cc;
-  --sidebar-primary: #3cc48d;
-  --sidebar-primary-foreground: #05140d;
-  --sidebar-accent: #1f2124;
-  --sidebar-accent-foreground: #f0f0f2;
-  --sidebar-selected: #17291f;
-  --sidebar-selected-foreground: #5ed3a1;
-  --sidebar-border: #232629;
-  --sidebar-ring: #3cc48d;
-
-  --chart-1: #25a868;
-  --chart-2: #3987e5;
-  --chart-3: #c98500;
-  --chart-4: #d55181;
-  --chart-5: #9085e9;
-  --chart-muted: #4b5157;
-
-  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --card: rgb(255 255 255 / 0.04);
+  --popover: rgb(14 14 18 / 0.82);
+  --popover-solid: #0c0c0f;
+  --glass-edge: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.09);
 }
 
 @theme inline {
-  /* Geist has no ₹: Inter, straight after it, draws the sign. Geist's generated Arial fallback is left out of the stack,
-     or Arial would draw the ₹ before Inter is asked. */
-  --font-sans: "Geist", var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  /* Outfit for everything, a screen's title included. */
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --shadow-card: var(--card-shadow);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  --color-cover: var(--cover);
+  --color-cover-2: var(--cover-2);
+  --color-cover-foreground: var(--cover-foreground);
+  --color-cover-muted: var(--cover-muted);
+  --color-rule: var(--rule);
   --color-forest: var(--forest);
   --color-forest-2: var(--forest-2);
   --color-forest-foreground: var(--forest-foreground);
   --color-leaf: var(--leaf);
+  --color-gilt: var(--gilt);
+  --color-shell: var(--shell);
   --color-mint: var(--mint);
   --color-selected: var(--selected);
   --color-selected-foreground: var(--selected-foreground);
@@ -204,6 +154,8 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
+  --color-chip: var(--chip);
+  --color-chip-foreground: var(--chip-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -222,6 +174,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --color-wordmark-bar: var(--wordmark-bar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -236,21 +189,30 @@
   --color-chart-5: var(--chart-5);
   --color-chart-muted: var(--chart-muted);
 
-  /* Radius by role: 8 small chips, 12 controls, 16 cards, 24 sheets. */
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
+  /* Gently rounded: a field or button 6 to 8px, a sheet 12px. Round is said outright (rounded-full): avatars, dots, switches. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
 }
 
 @theme {
-  --text-5xl: 2.75rem;
-  --text-5xl--line-height: 1.05;
-  --shadow-xs: 0 1px 2px rgb(11 42 32 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(11 42 32 / 0.07), 0 1px 2px -1px rgb(11 42 32 / 0.05);
-  --shadow-lg: 0 18px 44px -18px rgb(11 42 32 / 0.28), 0 2px 8px rgb(11 42 32 / 0.06);
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 1;
+  /* Only what floats casts a shadow: long and soft, in black, so it still reads on the black canvas. */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-sm: 0 2px 4px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 16px 32px -16px rgb(0 0 0 / 0.6), 0 1px 3px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 30px 60px -24px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-xl: 0 40px 80px -28px rgb(0 0 0 / 0.75), 0 2px 8px rgb(0 0 0 / 0.35);
+  /* A notch under the defaults: emphasis comes from size and space before weight. */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-rise: rise 520ms var(--ease-out) both;
@@ -310,6 +272,8 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+    /* A back office is read at a desk: 14px from a tablet up, 16px on a phone (where a smaller field would zoom). */
+    @media (min-width: 48rem) { font-size: 0.875rem; line-height: 1.45; }
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
@@ -324,10 +288,85 @@
   summary:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-    border-radius: 6px;
   }
   ::selection {
     background: var(--brand-soft);
+  }
+
+  /* A sheet of paper on the canvas: the colour names point at paper values for it and everything set on it. */
+  .paper {
+    color-scheme: light;
+    color: var(--foreground);
+    --mint: #e9e9ee;
+    --selected: #1d4ed8;
+    --selected-foreground: #ffffff;
+    --background: #ffffff;
+    --foreground: #0d0d0e;
+    --card: #fafafa;
+    --card-foreground: #0d0d0e;
+    --popover: #ffffff;
+    --popover-solid: #ffffff;
+    --popover-foreground: #0d0d0e;
+    --primary: #1d4ed8;
+    --primary-foreground: #ffffff;
+    --primary-hover: #1a43bd;
+    --primary-soft: #e3eafd;
+    --brand: #1d4ed8;
+    --brand-foreground: #ffffff;
+    --brand-soft: #e3eafd;
+    --chip: #e3eafd;
+    --chip-foreground: #1a3fae;
+    --gilt: #1d4ed8;
+    --leaf: #1d4ed8;
+    --secondary: #ececf0;
+    --secondary-foreground: #0d0d0e;
+    --muted: #efeff2;
+    --muted-foreground: #5c5f66;
+    --accent: #ececf0;
+    --accent-foreground: #0d0d0e;
+    --success: #0b6b47;
+    --success-soft: #dcf5e9;
+    --warning: #8a4b00;
+    --warning-soft: #fdf0cf;
+    --destructive: #b42318;
+    --destructive-foreground: #ffffff;
+    --danger-soft: #fde8e6;
+    --border: #e4e4e9;
+    --rule: #cfcfd6;
+    --input: #80828a;
+    --ring: #1d4ed8;
+    --wordmark-bar: #1d4ed8;
+    --chart-1: #2a5fd6;
+    --chart-2: #9333ea;
+    --chart-3: #0e8a98;
+    --chart-4: #c2417a;
+    --chart-5: #7b8190;
+    --chart-muted: #b9bcc1;
+  }
+  /* A sheet is frosted glass: a faint white tint that blurs the light behind it, with a bright hairline edge. The edge is
+     the sheet's only outline: don't add a ring or a border to a sheet (a ring would replace the edge and its highlight). */
+  :is(.bg-card, [data-slot="card"], .bg-popover):not(.paper *) {
+    color: var(--foreground);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-edge);
+  }
+  .bg-popover:not(.paper *) {
+    -webkit-backdrop-filter: blur(32px) saturate(160%);
+    backdrop-filter: blur(32px) saturate(160%);
+    box-shadow: var(--glass-edge), 0 30px 60px -20px rgb(0 0 0 / 0.7);
+  }
+  /* The light the glass has to frost: two slow pools of royal blue behind everything, fixed to the window. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(46rem 34rem at 88% -8%, rgb(42 92 240 / 0.42), transparent 68%),
+      radial-gradient(40rem 32rem at -6% 62%, rgb(42 92 240 / 0.24), transparent 70%),
+      radial-gradient(34rem 28rem at 70% 108%, rgb(125 162 255 / 0.16), transparent 70%);
   }
 }
 
@@ -341,41 +380,105 @@
 }
 
 /* Amounts line up in columns. */
-/* Frosted glass: what scrolls behind is blurred 8px, under a milky layer with a fine
-   grain, the way real frosted glass catches the light, and a sheen from the top. */
-@utility glass {
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(110% 120% at 50% -30%, var(--glass-sheen), transparent 60%), var(--glass-grain);
-  }
-}
-
 @utility figures {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 /* The accountant's convention: a single rule above a total, a double rule beneath it. */
 @utility total-rule {
   border-top: 1px solid var(--foreground);
   border-bottom: 3px double var(--foreground);
 }
-/* The display face's soft, large-size cut: for the few welcoming headlines. */
-@utility font-display-soft {
+/* Titles: Outfit, its weight set where it's used (light for a page, regular for a sheet). */
+@utility font-title {
   font-family: var(--font-display);
-  font-variation-settings: "SOFT" 100, "opsz" 144;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
+}
+/* A screen's title: Outfit, set large and medium, a little tight. */
+@utility font-page {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+/* The name of a part of a screen: small, in sentence case, in grey. */
+@utility label-caps {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+}
+/* The cover: a graphite card with a slow sheen, for the one figure a screen leads with (and the sign-in frame). Inside
+   it the page's colour names point at ivory and gilt, so anything set on it reads right without a variant of its own. */
+@utility cover {
+  background-color: var(--cover);
+  background-image: radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.09), transparent 58%), linear-gradient(150deg, var(--cover-2) 0%, var(--cover) 62%);
+  color: var(--cover-foreground);
+  --foreground: var(--cover-foreground);
+  --muted-foreground: var(--cover-muted);
+  --background: var(--cover);
+  --card: rgb(255 255 255 / 0.06);
+  --accent: rgb(255 255 255 / 0.09);
+  --accent-foreground: var(--cover-foreground);
+  --secondary: rgb(255 255 255 / 0.1);
+  --secondary-foreground: var(--cover-foreground);
+  --muted: rgb(255 255 255 / 0.08);
+  --mint: rgb(255 255 255 / 0.12);
+  --border: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.32);
+  --primary: var(--cover-foreground);
+  --primary-foreground: var(--cover);
+  --primary-hover: #ffffff;
+  --brand: var(--gilt);
+  --ring: var(--cover-foreground);
+  /* The cover is dark in both themes, so the status colours on it are the dark theme's (each above 7:1 on graphite). */
+  --success: #7bd3a1;
+  --success-soft: rgb(123 211 161 / 0.14);
+  --warning: #e9b25a;
+  --warning-soft: rgb(233 178 90 / 0.14);
+  --destructive: #ff8a7e;
+}
+/* On the black side panel the page's colour names point at white and its shades, so the outlet switcher, the account
+   row and anything else set there read right without a variant of their own. */
+@utility on-navy {
+  --foreground: #ffffff;
+  --muted-foreground: #9a9ca5;
+  --background: var(--sidebar);
+  --card: #111114;
+  --card-foreground: #ffffff;
+  --accent: #1c1c21;
+  --accent-foreground: #ffffff;
+  --secondary: #1c1c21;
+  --muted: #111114;
+  --mint: #1c1c21;
+  --border: var(--sidebar-border);
+  --rule: #34343b;
+  --ring: var(--gilt);
+  --brand: #7da2ff;
+  --wordmark-bar: #5b8cff;
+  --success: #6fd3a3;
+  --warning: #eab765;
+  --destructive: #ff8f84;
 }
 @utility double-under {
   border-bottom: 4px double var(--foreground);
+}
+
+/* On paper a sheet is a plain hairline box. */
+.paper :is(.bg-card, [data-slot="card"]) {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* Glass on glass doesn't frost twice: a sheet set on a sheet is only a lighter pane. (Unlayered, so it outranks bg-card.) */
+:is(.bg-card, [data-slot="card"], .bg-popover) :is(.bg-card, [data-slot="card"]):not(.paper *) {
+  background-color: rgb(255 255 255 / 0.045);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+/* The phone header's wordmark row fades as it slides away, so nothing of it shows under the status bar once only the
+   outlet row is left. Browsers without scroll timelines just let it slide. */
+@keyframes header-away { to { opacity: 0; } }
+@supports (animation-timeline: scroll()) {
+  .header-away { animation: header-away linear both; animation-timeline: scroll(root block); animation-range: 0 var(--header-h); }
 }

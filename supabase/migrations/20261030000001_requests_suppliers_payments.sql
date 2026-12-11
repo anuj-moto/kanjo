@@ -1,4 +1,4 @@
--- Ki Control, app phase 2b: notifications, bills typed by hand, general requests, suppliers with the owner's approval,
+-- Kanjō, app phase 2b: notifications, bills typed by hand, general requests, suppliers with the owner's approval,
 -- orders sent to the supplier, due dates and supplier payments.
 
 -- ---------------------------------------------------------------- helpers for messages people read
@@ -129,7 +129,7 @@ alter table public.orders add column sent_by uuid references public.people(id), 
 create or replace function public.guard_orders() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then
     raise exception 'orders change only through their database functions';
   end if;
   if tg_op = 'DELETE' then raise exception 'orders are never deleted'; end if;
@@ -149,7 +149,7 @@ end $$;
 -- The GM (or the owner) has sent the approved order to the supplier, who confirmed the day. Receivers are told it's coming.
 create or replace function public.mark_order_sent(p_order bigint, p_by uuid, p_for_date date default null, p_note text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare o public.orders%rowtype; today date := public.business_date_for(public.ki_now());
+declare o public.orders%rowtype; today date := public.business_date_for(public.kanjo_now());
 begin
   select * into o from public.orders where id = p_order for update;
   if not found or o.status <> 'approved' then raise exception 'only an approved order goes to the supplier'; end if;
@@ -159,11 +159,11 @@ begin
     if p_for_date < today then raise exception 'the delivery day can''t be in the past'; end if;
     if exists (select 1 from public.order_deliveries where order_id = o.id) then raise exception 'this order has already been delivered or missed'; end if;
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.orders set sent_by = p_by, sent_at = public.ki_now(), sent_note = nullif(btrim(coalesce(p_note, '')), ''),
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.orders set sent_by = p_by, sent_at = public.kanjo_now(), sent_note = nullif(btrim(coalesce(p_note, '')), ''),
     for_date = coalesce(p_for_date, for_date)
   where id = o.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 create or replace function public.notify_orders() returns trigger
@@ -261,7 +261,7 @@ create index requests_outlet_status on public.requests (outlet_id, status);
 create or replace function public.guard_requests() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then raise exception 'requests change only through their database functions'; end if;
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then raise exception 'requests change only through their database functions'; end if;
   if tg_op = 'DELETE' then raise exception 'requests are never deleted'; end if;
   if tg_op = 'UPDATE' then
     if new.outlet_id <> old.outlet_id or new.created_by <> old.created_by or new.title <> old.title or new.kind <> old.kind then
@@ -284,16 +284,16 @@ language plpgsql security definer set search_path = public as $$
 declare r bigint; s text; owner boolean := public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]);
 begin
   if not public.member_has_role(p_outlet, p_by, array['staff', 'gm', 'owner']::public.app_role[]) then raise exception 'this person doesn''t work at this outlet'; end if;
-  if p_needed_by is not null and p_needed_by < public.business_date_for(public.ki_now()) then raise exception 'the day it''s needed can''t be in the past'; end if;
+  if p_needed_by is not null and p_needed_by < public.business_date_for(public.kanjo_now()) then raise exception 'the day it''s needed can''t be in the past'; end if;
   s := case when owner then 'approved' when public.member_has_role(p_outlet, p_by, array['gm']::public.app_role[]) then 'escalated' else 'submitted' end;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.requests (outlet_id, kind, title, details, estimate_kobo, needed_by, status, created_by, escalated_by, escalated_at,
                                decided_by, decided_at, self_approved)
   values (p_outlet, p_kind, btrim(p_title), nullif(btrim(coalesce(p_details, '')), ''), p_estimate, p_needed_by, s, p_by,
-          case when s = 'escalated' then p_by end, case when s = 'escalated' then public.ki_now() end,
-          case when owner then p_by end, case when owner then public.ki_now() end, owner)
+          case when s = 'escalated' then p_by end, case when s = 'escalated' then public.kanjo_now() end,
+          case when owner then p_by end, case when owner then public.kanjo_now() end, owner)
   returning id into r;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('request_id', r, 'status', s);
 end $$;
 
@@ -312,15 +312,15 @@ begin
   if p_action not in ('approve', 'escalate', 'reject') then raise exception 'unknown action %', p_action; end if;
   if p_action = 'reject' and v_note is null then raise exception 'say why in a note'; end if;
   if p_action = 'escalate' and (r.status <> 'submitted' or is_owner) then raise exception 'only the GM sends a request on to the owner'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_action = 'escalate' then
-    update public.requests set status = 'escalated', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, note) where id = r.id;
+    update public.requests set status = 'escalated', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, note) where id = r.id;
   else
     update public.requests set status = case p_action when 'approve' then 'approved' else 'rejected' end, decided_by = p_by,
-      decided_at = public.ki_now(), self_approved = self, note = coalesce(v_note, note)
+      decided_at = public.kanjo_now(), self_approved = self, note = coalesce(v_note, note)
     where id = r.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', case p_action when 'approve' then 'approved' when 'escalate' then 'escalated' else 'rejected' end);
 end $$;
 
@@ -334,9 +334,9 @@ begin
   if p_by <> r.created_by and not public.member_has_role(r.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then
     raise exception 'only whoever asked, the GM or the owner marks it done';
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.requests set status = 'done', done_by = p_by, done_at = public.ki_now(), note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), note) where id = r.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.requests set status = 'done', done_by = p_by, done_at = public.kanjo_now(), note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), note) where id = r.id;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 create or replace function public.notify_requests() returns trigger
@@ -395,12 +395,12 @@ begin
   if total is null or total <= 0 then raise exception 'type the total printed on the bill'; end if;
   if p_verdict not in ('exception', 'owner', 'post', 'question') then raise exception 'this bill can''t be sent as it is'; end if;
   if exists (select 1 from public.documents where doc_key = p_doc_key) then raise exception 'this bill was already sent'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.documents (outlet_id, doc_type, doc_key, status, business_date, supplier_id, invoice_no, no_invoice_no, bill_date, mode,
     blind_total_kobo, blind_total_at, amount_kobo, revision, reader, created_by, submitted_at)
-  values (p_outlet, 'bill', p_doc_key, 'draft', public.business_date_for(public.ki_now()), nullif(p_bill->>'supplier_id', '')::uuid,
+  values (p_outlet, 'bill', p_doc_key, 'draft', public.business_date_for(public.kanjo_now()), nullif(p_bill->>'supplier_id', '')::uuid,
     nullif(upper(btrim(coalesce(p_bill->>'invoice_no', ''))), ''), coalesce((p_bill->>'no_invoice_no')::boolean, false),
-    nullif(p_bill->>'bill_date', '')::date, nullif(p_bill->>'mode', ''), total, public.ki_now(), total, 1, 'off', p_by, public.ki_now())
+    nullif(p_bill->>'bill_date', '')::date, nullif(p_bill->>'mode', ''), total, public.kanjo_now(), total, 1, 'off', p_by, public.kanjo_now())
   returning * into d;
   if nullif(p_bill->>'order_id', '') is not null then perform public.link_bill_order(d.id, (p_bill->>'order_id')::bigint, p_by); end if;
   insert into public.document_lines (document_id, revision, line_no, item, item_key, qty_milli, unit_price_kobo, amount_kobo, source)
@@ -411,7 +411,7 @@ begin
   update public.documents set status = 'exception' where id = d.id;
   insert into public.exceptions (outlet_id, document_id, kind, reasons, assigned_role, opened_by)
   values (p_outlet, d.id, 'typed', p_reasons, route, p_by) returning id into xid;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', 'exception', 'exception_id', xid, 'assigned_role', route, 'document_id', d.id);
 exception when unique_violation then
   raise exception 'this invoice is already in the books for this supplier';
@@ -504,7 +504,7 @@ create or replace function public.pay_bills(p_outlet uuid, p_by uuid, p_doc_key 
   p_allocations jsonb, p_entry jsonb, p_proof jsonb default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare d public.documents%rowtype; a jsonb; owed bigint; total bigint := 0; lines jsonb := p_entry->'lines'; eid bigint;
-        today date := public.business_date_for(public.ki_now()); sup text;
+        today date := public.business_date_for(public.kanjo_now()); sup text;
 begin
   if not public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner pays suppliers'; end if;
   if p_method not in ('bank', 'cash') then raise exception 'say whether it was paid by bank transfer or cash'; end if;
@@ -532,9 +532,9 @@ begin
     raise exception 'the entry doesn''t match the payment';
   end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.documents (outlet_id, doc_type, doc_key, status, business_date, supplier_id, invoice_no, method, amount_kobo, revision, created_by, submitted_at)
-  values (p_outlet, 'payment', p_doc_key, 'draft', today, p_supplier, btrim(p_reference), p_method, total, 1, p_by, public.ki_now())
+  values (p_outlet, 'payment', p_doc_key, 'draft', today, p_supplier, btrim(p_reference), p_method, total, 1, p_by, public.kanjo_now())
   returning * into d;
   insert into public.payment_allocations (payment_id, bill_id, amount_kobo)
   select d.id, (x->>'document_id')::bigint, (x->>'amount_kobo')::bigint from jsonb_array_elements(p_allocations) x;
@@ -547,7 +547,7 @@ begin
   end if;
   eid := public.post_entry(p_outlet, today, 'payment', p_entry->>'memo', 'doc:' || d.id, lines, p_entry->>'rule_version', p_by);
   update public.documents set status = 'posted', entry_id = eid where id = d.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.notify(p_outlet, '{gm,accountant}', null, 'payment', 'Supplier paid',
     public.person_name(p_by) || ' paid ' || sup || ' ' || public.naira(total) || ' (' || btrim(p_reference) || ')', '/payments', p_by);
   return jsonb_build_object('status', 'posted', 'document_id', d.id, 'entry_id', eid);

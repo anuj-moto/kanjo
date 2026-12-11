@@ -44,7 +44,7 @@ export interface BillContext {
   postedInvoiceKeys: ReadonlySet<string>;
   sameAmountWithinWindow: boolean;
   today: string;
-  cashInTill?: Kobo | null;       // what the books say the till holds now, before today's cash sales; unknown: not checked
+  cashInTill?: Kobo | null;       // what the books say the cash counter holds now, before today's cash sales; unknown: not checked
 }
 
 export const invoiceKey = (supplierId: string, invoiceNo: string) => `${supplierId}|${invoiceNo.trim().toUpperCase()}`;
@@ -133,9 +133,9 @@ export function checkBill(input: BillInput, ctx: BillContext, policy: Policy = D
         if (!flags.includes(owner ? 'price_owner' : 'price')) flags.push(owner ? 'price_owner' : 'price');
       }
     }
-    // Cash that the books say isn't in the till: the owner decides, knowing it (the cash may have come from today's takings or elsewhere).
+    // Cash that the books say isn't in the cash counter: the owner decides, knowing it (the cash may have come from today's takings or elsewhere).
     if (input.mode === 'cash' && ctx.cashInTill != null && total > ctx.cashInTill) {
-      plaus.push(`Paid ${f(total)} in cash, but the till should hold only ${f(kobo(Math.max(0, ctx.cashInTill)))} before today's cash sales`);
+      plaus.push(`Paid ${f(total)} in cash, but the cash counter should hold only ${f(kobo(Math.max(0, ctx.cashInTill)))} before today's cash sales`);
       needsOwner = true; flags.push('cash');
     }
     if (input.billDate) {
@@ -167,7 +167,7 @@ export function checkSalesDay(pos: PosReport, slipTotal: Kobo | null) {
   const net = kobo(pos.gross - pos.discounts);
   const split = sum([pos.card, pos.cash, pos.transfer, pos.guestCredit]);
   const checks: Check[] = [
-    { code: 'A', name: 'Payment split equals net sales', ok: split === net, ...(split !== net ? { detail: `${f(split)} vs ${f(net)}` } : {}) },
+    { code: 'A', name: 'Payment split equals the bills', ok: split === net, ...(split !== net ? { detail: `${f(split)} vs ${f(net)}` } : {}) },
     { code: 'A', name: 'Card slip equals POS card', ok: slipTotal === pos.card, ...(slipTotal !== pos.card ? { detail: slipTotal === null ? 'No slip photo yet' : `Slip ${f(slipTotal)}, POS ${f(pos.card)}` } : {}) },
     { code: 'C', name: 'Every void has a reason', ok: pos.voids.every((v) => !!v.reason?.trim()) },
     { code: 'P', name: 'Discounts within gross', ok: pos.discounts >= 0 && pos.discounts <= pos.gross },

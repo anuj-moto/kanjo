@@ -20,7 +20,7 @@ begin
   raise notice 'PASS  %', p_label;
 end $$;
 grant execute on function pg_temp.is(text, text, text) to authenticated;
-set ki.test_clock = '2026-12-20 10:00+05:30';
+set kanjo.test_clock = '2026-12-20 10:00+05:30';
 -- This transaction starts from a platform with no admin, whatever ran before it.
 delete from public.platform_admins;
 create temp table pf (k text primary key, id uuid);
@@ -152,7 +152,7 @@ select pg_temp.refused($q$select public.set_business_status(pg_temp.id('owner'),
   'only a platform admin can do that', 'only a platform admin suspends a business');
 select public.set_business_status(pg_temp.id('admin'), pg_temp.id('business'), 'suspended', '  Unpaid   invoice ');
 select pg_temp.is('the business is suspended, with when and why',
-  (select status || ',' || (suspended_at = public.ki_now()) || ',' || suspended_reason from public.businesses where id = pg_temp.id('business')),
+  (select status || ',' || (suspended_at = public.kanjo_now()) || ',' || suspended_reason from public.businesses where id = pg_temp.id('business')),
   'suspended,true,Unpaid invoice');
 select pg_temp.refused($q$select public.set_business_status(pg_temp.id('admin'), pg_temp.id('business'), 'suspended', 'Again')$q$,
   'this business is already suspended', 'suspending it twice is refused');
@@ -237,13 +237,13 @@ select pg_temp.refused($q$select public.platform_set_pin(pg_temp.id('admin'), pg
   '%easy to guess%', 'a temporary PIN can''t be easy to guess');
 -- An owner no more: with every owner place switched off, or not started yet, the platform gives them no PIN.
 savepoint not_owner;
-update public.memberships set ended_at = public.ki_now() - interval '1 minute' where person_id = pg_temp.id('owner') and role = 'owner';
+update public.memberships set ended_at = public.kanjo_now() - interval '1 minute' where person_id = pg_temp.id('owner') and role = 'owner';
 select pg_temp.refused($q$select public.platform_set_pin(pg_temp.id('admin'), pg_temp.id('owner'), '719305')$q$,
   'the platform sets a PIN only for a business''s owner', 'an owner whose places are all switched off gets no temporary PIN');
-update public.memberships set ended_at = null, active_from = public.business_date_for(public.ki_now()) + 1 where person_id = pg_temp.id('owner') and role = 'owner';
+update public.memberships set ended_at = null, active_from = public.business_date_for(public.kanjo_now()) + 1 where person_id = pg_temp.id('owner') and role = 'owner';
 select pg_temp.refused($q$select public.platform_set_pin(pg_temp.id('admin'), pg_temp.id('owner'), '719305')$q$,
   'the platform sets a PIN only for a business''s owner', 'nor one whose places start only tomorrow');
-update public.memberships set active_from = public.business_date_for(public.ki_now()) - 30, active_to = public.business_date_for(public.ki_now()) - 1
+update public.memberships set active_from = public.business_date_for(public.kanjo_now()) - 30, active_to = public.business_date_for(public.kanjo_now()) - 1
   where person_id = pg_temp.id('owner') and role = 'owner';
 select pg_temp.refused($q$select public.platform_set_pin(pg_temp.id('admin'), pg_temp.id('owner'), '719305')$q$,
   'the platform sets a PIN only for a business''s owner', 'nor one whose places ended yesterday');
@@ -276,5 +276,5 @@ select pg_temp.is('none of them is missing its business or its mark',
 select pg_temp.is('the owner''s activity feed is their own business''s people, not the platform''s changes',
   (select count(*)::text from public.activity_feed(pg_temp.id('outlet'), pg_temp.id('owner'), pg_temp.id('admin'), now() - interval '1 year', 500)), '0');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

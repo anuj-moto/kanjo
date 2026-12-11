@@ -1,4 +1,4 @@
-import { parseRupees } from '@ki/core';
+import { parseRupees } from '@kanjo/core';
 import { today } from './dates';
 import { DbError, rpc, select } from './db';
 

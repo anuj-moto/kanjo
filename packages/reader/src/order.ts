@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import * as z from 'zod/v4';
-import { matchSupplier } from '@ki/core';
+import { matchSupplier } from '@kanjo/core';
 import { ReaderError, readEffort, readerClient, textModel } from './config';
 
 // order_parse: the chef's message, the way they'd type it on WhatsApp, split into items per supplier.

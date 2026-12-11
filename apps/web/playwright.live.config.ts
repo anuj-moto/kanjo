@@ -31,10 +31,10 @@ export default defineConfig({
     timeout: 300_000,
     reuseExistingServer: false,
     env: {
-      ...env, KI_DEV_LOGIN: '1', NEXT_TELEMETRY_DISABLED: '1',
+      ...env, KANJO_DEV_LOGIN: '1', NEXT_TELEMETRY_DISABLED: '1',
       ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_CLAUDE_PORT}`,
       // Live updates through Realtime; an empty poll setting leaves the screens on the default slow poll.
-      KI_LIVE: 'on', KI_LIVE_POLL_MS: '',
+      KANJO_LIVE: 'on', KANJO_LIVE_POLL_MS: '',
     },
   },
 });

@@ -1,4 +1,4 @@
-import { clock } from '@/components/ki/format';
+import { clock } from '@/components/kanjo/format';
 
 // The console's dates, formatted on the server like the rest of the app's, in India time (IST).
 

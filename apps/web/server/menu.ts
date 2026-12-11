@@ -1,4 +1,4 @@
-import { parseRupees } from '@ki/core';
+import { parseRupees } from '@kanjo/core';
 import { DbError, rpc, select } from './db';
 import { ping } from './live';
 import { UUID, canCook, canManageMenu, floorOn, type Outlet, type Viewer } from './session';

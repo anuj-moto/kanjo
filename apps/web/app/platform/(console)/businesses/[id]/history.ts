@@ -1,4 +1,4 @@
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import type { PlatformEvent } from '@/server/platform/businesses';
 
 // The console's changes to a business, in words. The database names each change and keeps its details; a change this

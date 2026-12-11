@@ -13,5 +13,6 @@ export const metadata: Metadata = {
 };
 
 export default function GuestLayout({ children }: { children: ReactNode }) {
-  return children;
+  // A guest reads a menu on paper: the light sheet, whatever the app's own canvas is.
+  return <div className="paper min-h-dvh bg-background">{children}</div>;
 }

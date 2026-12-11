@@ -6,18 +6,18 @@ import { notices } from '@/server/notifications';
 import { expectedDeliveries, listOrders } from '@/server/orders';
 import { listRequests } from '@/server/requests';
 import { canOrder, canReceive, has, requireViewer, today } from '@/server/session';
-import { clock, longDate, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { OrderCard } from '@/components/ki/orders/order-card';
-import { EmptyNote, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { clock, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { OrderCard } from '@/components/kanjo/orders/order-card';
+import { EmptyNote, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { RequestCard } from '../requests/request-card';
 
 function Action({ href, icon: Icon, title, note, primary }: { href: string; icon: LucideIcon; title: string; note: string; primary?: boolean }) {
   return (
     <Link href={href} className={cn('flex min-h-32 flex-col justify-between rounded-2xl border p-4 shadow-card transition-[background-color,transform] duration-150 active:scale-[0.98] last:odd:col-span-2',
       'border-border/70 bg-card hover:bg-accent/40', primary && 'border-primary/30')}>
-      <span className={cn('grid size-11 place-items-center rounded-full', primary ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground/80')}><Icon aria-hidden className="size-5" /></span>
+      <span className={cn('grid size-11 place-items-center rounded-md', primary ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground/80')}><Icon aria-hidden className="size-5" /></span>
       <span>
         <span className="block text-[1.0625rem] font-bold">{title}</span>
         <span className="block text-sm text-muted-foreground">{note}</span>
@@ -50,7 +50,7 @@ export default async function Home() {
     <div className="max-w-2xl">
       <header className="mb-6 pt-1">
         <p className="text-[0.9375rem] font-medium text-muted-foreground">{longDate(day)} at {v.outlet.name}</p>
-        <h1 className="mt-1 text-[1.875rem] leading-9 font-bold tracking-[-0.03em] sm:text-[2.125rem] sm:leading-10">{greeting}, {plainName(v.person.display_name)}</h1>
+        <h1 className="mt-1 font-title text-2xl font-semibold">{greeting}, {plainName(v.person.display_name)}</h1>
         <p className="mt-2 text-[0.9375rem] text-muted-foreground">
           {toCome.length || waiting.length
             ? `${[toCome.length ? `${toCome.length} ${toCome.length === 1 ? 'delivery' : 'deliveries'} to come` : '', waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'bill' : 'bills'} waiting` : ''].filter(Boolean).join(', ')}.`
@@ -79,11 +79,11 @@ export default async function Home() {
       {receives ? (
         <Section title="Deliveries today" aside={deliveries.length ? (toCome.length ? `${toCome.length} to come` : 'All done') : undefined}>
           {deliveries.length ? (
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+            <ul className="divide-y overflow-hidden rounded-2xl bg-card">
               {deliveries.map((d) => (
                 <li key={d.order_id}>
                   <Link href="/receive" className="flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-accent/50">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground">{d.status === 'didnt_come' ? <PackageX aria-hidden className="size-5" /> : <Truck aria-hidden className="size-5" />}</span>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">{d.status === 'didnt_come' ? <PackageX aria-hidden className="size-5" /> : <Truck aria-hidden className="size-5" />}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{d.supplierName}</span>
                       <span className="block truncate text-sm text-muted-foreground">{d.priced ? <Money kobo={d.total_kobo} /> : 'Not priced'}{d.sentAt ? ', confirmed with the supplier' : ''}</span>
@@ -102,7 +102,7 @@ export default async function Home() {
           <div className="grid grid-cols-3 gap-3">
             {[['Posted', todays.filter((b) => b.status === 'posted').length, 'text-success'], ['Waiting', waiting.length, 'text-warning'],
               ['Not posted', todays.filter((b) => b.status === 'rejected').length, 'text-destructive']].map(([label, n, tone]) => (
-              <Link key={label as string} href="/bills" className="rounded-xl border bg-card p-3.5 transition-colors hover:bg-accent/40">
+              <Link key={label as string} href="/bills" className="rounded-2xl bg-card p-3.5 transition-colors hover:bg-accent/40">
                 <span className={cn('figures block text-[1.625rem] leading-8 font-semibold tracking-[-0.02em]', n ? (tone as string) : 'text-muted-foreground')}>{n}</span>
                 <span className="text-sm text-muted-foreground">{label}</span>
               </Link>

@@ -6,12 +6,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { ConfirmButton } from '@/components/ki/confirm-button';
-import { Notice } from '@/components/ki/notice';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
-import { useAct } from '@/components/ki/menu/use-act';
+import { ConfirmButton } from '@/components/kanjo/confirm-button';
+import { Notice } from '@/components/kanjo/notice';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
+import { useAct } from '@/components/kanjo/menu/use-act';
 import type { TableRow } from '@/server/tables';
-import { tableName } from '@/components/ki/floor/lines';
+import { tableName } from '@/components/kanjo/floor/lines';
 import { replaceCodeAction, saveTableAction } from './actions';
 
 /** Add a table, or change one: its name as guests and waiters say it, its seats, and whether it's in use. */
@@ -39,7 +39,7 @@ export function TableButton({ table }: { table?: TableRow }) {
               <div><Label htmlFor="t-seats" className="font-semibold">Seats (optional)</Label>
                 <Input id="t-seats" inputMode="numeric" maxLength={2} className="figures mt-2 w-28" value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ''))} placeholder="4" /></div>
               {table ? (
-                <label htmlFor="t-active" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+                <label htmlFor="t-active" className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
                   <span className="min-w-0"><span className="block font-medium">In use</span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">Switched off, its code opens nothing and it leaves the floor. A table with an open bill can&apos;t be switched off.</span></span>
                   <Switch id="t-active" checked={active} onCheckedChange={setActive} />
@@ -64,7 +64,7 @@ export function ReplaceCode({ id, label }: { id: string; label: string }) {
   const { busy, problem, run } = useAct();
   return (
     <div>
-      <ConfirmButton size="sm" variant="outline" className="bg-card" disabled={busy} destructive
+      <ConfirmButton size="sm" variant="outline" disabled={busy} destructive
         title={`Replace ${tableName(label)}'s code?`}
         description="The printed code stops working at once: a guest who scans it sees nothing. Print the new code and stick it on the table."
         confirm="Replace code" onConfirm={() => run(() => replaceCodeAction(id), `${tableName(label)} has a new code. Print it from the sheet.`)}>

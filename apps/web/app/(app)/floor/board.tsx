@@ -3,18 +3,18 @@ import { useMemo, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BellRing, ChefHat, Circle, CircleCheck, HandPlatter, Plus, ReceiptIndianRupee, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { TABLE_STATE_LABEL, type TableState } from '@ki/core';
+import { TABLE_STATE_LABEL, type TableState } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
 import type { BillAsked, Board, BoardTable, ReadyAtTable } from '@/server/floor';
-import { FloorAlerts } from '@/components/ki/floor/alerts';
-import { LineGroups } from '@/components/ki/floor/line-groups';
-import { agoText, floorAlertItems, minutesBetween, plural, sinceText, tableName } from '@/components/ki/floor/lines';
-import { useArmed } from '@/components/ki/floor/use-armed';
-import { useFeed, useNow, type LiveConfig } from '@/components/ki/floor/use-feed';
-import { useWakeLock } from '@/components/ki/floor/use-wake-lock';
-import { Money } from '@/components/ki/money';
-import { EmptyNote, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge, type Tone } from '@/components/ki/status';
+import { FloorAlerts } from '@/components/kanjo/floor/alerts';
+import { LineGroups } from '@/components/kanjo/floor/line-groups';
+import { agoText, floorAlertItems, minutesBetween, plural, sinceText, tableName } from '@/components/kanjo/floor/lines';
+import { useArmed } from '@/components/kanjo/floor/use-armed';
+import { useFeed, useNow, type LiveConfig } from '@/components/kanjo/floor/use-feed';
+import { useWakeLock } from '@/components/kanjo/floor/use-wake-lock';
+import { Money } from '@/components/kanjo/money';
+import { EmptyNote, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge, type Tone } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from 'cn';
@@ -134,7 +134,7 @@ function Quiet({ children }: { children: ReactNode }) {
 function BillAskedCard({ bill, now }: { bill: BillAsked; now: number | null }) {
   const armed = useArmed();
   return (
-    <article className="flex items-center gap-3 rounded-2xl border-2 border-brand/30 bg-card p-4 shadow-card">
+    <article className="flex items-center gap-3 rounded-2xl border-2 border-brand/30 bg-card p-4">
       <ReceiptIndianRupee aria-hidden className="size-6 shrink-0 text-brand" />
       <div className="min-w-0 flex-1">
         <h3 className="font-bold">{tableName(bill.tableLabel)}</h3>
@@ -156,7 +156,7 @@ function TableCard({ t, now }: { t: BoardTable; now: number | null }) {
   ].filter(Boolean).join(', ');
   return (
     <Link href={href} aria-label={`${tableName(t.label)}: ${TABLE_STATE_LABEL[t.state]}`}
-      className={cn('flex min-h-32 flex-col justify-between gap-2 rounded-2xl border bg-card p-4 shadow-card transition-colors hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none', look.card)}>
+      className={cn('flex min-h-32 flex-col justify-between gap-2 rounded-2xl bg-card p-5 transition-colors hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none', look.card)}>
       <span className="flex items-start justify-between gap-2">
         <span className="text-2xl font-bold tracking-[-0.02em]">{t.label}</span>
         {t.visit?.covers ? <span className="text-sm text-muted-foreground">{plural(t.visit.covers, 'guest', 'guests')}</span> : t.seats && !t.visit ? <span className="text-sm text-muted-foreground">{plural(t.seats, 'seat', 'seats')}</span> : null}
@@ -182,7 +182,7 @@ function ReadyCard({ ready, now, readOnly, onDone }: { ready: ReadyAtTable; now:
     } catch { toast.error(UNREACHABLE); }
   });
   return (
-    <article aria-label={`Food ready for ${table}`} className="rounded-2xl border-2 border-success/40 bg-card p-4 shadow-card">
+    <article aria-label={`Food ready for ${table}`} className="rounded-2xl border-2 border-success/40 bg-card p-4">
       <header className="mb-3 flex items-baseline justify-between gap-3">
         <h3 className="text-lg font-bold"><Link href={`/floor/visit/${ready.visitId}`} className="hover:underline">{table}</Link></h3>
         {now && ready.since ? <span className="text-sm text-muted-foreground">Ready {agoText(minutesBetween(ready.since, now))}</span> : null}

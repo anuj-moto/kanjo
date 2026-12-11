@@ -1,4 +1,4 @@
-import { IST_OFFSET_MS, businessDateFor } from '@ki/core';
+import { IST_OFFSET_MS, businessDateFor } from '@kanjo/core';
 
 /** Today's business date in India time (IST), the calendar the memberships and the day lock use. Before 06:00 it is still yesterday. */
 export const today = () => businessDateFor(new Date());

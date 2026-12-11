@@ -3,10 +3,10 @@ import { reconItems, supplierStatements } from '@/server/accountant';
 import { supplierBalances } from '@/server/books';
 import { select } from '@/server/db';
 import { has, requireViewer, today } from '@/server/session';
-import { longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { ExplainItem, SupplierStatementForm } from '../forms';
 import { ReconcileTabs } from '../tabs';
 
@@ -23,7 +23,7 @@ export default async function Statements() {
   const last = (id: string) => rows.find((r) => r.supplier_id === id);
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Reconcile" subtitle="Supplier statements against their ledgers. Every difference is explained before the month is signed." />
+      <PageHeader title="Reconcile" />
       <ReconcileTabs current="/reconcile/statements" />
 
       <Section title="Differences to explain" aside={open.length ? `${open.length}` : undefined}>

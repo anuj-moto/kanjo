@@ -5,19 +5,23 @@ import { PRODUCT_SLUG, UNREACHABLE } from '@/lib/brand';
 import { Spinner } from '@/components/ui/spinner';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Choice, ChoiceItem } from '@/components/ki/choice';
+import { Choice, ChoiceItem } from '@/components/kanjo/choice';
 import {
   ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle, ResponsiveDialogTrigger,
-} from '@/components/ki/responsive-dialog';
+} from '@/components/kanjo/responsive-dialog';
+import { DateField } from '@/components/kanjo/date-field';
 
 const REPORTS = [
   { value: 'summary', label: 'Summary', note: 'Sales, costs, profit and cash flow for the period, with the charts in the PDF.' },
   { value: 'transactions', label: 'Every transaction', note: 'Each journal line: day, type, who posted it, account, debit and credit.' },
   { value: 'suppliers', label: 'Suppliers', note: 'What each supplier is owed, the open bills and when they are due, and what was paid.' },
   { value: 'trial', label: 'Trial balance', note: 'Every account’s balance at the end of the period.' },
+  { value: 'bs', label: 'Balance sheet', note: 'Assets, liabilities and equity at the end of the period, with this financial year’s profit. As Excel.' },
+  { value: 'gstr1', label: 'GSTR-1', note: 'A draft of the return for the period: B2C sales, platform orders (9(5)), HSN and bill counts. Filed by month: pick one. As Excel.' },
 ] as const;
+const SHEET_ONLY: readonly string[] = ['bs', 'gstr1'];
+const AT_END: readonly string[] = ['trial', 'bs'];
 
 /** The owner's data out of the app: a report, a format, a period. The file is built fresh and downloads straight away. */
 export function ExportMenu({ from, to, max }: { from: string; to: string; max: string }) {
@@ -59,7 +63,7 @@ export function ExportMenu({ from, to, max }: { from: string; to: string; max: s
           <ResponsiveDialogBody className="space-y-5">
             <fieldset>
               <legend className="mb-2 font-semibold">What</legend>
-              <Choice aria-label="Report" value={report} onValueChange={setReport} className="grid grid-cols-2">
+              <Choice aria-label="Report" value={report} onValueChange={(r) => { setReport(r); if (SHEET_ONLY.includes(r)) setFormat('xlsx'); }} className="grid grid-cols-2">
                 {REPORTS.map((r) => <ChoiceItem key={r.value} value={r.value} className="h-11 text-sm">{r.label}</ChoiceItem>)}
               </Choice>
               <p className="mt-2 text-sm text-muted-foreground">{REPORTS.find((r) => r.value === report)?.note}{report === 'transactions' && format === 'pdf' ? ' A long period takes a little while as a PDF; Excel is quicker.' : ''}</p>
@@ -68,13 +72,13 @@ export function ExportMenu({ from, to, max }: { from: string; to: string; max: s
               <legend className="mb-2 font-semibold">As</legend>
               <Choice aria-label="Format" value={format} onValueChange={setFormat}>
                 <ChoiceItem value="xlsx"><FileSpreadsheet aria-hidden />Excel</ChoiceItem>
-                <ChoiceItem value="pdf"><FileText aria-hidden />PDF</ChoiceItem>
+                <ChoiceItem value="pdf" disabled={SHEET_ONLY.includes(report)}><FileText aria-hidden />PDF</ChoiceItem>
               </Choice>
             </fieldset>
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="mb-2 font-semibold">{report === 'trial' ? 'Balances at the end of' : 'Period'}</legend>
-              <div><Label htmlFor="exp-from" className="text-sm text-muted-foreground">From</Label><Input id="exp-from" type="date" max={max} className="mt-1.5" value={a} onChange={(e) => setA(e.target.value)} /></div>
-              <div><Label htmlFor="exp-to" className="text-sm text-muted-foreground">To</Label><Input id="exp-to" type="date" max={max} className="mt-1.5" value={b} onChange={(e) => setB(e.target.value)} /></div>
+              <legend className="mb-2 font-semibold">{AT_END.includes(report) ? 'Balances at the end of' : 'Period'}</legend>
+              <div><Label htmlFor="exp-from" className="text-sm text-muted-foreground">From</Label><DateField id="exp-from" max={max} className="mt-1.5" value={a} onChange={setA} /></div>
+              <div><Label htmlFor="exp-to" className="text-sm text-muted-foreground">To</Label><DateField id="exp-to" max={max} className="mt-1.5" value={b} onChange={setB} /></div>
             </fieldset>
           </ResponsiveDialogBody>
           <ResponsiveDialogFooter>

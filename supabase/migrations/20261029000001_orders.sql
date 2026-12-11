@@ -1,4 +1,4 @@
--- Ki Control, app phase 2: orders and expected deliveries.
+-- Kanjō, app phase 2: orders and expected deliveries.
 -- The chef asks; the GM approves, trims or sends an order on to the owner; an approved order is what tomorrow's bill is
 -- checked against. A standing order repeats daily until stopped. Each expected delivery ends received or "didn't come".
 
@@ -80,7 +80,7 @@ create trigger orders_no_truncate before truncate on public.orders for each stat
 create or replace function public.guard_orders() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then
     raise exception 'orders change only through their database functions';
   end if;
   if tg_op = 'DELETE' then raise exception 'orders are never deleted'; end if;
@@ -148,19 +148,19 @@ begin
   if not exists (select 1 from public.suppliers where id = p_supplier and outlet_id = p_outlet and active) then
     raise exception 'pick a supplier from this outlet''s list';
   end if;
-  if p_for_date < public.business_date_for(public.ki_now()) then raise exception 'an order is for today or a later day'; end if;
+  if p_for_date < public.business_date_for(public.kanjo_now()) then raise exception 'an order is for today or a later day'; end if;
   if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'an order needs at least one item'; end if;
   s := case when owner then 'approved'
             when public.member_has_role(p_outlet, p_by, array['gm']::public.app_role[]) then 'escalated' else 'submitted' end;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.orders (outlet_id, supplier_id, request_id, for_date, status, note, created_by, escalated_by, escalated_at,
                              decided_by, decided_at, self_approved)
   values (p_outlet, p_supplier, p_request, p_for_date, s, nullif(btrim(coalesce(p_note, '')), ''), p_by,
-          case when s = 'escalated' then p_by end, case when s = 'escalated' then public.ki_now() end,
-          case when owner then p_by end, case when owner then public.ki_now() end, owner)
+          case when s = 'escalated' then p_by end, case when s = 'escalated' then public.kanjo_now() end,
+          case when owner then p_by end, case when owner then public.kanjo_now() end, owner)
   returning id into o;
   perform public.write_order_lines(o, 1, p_lines);
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('order_id', o, 'status', s);
 end $$;
 
@@ -182,22 +182,22 @@ begin
   if p_action = 'escalate' and (o.status <> 'submitted' or is_owner) then raise exception 'only the GM sends an order on to the owner'; end if;
   if p_action not in ('approve', 'escalate', 'reject') then raise exception 'unknown action %', p_action; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_lines is not null and p_action <> 'reject' then
     if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'an order needs at least one item; reject it instead'; end if;
     update public.orders set revision = revision + 1 where id = o.id returning * into o;
     perform public.write_order_lines(o.id, o.revision, p_lines);
   end if;
   if p_action = 'approve' then
-    update public.orders set status = 'approved', standing = coalesce(p_standing, standing), decided_by = p_by, decided_at = public.ki_now(),
+    update public.orders set status = 'approved', standing = coalesce(p_standing, standing), decided_by = p_by, decided_at = public.kanjo_now(),
       self_approved = self, note = coalesce(v_note, note)
     where id = o.id;
   elsif p_action = 'escalate' then
-    update public.orders set status = 'escalated', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, note) where id = o.id;
+    update public.orders set status = 'escalated', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, note) where id = o.id;
   else
-    update public.orders set status = 'rejected', decided_by = p_by, decided_at = public.ki_now(), self_approved = self, note = v_note where id = o.id;
+    update public.orders set status = 'rejected', decided_by = p_by, decided_at = public.kanjo_now(), self_approved = self, note = v_note where id = o.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', case p_action when 'approve' then 'approved' when 'escalate' then 'escalated' else 'rejected' end);
 end $$;
 
@@ -209,13 +209,13 @@ begin
   select * into o from public.orders where id = p_order for update;
   if not found or o.status <> 'approved' then raise exception 'only an approved order can repeat'; end if;
   if not public.member_has_role(o.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner changes a standing order'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_on then
     update public.orders set standing = true, standing_until = null where id = o.id;
   else
-    update public.orders set standing_until = greatest(public.business_date_for(public.ki_now()), o.for_date) where id = o.id;
+    update public.orders set standing_until = greatest(public.business_date_for(public.kanjo_now()), o.for_date) where id = o.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 create or replace function public.expected_on(o public.orders, p_date date) returns boolean
@@ -231,7 +231,7 @@ begin
   select * into o from public.orders where id = p_order;
   if not found or not public.can_receive(o.outlet_id, p_by) then raise exception 'this person can''t receive deliveries at this outlet'; end if;
   if not public.expected_on(o, p_date) then raise exception 'that order isn''t expected that day'; end if;
-  if p_date > public.business_date_for(public.ki_now()) then raise exception 'a delivery can''t be missed before its day'; end if;
+  if p_date > public.business_date_for(public.kanjo_now()) then raise exception 'a delivery can''t be missed before its day'; end if;
   if exists (select 1 from public.order_deliveries where order_id = o.id and delivery_date = p_date) then
     raise exception 'that delivery is already marked';
   end if;
@@ -279,7 +279,7 @@ begin
   end if;
   if p_duplicate_override and p_verdict <> 'blocked' then raise exception 'only a bill already in the books needs an override'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.documents set
     supplier_id = nullif(p_bill->>'supplier_id', '')::uuid,
     printed_supplier = nullif(p_bill->>'printed_supplier', ''),
@@ -291,8 +291,8 @@ begin
     reader = coalesce(nullif(p_bill->>'reader', ''), 'off'),
     revision = 1,
     duplicate_override = p_duplicate_override,
-    business_date = public.business_date_for(public.ki_now()),
-    submitted_at = public.ki_now()
+    business_date = public.business_date_for(public.kanjo_now()),
+    submitted_at = public.kanjo_now()
   where id = d.id returning * into d;
 
   if nullif(p_bill->>'order_id', '') is not null then
@@ -317,7 +317,7 @@ begin
   if p_verdict = 'post' and not p_send_to_reviewer then
     if not coalesce(all_ok, false) then raise exception 'a bill posts only when every check passes'; end if;
     eid := public.post_document(d.id, p_entry);
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   end if;
 
@@ -327,7 +327,7 @@ begin
   update public.documents set status = 'exception' where id = d.id;
   insert into public.exceptions (outlet_id, document_id, kind, reasons, assigned_role, opened_by)
   values (d.outlet_id, d.id, coalesce(p_flags[1], p_verdict), why, route, p_by) returning id into xid;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', 'exception', 'exception_id', xid, 'assigned_role', route, 'document_id', d.id);
 exception when unique_violation then
   raise exception 'this invoice is already in the books for this supplier';

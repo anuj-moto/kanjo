@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { businessDateFor } from '@ki/core';
+import { businessDateFor } from '@kanjo/core';
 import { env } from '../lib/env';
 import { sign, unsign } from '../lib/signed-cookie';
 import { isAccountType, type AccountType } from '../lib/account-types';
@@ -31,10 +31,10 @@ export interface Viewer {
   accessEnded: string | null; // the last day of access, when every membership has ended
 }
 
-const SESSION = 'ki_session';
-const VIEW_AS = 'ki_view_as';
-const OUTLET = 'ki_outlet';
-const ACCOUNT = 'ki_account_type'; // the account type picked at sign-in, so the app opens on that type's screens
+const SESSION = 'kanjo_session';
+const VIEW_AS = 'kanjo_view_as';
+const OUTLET = 'kanjo_outlet';
+const ACCOUNT = 'kanjo_account_type'; // the account type picked at sign-in, so the app opens on that type's screens
 const cookieOptions = { httpOnly: true, sameSite: 'lax' as const, path: '/', secure: process.env.NODE_ENV === 'production' };
 /** A UUID as the database writes ids: 8-4-4-4-12 hex digits (either case). */
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +46,7 @@ export const SESSION_VALUE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 
 /** The sign-in-as picker exists only for local development, and only against a local database. */
 export function devLoginEnabled(): boolean {
-  if (process.env.KI_DEV_LOGIN !== '1') return false;
+  if (process.env.KANJO_DEV_LOGIN !== '1') return false;
   const host = new URL(env('SUPABASE_URL')).hostname;
   return host === '127.0.0.1' || host === 'localhost';
 }

@@ -51,10 +51,12 @@ const daySummary = (o: { service?: boolean; tips?: boolean } = {}): fc.Arbitrary
 const summaryArb = daySummary();
 
 /** The sales entry exactly as server/close.ts builds it at the close, from the report build_tables_report copied from the summary. */
-const entryOf = (s: Pick<Summary, 'gross' | 'discounts' | 'taxes' | 'card' | 'cash' | 'transfer' | 'service' | 'tips'>): Entry => salesDay({
+const entryOf = (s: Pick<Summary, 'gross' | 'discounts' | 'taxes' | 'cgst' | 'sgst' | 'card' | 'cash' | 'transfer' | 'service' | 'tips'>): Entry => salesDay({
   outletId: 'o', businessDate: DAY, idempotencyKey: `sales:o:${DAY}`,
   gross: kobo(s.gross), discounts: kobo(s.discounts), taxesAndService: kobo(s.taxes), card: kobo(s.card), cash: kobo(s.cash),
   transfer: kobo(s.transfer), guestCredit: kobo(0), service: kobo(s.service), tips: kobo(s.tips),
+  // A floor outlet's transfers are all UPI (its bills take card, cash or UPI); its taxes are CGST and SGST.
+  cgst: kobo(s.cgst), sgst: kobo(s.sgst), vat: kobo(0), upi: kobo(s.transfer),
 });
 
 const credit = (e: Entry, account: string) => e.lines.filter((l) => l.account === account).reduce((t, l) => t + l.credit, 0);
@@ -66,6 +68,7 @@ const stateOf = (s: Summary, over: Partial<CloseState> = {}): CloseState => ({
   report: {
     gross: kobo(s.gross), discounts: kobo(s.discounts), taxesAndService: kobo(s.taxes), covers: s.covers, bills: s.bills,
     card: kobo(s.card), cash: kobo(s.cash), transfer: kobo(s.transfer), guestCredit: kobo(0), service: kobo(s.service), tips: kobo(s.tips),
+    cgst: kobo(s.cgst), sgst: kobo(s.sgst), vat: kobo(0), upi: kobo(s.transfer),
   },
   voidsUnexplained: 0, slipTotal: kobo(s.card), counted: true, cashDifference: 0, cashNote: false, cashApproved: false,
   openExceptions: 0, deliveriesOpen: 0, tables: { open: 0, stale: false },
@@ -75,7 +78,7 @@ const failing = (gates: Gate[]) => gates.filter((g) => !g.ok).map((g) => g.key);
 const gate = (gates: Gate[], key: Gate['key']) => gates.find((g) => g.key === key)!;
 
 describe('a floor outlet\'s night, from random day summaries', () => {
-  it('the sales entry always balances, and its lines are the summary\'s: 4000, 2300, 4100, 2400 and the payment accounts', () => {
+  it('the sales entry always balances, and its lines are the summary\'s: 4000, 2310, 2320, 4100, 2400 and the payment accounts', () => {
     fc.assert(fc.property(summaryArb, (s) => {
       const e = entryOf(s);
       expect(() => assertBalanced(e)).not.toThrow();
@@ -84,28 +87,32 @@ describe('a floor outlet\'s night, from random day summaries', () => {
       for (const l of e.lines) expect((l.debit > 0) !== (l.credit > 0)).toBe(true);
       expect(new Set(e.lines.map((l) => l.account)).size).toBe(e.lines.length); // one line per account
 
-      // Credits: the dishes to sales (gross less GST less service), GST to 2300, service charge to 4100, tips owed to 2400.
+      // Credits: the dishes to sales (gross less GST less service), CGST to 2310 and SGST to 2320 (never 2300), service
+      // charge to 4100, tips owed to 2400.
       expect(credit(e, '4000')).toBe(s.gross - s.taxes - s.service);
       expect(credit(e, '4000')).toBe(s.dishes);
-      expect(credit(e, '2300')).toBe(s.cgst + s.sgst);
-      expect(has(e, '2300')).toBe(s.taxes > 0);
+      expect(credit(e, '2310')).toBe(s.cgst);
+      expect(credit(e, '2320')).toBe(s.sgst);
+      expect(has(e, '2310')).toBe(s.cgst > 0);
+      expect(has(e, '2300')).toBe(false);
       expect(credit(e, '4100')).toBe(s.service);
       expect(has(e, '4100')).toBe(s.service > 0);
       expect(credit(e, '2400')).toBe(s.tips);
       expect(has(e, '2400')).toBe(s.tips > 0);
 
-      // Debits: card (tips on cards included) to 1010, cash to 1000, UPI with transfers to 1020, discounts to 4900.
+      // Debits: card (tips on cards included) to 1010, cash to 1000, UPI to 1015 UPI clearing, discounts to 4900.
       expect(debit(e, '1010')).toBe(s.card);
       expect(debit(e, '1000')).toBe(s.cash);
-      expect(debit(e, '1020')).toBe(s.transfer);
+      expect(debit(e, '1015')).toBe(s.transfer);
+      expect(has(e, '1020')).toBe(false);
       expect(debit(e, '4900')).toBe(s.discounts);
-      for (const [account, amount] of [['1010', s.card], ['1000', s.cash], ['1020', s.transfer], ['4900', s.discounts]] as const) {
+      for (const [account, amount] of [['1010', s.card], ['1000', s.cash], ['1015', s.transfer], ['4900', s.discounts]] as const) {
         expect(has(e, account)).toBe(amount > 0);
       }
       expect(has(e, '1100')).toBe(false); // a floor outlet has no guest credit
 
       // What came in, less the tips owed on, is what the guests paid for their bills.
-      expect(debit(e, '1010') + debit(e, '1000') + debit(e, '1020') - credit(e, '2400')).toBe(s.gross - s.discounts);
+      expect(debit(e, '1010') + debit(e, '1000') + debit(e, '1015') - credit(e, '2400')).toBe(s.gross - s.discounts);
       expect(e.type).toBe('sales');
       expect(e.businessDate).toBe(DAY);
     }), { numRuns: 2000 });
@@ -117,6 +124,7 @@ describe('a floor outlet\'s night, from random day summaries', () => {
       const pos = salesDay({
         outletId: 'o', businessDate: DAY, idempotencyKey: `sales:o:${DAY}`, gross: kobo(s.gross), discounts: kobo(s.discounts),
         taxesAndService: kobo(s.taxes), card: kobo(s.card), cash: kobo(s.cash), transfer: kobo(s.transfer), guestCredit: kobo(0),
+        cgst: kobo(s.cgst), sgst: kobo(s.sgst), vat: kobo(0), upi: kobo(s.transfer),
       });
       expect(floor.lines).toEqual(pos.lines);
       expect(has(floor, '4100') || has(floor, '2400')).toBe(false);
@@ -130,7 +138,7 @@ describe('a floor outlet\'s night, from random day summaries', () => {
       expect(gates.map((g) => g.key)).toEqual(['report', 'tables', 'fresh', 'split', 'slip', 'voids', 'cash', 'exceptions', 'deliveries']);
       expect(gate(gates, 'report').label).toBe('Sales report built from the bills');
       expect(gate(gates, 'slip').label).toBe('Card slip matches the card paid on the bills');
-      expect(gate(gates, 'split').label).toBe(s.tips > 0 ? 'Payments add up to net sales and tips' : 'Payments add up to net sales');
+      expect(gate(gates, 'split').label).toBe(s.tips > 0 ? 'Payments add up to the bills and tips' : 'Payments add up to the bills');
       // A report built from the bills is in the including-tax form with no round-off: read exactly as it is.
       expect(readGross(stateOf(s).report!)).toEqual({ reading: 'with_tax', gross: s.gross, roundOff: 0 });
     }), { numRuns: 2000 });
@@ -191,7 +199,7 @@ describe('a floor outlet\'s night, from random day summaries', () => {
     }), { numRuns: 200 });
   });
 
-  it('payments that don\'t add up to net sales and tips stop the close, and the books refuse the same figures', () => {
+  it('payments that don\'t add up to the bills and tips stop the close, and the books refuse the same figures', () => {
     fc.assert(fc.property(summaryArb, fc.integer({ min: -5_000_000, max: 5_000_000 }), (s, off) => {
       const round = DEFAULT_POLICY.lineRounding;
       // Neither reading may fit: not within the round-off, and not the "gross before tax" gap either.
@@ -199,7 +207,7 @@ describe('a floor outlet\'s night, from random day summaries', () => {
       const wrong = { ...s, cash: s.cash + off };
       const gates = closeGates(stateOf(wrong));
       expect(failing(gates)).toEqual(['split']);
-      expect(gate(gates, 'split').detail).toContain(`net sales ${formatRupees(s.gross - s.discounts)}`);
+      expect(gate(gates, 'split').detail).toContain(`bills ${formatRupees(s.gross - s.discounts)}`);
       if (s.tips > 0) expect(gate(gates, 'split').detail).toContain(`tips ${formatRupees(s.tips)}`);
       expect(() => entryOf(wrong)).toThrow(/does not equal gross minus discounts/);
     }), { numRuns: 1000 });

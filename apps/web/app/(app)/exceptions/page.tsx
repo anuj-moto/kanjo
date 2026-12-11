@@ -6,11 +6,11 @@ import { select } from '@/server/db';
 import { personNames } from '@/server/books';
 import { openExceptions, type ExceptionItem } from '@/server/exceptions';
 import { canResolve, has, requireViewer } from '@/server/session';
-import { EvidenceImage } from '@/components/ki/evidence-image';
-import { kindLabel } from '@/components/ki/exception-kind';
-import { clock, dayOf, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
+import { EvidenceImage } from '@/components/kanjo/evidence-image';
+import { kindLabel } from '@/components/kanjo/exception-kind';
+import { clock, dayOf, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
 
 /**
  * One stopped bill as a list row: who and how much, the reason in a sentence, then where it came from. The bill photo
@@ -22,7 +22,7 @@ function Item({ x, supplier, by, photo, mine }: { x: ExceptionItem; supplier: st
     <Link href={`/exceptions/${x.id}`} className="flex items-start gap-3.5 px-4 py-4 transition-colors hover:bg-accent/50 active:bg-accent/70">
       {photo
         ? <EvidenceImage id={photo} label="Bill photo" link={false} className="size-11 shrink-0" />
-        : <span className={cn('grid size-11 shrink-0 place-items-center rounded-full', mine ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground')}><Clock aria-hidden className="size-5" /></span>}
+        : <span className={cn('grid size-11 shrink-0 place-items-center rounded-md', mine ? 'bg-warning-soft text-warning' : 'bg-muted text-muted-foreground')}><Clock aria-hidden className="size-5" /></span>}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="truncate font-semibold">{supplier}</span>
@@ -64,10 +64,7 @@ export default async function Exceptions() {
 
   return (
     <>
-      <PageHeader title={isOwner ? 'Approvals' : 'Exceptions'}
-        subtitle={isOwner
-          ? 'Bills over a limit, bills the GM entered, and your own. None of these is in the books yet.'
-          : 'Bills a check stopped. Look at the photo, then mark it correct, fix it, send it to the owner or reject it.'} />
+      <PageHeader title={isOwner ? 'Approvals' : 'Exceptions'} />
       <Section title="Waiting for you" aside={mine.length ? `${mine.length}` : undefined}>
         {mine.length
           ? <ListCard><ul className="divide-y">{mine.map((x) => card(x, true))}</ul></ListCard>

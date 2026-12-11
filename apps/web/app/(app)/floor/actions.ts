@@ -1,5 +1,5 @@
 'use server';
-import { PAYMENT_METHODS, type PaymentMethod } from '@ki/core';
+import { PAYMENT_METHODS, type PaymentMethod } from '@kanjo/core';
 import {
   type FloorResult, type OrderLineInput, type PaymentPart, type Refused, acceptOrder, atOutlet, cancelLine, decideDiscount, decideVoid,
   declineOrder, floorActor, isManager, placeStaffOrder, reopenBill, requestDiscount, requestVoid, serveLines, takePayment, withdrawDiscount,

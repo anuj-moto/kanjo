@@ -1,5 +1,5 @@
-import { type BillContext, type Kobo, type OrderItem, itemKey, kobo, priceOrder, toQtyMilli } from '@ki/core';
-import { ORDER_PROMPT, ORDER_SCHEMA_VERSION, ReaderError, readOrder, readerEnabled, splitGroups, type SplitGroup } from '@ki/reader';
+import { type BillContext, type Kobo, type OrderItem, itemKey, kobo, priceOrder, toQtyMilli } from '@kanjo/core';
+import { ORDER_PROMPT, ORDER_SCHEMA_VERSION, ReaderError, readOrder, readerEnabled, splitGroups, type SplitGroup } from '@kanjo/reader';
 import { knownSuppliers } from './bills';
 import { today as businessToday } from './dates';
 import { DbError, rpc, select } from './db';

@@ -1,5 +1,5 @@
-import { type BillRead, type Kobo, type Outcome, checkBill, parseRupees, readingEdits } from '@ki/core';
-import { clearValues, prefill, readerEnabled, toBillRead, type Prefill } from '@ki/reader';
+import { type BillRead, type Kobo, type Outcome, checkBill, parseRupees, readingEdits } from '@kanjo/core';
+import { clearValues, prefill, readerEnabled, toBillRead, type Prefill } from '@kanjo/reader';
 import {
   type BillDoc, type LineInput, DOC_SELECT, billContext, confirmedValues, dbChecks, dbLines, entryFor, knownSuppliers,
   learnAlias, parseLines, readsFor,

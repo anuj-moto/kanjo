@@ -1,4 +1,4 @@
-import { BILL_PROMPTS, ReaderError, isReadable, readBill, readerEnabled } from '@ki/reader';
+import { BILL_PROMPTS, ReaderError, isReadable, readBill, readerEnabled } from '@kanjo/reader';
 import { insert, rpc, select } from './db';
 import { getEvidence } from './storage';
 

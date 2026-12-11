@@ -1,12 +1,12 @@
-import { prettyPhone } from '@ki/core';
+import { prettyPhone } from '@kanjo/core';
 import { SUPPORT_LINE } from '@/lib/brand';
 import { has, requireViewer } from '@/server/session';
 import { select } from '@/server/db';
-import { ChoosePinForm } from '@/components/ki/auth/pin-forms';
-import { Avatar } from '@/components/ki/brand';
-import { dayOf, initials, plainName, roleLabel } from '@/components/ki/format';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { ThemeChoice } from '@/components/ki/theme-choice';
+import { ChoosePinForm } from '@/components/kanjo/auth/pin-forms';
+import { Avatar } from '@/components/kanjo/brand';
+import { dayOf, initials, plainName, roleLabel } from '@/components/kanjo/format';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { ThemeChoice } from '@/components/kanjo/theme-choice';
 import { Card } from '@/components/ui/card';
 
 /** Everyone's own account: who they are signed in as, how the app looks on this device, and changing their PIN. */

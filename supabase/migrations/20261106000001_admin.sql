@@ -1,4 +1,4 @@
--- Ki Control: the owner's admin. User accounts (name, the email they'll sign in with, phone), roles and access per outlet,
+-- Kanjō: the owner's admin. User accounts (name, the email they'll sign in with, phone), roles and access per outlet,
 -- signing someone out on every device, and one activity timeline of what everyone did in the app.
 
 -- ---------------------------------------------------------------- accounts
@@ -71,7 +71,7 @@ begin
   if p_role <> 'staff' and coalesce(array_length(p_duties, 1), 0) > 0 then raise exception 'duties are for staff'; end if;
   if exists (select 1 from unnest(coalesce(p_duties, '{}')) d where d not in ('receiving', 'ordering')) then raise exception 'unknown duty'; end if;
   if p_replace then
-    update public.memberships set ended_at = public.ki_now(), ended_by = p_by, end_reason = 'Role changed to ' || p_role
+    update public.memberships set ended_at = public.kanjo_now(), ended_by = p_by, end_reason = 'Role changed to ' || p_role
     where person_id = p_person and outlet_id = p_outlet and role <> p_role and role <> 'owner' and ended_at is null;
   end if;
   insert into public.memberships (person_id, outlet_id, role, duties, active_from) values (p_person, p_outlet, p_role, coalesce(p_duties, '{}'), current_date)

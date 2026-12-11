@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makePin, type PaymentMethod } from '@ki/core';
+import { makePin, type PaymentMethod } from '@kanjo/core';
 import { as, cookieJar, redirectOf, settle, signedOut } from '../support/next';
 import { psql } from '../support/stack';
 import { serviceRpc, serviceSelect } from '../support/rest';
@@ -27,6 +27,7 @@ import StationPage from '@/app/(app)/station/page';
 import MenuPage from '@/app/(app)/menu/page';
 import TablesPage from '@/app/(app)/tables/page';
 import TableBill from '@/app/(app)/table-bills/[id]/page';
+import PrintBill from '@/app/(app)/floor/visit/[id]/print/page';
 import GuestPage from '@/app/t/[token]/page';
 import { closeState, tipsOwed, type TablesDay } from '@/server/close';
 import { categoriesAt, dishesAt, stationsAt } from '@/server/menu';
@@ -45,7 +46,7 @@ import { gstinCheckCharacter } from '@/server/platform/rules';
 // the waiter accepts or declines, takes orders, serves and takes payment; the cook works the station; the GM decides
 // voids and discounts and reopens a bill; the night closes from the paid bills. Everything goes through the app's own
 // server actions, route handlers and server functions, as each person; the service key only reads, to check.
-// Live updates are recorded (KI_LIVE=record), so each step that must tell the other screens is seen to ping them.
+// Live updates are recorded (KANJO_LIVE=record), so each step that must tell the other screens is seen to ping them.
 // The business: GST 5% (CGST 2.5% + SGST 2.5%), a 10% service charge and a ₹1,000 discount limit, set from the console.
 
 /** The business day the story runs on, read once: a run that crosses 06:00 IST still checks one day throughout. */
@@ -179,7 +180,7 @@ let w2: FloorWorld;         // a second floor outlet (another business): the per
 let w3: FloorWorld;         // a third floor outlet that sells nothing: a quiet day still closes
 let pos: World;             // an outlet that takes its sales from another POS
 let admin: Admin;
-const previousLive = process.env.KI_LIVE;
+const previousLive = process.env.KANJO_LIVE;
 
 interface Table { id: string; label: string; token: string }
 let tables: Record<string, Table> = {};
@@ -204,7 +205,7 @@ async function tablesWithCodes(person: Person, outlet: string): Promise<Record<s
 
 beforeAll(async () => {
   pinnedDay = today();
-  process.env.KI_LIVE = 'record';
+  process.env.KANJO_LIVE = 'record';
   w = world('Floor', { salesSource: 'tables' });
   w2 = world('Floor two', { salesSource: 'tables' });
   w3 = world('Floor three', { salesSource: 'tables' });
@@ -225,7 +226,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(() => {
-  if (previousLive === undefined) delete process.env.KI_LIVE; else process.env.KI_LIVE = previousLive;
+  if (previousLive === undefined) delete process.env.KANJO_LIVE; else process.env.KANJO_LIVE = previousLive;
 });
 
 describe('The floor: a night of table service, from the menu to the close', () => {
@@ -297,20 +298,20 @@ describe('The floor: a night of table service, from the menu to the close', () =
     expect(refused).toMatchObject({ status: 409, body: { error: 'Mango lassi is sold out.' } });
   });
 
-  it('a table\'s QR code says <app>/t/<code>: KI_APP_URL when it is set, else the address the request came to; it opens the table, and a replaced code stops working at once', async () => {
+  it('a table\'s QR code says <app>/t/<code>: KANJO_APP_URL when it is set, else the address the request came to; it opens the table, and a replaced code stops working at once', async () => {
     const t8 = tables['8']!;
-    const was = process.env.KI_APP_URL;
+    const was = process.env.KANJO_APP_URL;
     try {
-      process.env.KI_APP_URL = 'https://order.spiceroute.in/';
+      process.env.KANJO_APP_URL = 'https://order.spiceroute.in/';
       expect(guestLink(await appOrigin(), t8.token)).toBe(`https://order.spiceroute.in/t/${t8.token}`);
-      delete process.env.KI_APP_URL;
+      delete process.env.KANJO_APP_URL;
       const link = guestLink(await appOrigin(), t8.token);
       expect(link).toBe(`http://localhost:3000/t/${t8.token}`); // the host the (mocked) request came to
       // What the code says opens the table: the guest routes take the code from that address.
       const code = decodeURIComponent(new URL(link).pathname.split('/')[2]!);
       expect((await feed(phone('Kiran'), code)).status).toBe(200);
     } finally {
-      if (was === undefined) delete process.env.KI_APP_URL; else process.env.KI_APP_URL = was;
+      if (was === undefined) delete process.env.KANJO_APP_URL; else process.env.KANJO_APP_URL = was;
     }
     await as(w.people.owner);
     ok(await replaceCodeAction(t8.id));
@@ -743,6 +744,21 @@ describe('The floor: a night of table service, from the menu to the close', () =
     expect((await bill(w.people.waiter, visit1)).bill).toMatchObject({ gst_rate_bp: 500 });
   });
 
+  it('the bill printed for a receipt printer: the waiter opens it for a paid bill and an open one, with the bill\'s own figures', async () => {
+    await as(w.people.waiter);
+    const print = (id: string) => PrintBill({ params: Promise.resolve({ id }) }) as Promise<{ props: { d: VisitDetail; printedAt: string } }>;
+    const paid = (await print(visit2)).props;
+    expect(paid.d.visit).toMatchObject({ status: 'paid', invoice_no: invoice2 });
+    expect(paid.d.bill).toMatchObject({ total_kobo: 73_920, taxable_kobo: 70_400, cgst_kobo: 1_760, sgst_kobo: 1_760, gst_rate_bp: 500 });
+    expect(paid.d.header.gstin).toBe(GSTIN);
+    expect(paid.printedAt).toMatch(/\d:\d\d/);
+    // An open bill prints too, before payment, with no number yet.
+    const open = (await print(visit1)).props;
+    expect(open.d.visit).toMatchObject({ status: 'open', invoice_no: null });
+    // Not a bill: not found.
+    await expect(print(randomUUID())).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
   it('a paid bill reopened by the GM, with a reason, is paid again under the same invoice number', async () => {
     expect(await by(w.people.waiter, () => reopenPaidBill(visit2, 'Guest wanted it all on one card'))).toMatchObject({ ok: false, message: 'Only the GM or the owner decides this.' });
     expect(await by(w.people.gm, () => reopenPaidBill(visit2, 'no'))).toMatchObject({ ok: false, message: 'Say why, in 3 to 200 characters.' });
@@ -802,7 +818,7 @@ describe('The floor: a night of table service, from the menu to the close', () =
     expect((await askForBill(B, t1.token)).status).toBe(200); // asking again changes nothing
   });
 
-  it('the night: the count waits for every table and for a report with every bill; the close posts 4000, 2300, 4100 and 2400, balanced; a table seated after the count is the next day\'s', async () => {
+  it('the night: the count waits for every table and for a report with every bill; the close posts 4000, CGST and SGST, 4100 and 2400 with UPI waiting in clearing, balanced; a table seated after the count is the next day\'s', async () => {
     const date = day();
     await as(w.people.gm);
     ok(await buildSalesReport(date));
@@ -855,7 +871,7 @@ describe('The floor: a night of table service, from the menu to the close', () =
     expect(await saveCount(date, rupees(expected))).toMatchObject({ ok: true, difference: 0 });
 
     // After the count, today's bills are fixed, and a new table belongs to tomorrow.
-    expect(await by(w.people.gm, () => reopenPaidBill(visit2, 'A late change of mind'))).toMatchObject({ ok: false, message: 'That day\'s till is counted: the bill can\'t be reopened.' });
+    expect(await by(w.people.gm, () => reopenPaidBill(visit2, 'A late change of mind'))).toMatchObject({ ok: false, message: 'That day\'s cash counter is counted: the bill can\'t be reopened.' });
     expect(await by(w.people.gm, () => buildSalesReport(date))).toMatchObject({ ok: false, message: 'The cash is already counted, so the report can\'t change now.' });
     const late = ok(await by(w.people.waiter, () => sendStaffOrder({ table: tables['12']!.id, lines: [{ dish_id: dish.chai, qty: 2, note: null }], covers: 2, note: '', key: randomUUID() })));
     expect((await visitRow(late.visit_id)).business_date).toBe(plusDays(date, 1));
@@ -872,12 +888,16 @@ describe('The floor: a night of table service, from the menu to the close', () =
     const dr = (a: string) => lines.filter((l) => l.account_code === a).reduce((t, l) => t + l.debit_kobo, 0);
     expect(cr('4000')).toBe(summary.gross - summary.taxes - summary.service);
     expect(cr('4000')).toBe(summary.dishes);
-    expect(cr('2300')).toBe(summary.cgst + summary.sgst);
+    expect(cr('2310')).toBe(summary.cgst);
+    expect(cr('2320')).toBe(summary.sgst);
+    expect(cr('2300')).toBe(0);
     expect(cr('4100')).toBe(summary.service);
     expect(cr('2400')).toBe(7_000);
     expect(dr('1010')).toBe(summary.card);
     expect(dr('1000')).toBe(summary.cash);
-    expect(dr('1020')).toBe(summary.transfer);
+    // A floor bill's transfers are all UPI: they wait in UPI clearing until the UPI settlement.
+    expect(dr('1015')).toBe(summary.transfer);
+    expect(dr('1020')).toBe(0);
     expect(dr('4900')).toBe(summary.discounts);
     expect(lines.reduce((t, l) => t + l.debit_kobo, 0)).toBe(lines.reduce((t, l) => t + l.credit_kobo, 0));
   });
@@ -983,6 +1003,7 @@ describe('The floor: a night of table service, from the menu to the close', () =
     await expect(requireFloor(canServe)).rejects.toThrow('NEXT_NOT_FOUND');
     // The pages themselves: the Floor and the Station aren't there, and Menu and Tables send the owner home.
     await expect(FloorPage()).rejects.toThrow('NEXT_NOT_FOUND');
+    await expect(PrintBill({ params: Promise.resolve({ id: randomUUID() }) })).rejects.toThrow('NEXT_NOT_FOUND');
     await as(w2.people.cook);
     await expect(StationPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_NOT_FOUND');
     await as(w2.people.owner);

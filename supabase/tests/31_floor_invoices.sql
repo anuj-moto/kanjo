@@ -34,7 +34,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2027-03-31 12:00+05:30';
+set kanjo.test_clock = '2027-03-31 12:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 create temp table ids (k text primary key, id uuid);
 create function pg_temp.id(p_key text) returns uuid language sql stable as $$ select id from ids where k = p_key $$;
@@ -154,15 +154,15 @@ select pg_temp.is('so the next bill paid takes that number, with no gap', pg_tem
 create temp table paid (k text primary key, invoice_no text);
 create function pg_temp.paid(p_key text) returns text language sql stable as $$
   select p.invoice_no || ' ' || v.business_date || ' ' || v.invoice_fy || ' ' || v.invoice_seq from paid p join public.visits v on v.id = pg_temp.id(p_key) where p.k = p_key $$;
-set ki.test_clock = '2027-03-31 22:00+05:30';
+set kanjo.test_clock = '2027-03-31 22:00+05:30';
 insert into ids values ('late', pg_temp.open_bill('ft', '1'));
-set ki.test_clock = '2027-04-01 00:30+05:30';
+set kanjo.test_clock = '2027-04-01 00:30+05:30';
 insert into paid values ('late', pg_temp.pay(pg_temp.id('late')));
 select pg_temp.is('the table opened on 31 March and paid after midnight is 31 March''s: the next 2026-27 number',
   pg_temp.paid('late'), 'FT/26-27/000014 2027-03-31 2026-27 14');
-set ki.test_clock = '2027-04-01 05:30+05:30';
+set kanjo.test_clock = '2027-04-01 05:30+05:30';
 insert into ids values ('early', pg_temp.open_bill('ft', '2'));
-set ki.test_clock = '2027-04-01 06:30+05:30';
+set kanjo.test_clock = '2027-04-01 06:30+05:30';
 insert into ids values ('april', pg_temp.open_bill('ft', '3'));
 insert into paid values ('april', pg_temp.pay(pg_temp.id('april')));
 select pg_temp.is('the first table of 1 April''s business day starts the 2027-28 series at 1', pg_temp.paid('april'), 'FT/27-28/000001 2027-04-01 2027-28 1');
@@ -207,5 +207,5 @@ select public.reopen_bill(pg_temp.id('third'), pg_temp.id('a_owner'), 'Reopened 
 select pg_temp.is('and, being a paid bill, it can still be reopened', (select status || ' ' || invoice_no from public.visits where id = pg_temp.id('third')),
   'open FT/26-27/000003');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

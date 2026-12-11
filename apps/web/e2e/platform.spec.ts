@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect, signIn } from './fixtures';
 import type { Page } from '@playwright/test';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { psql } from '../test/support/stack';
 import { sqlText, world, type World } from '../test/support/world';
 
@@ -31,7 +31,7 @@ test.beforeAll(() => {
 
 /** Phone number, then PIN, on a sign-in form; `type` picks the account type on the restaurant app's own sign-in. */
 async function enterPin(page: Page, phone: string, pin: string, type?: string) {
-  await page.evaluate(() => { localStorage.removeItem('ki-platform-phone'); localStorage.removeItem('ki-last-phone'); });
+  await page.evaluate(() => { localStorage.removeItem('kanjo-platform-phone'); localStorage.removeItem('kanjo-last-phone'); });
   await page.reload();
   if (type) await page.getByRole('radio', { name: type }).click();
   await page.getByLabel('Phone number').fill(phone);
@@ -87,7 +87,7 @@ test('a platform admin signs in, sets up a business and sees the temporary PIN o
 
   // The owner signs in on the restaurant app with the temporary PIN, and must choose their own first.
   await context.clearCookies();
-  await context.addCookies([{ name: 'ki_welcomed', value: '1', url: 'http://localhost:3210' }]);
+  await context.addCookies([{ name: 'kanjo_welcomed', value: '1', url: 'http://localhost:3210' }]);
   await page.goto('/login');
   await enterPin(page, owner.phone, pin, 'Owner');
   await expect(page).toHaveURL(/\/set-pin$/);

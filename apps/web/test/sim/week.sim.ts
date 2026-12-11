@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHmac, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ASSISTANT_NAME, DEFAULT_POLICY, formatRupees, makePin, moneyParts, parsePosText, type PaymentMethod } from '@ki/core';
+import { ASSISTANT_NAME, DEFAULT_POLICY, formatRupees, makePin, moneyParts, parsePosText, type PaymentMethod } from '@kanjo/core';
 import { claude } from '../support/setup';
 import { as, settle } from '../support/next';
 import { psql } from '../support/stack';
@@ -18,7 +18,7 @@ import { sendCost, sendRequest } from '@/app/(app)/record/actions';
 import { decideRequest, markRequestDone } from '@/app/(app)/requests/actions';
 import { judgeCost } from '@/app/(app)/costs/actions';
 import { paySupplier } from '@/app/(app)/payments/actions';
-import { approveCashDifference, buildSalesReport, closeTheDay, enterSettlement, giveVoidReason, payOutTips, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
+import { approveCashDifference, buildSalesReport, closeTheDay, enterSettlement, enterUpiSettlement, giveVoidReason, payOutTips, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
 import { unlockTheDay } from '@/app/(app)/today/actions';
 import { endAccess, newPerson, setPinFor } from '@/app/(app)/people/actions';
 import { signInWithPin } from '@/server/auth';
@@ -47,7 +47,7 @@ import { categoriesAt, dishesAt, stationsAt } from '@/server/menu';
 import type { Board, OrderLineInput, PaymentPart, StationBoard, VisitDetail } from '@/server/floor';
 
 // A simulated trading week at one Indian outlet (Mon 23 to Sun 29 Nov 2026, India time), driven through the app's own
-// server actions as each person, on the isolated test stack. The database clock (ki_now) and the app's clock move
+// server actions as each person, on the isolated test stack. The database clock (kanjo_now) and the app's clock move
 // together through each day, so the 06:00 cut-off, the 11:00 lock and due dates behave as they would in real time.
 // Suppliers, prices, sales (GST, UPI) and every limit are Indian: the outlet starts on the India default limits.
 // Every action is logged with the simulated time, who did it, what happened and how long it took; the logs and a
@@ -82,6 +82,7 @@ const round = (n: number, to = 1) => Math.max(to, Math.round(n / to) * to);
 // The India default limits the outlet starts on (policy-1.0), in rupees. The week's planned cases sit just inside or
 // just outside them, as they would in a real Indian outlet.
 const NO_ORDER_LIMIT = DEFAULT_POLICY.noOrderLimit / 100;   // ₹25,000: the biggest bill without an order
+const MAJOR = DEFAULT_POLICY.majorAmount / 100;              // ₹5,000: at or above it the GM sends a request on to the owner
 const CASH_TOLERANCE = DEFAULT_POLICY.cashTolerance / 100;  // ₹500: a cash difference up to this needs no note
 const CASH_GM_LIMIT = DEFAULT_POLICY.cashGmLimit / 100;     // ₹2,000: beyond this the owner approves the difference
 // On Thursday the owner and the accountant raise the no-order limit from Friday; the big rice bill stays above it.
@@ -127,7 +128,7 @@ for (const k of SUP_KEYS) for (const [item, price] of SUPPLIERS[k].items) lastPr
 let today = WEEK[0]!, nowHm = '00:00', dayIx = 0;
 function clock(date: string, hm: string) {
   const iso = `${date}T${hm}:00+05:30`;
-  psql(`update ki_sim.clock set at = ${q(iso)};`);
+  psql(`update kanjo_sim.clock set at = ${q(iso)};`);
   vi.setSystemTime(new Date(iso));
   nowHm = hm;
 }
@@ -212,10 +213,10 @@ function buildOutlet() {
       ${TEAM.map((t) => `(${q(P[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, date '2026-11-01')`).join(',\n      ')};
     insert into public.suppliers (id, outlet_id, name, phone, contact_name, supplies, payment_terms_days) values
       ${SUP_KEYS.map((k, i) => `(${q(S[k])}, ${q(outlet)}, ${q(SUPPLIERS[k].name)}, '+91982001231${i}', ${q(SUPPLIERS[k].contact)}, ${q(k)}, ${SUPPLIERS[k].terms})`).join(',\n      ')};
-    set ki.test_clock = '2026-11-22 20:00+05:30';
-    select public.post_entry(${q(outlet)}, public.business_date_for(public.ki_now()), 'opening', 'Opening balances', ${q(`opening:${outlet}`)},
+    set kanjo.test_clock = '2026-11-22 20:00+05:30';
+    select public.post_entry(${q(outlet)}, public.business_date_for(public.kanjo_now()), 'opening', 'Opening balances', ${q(`opening:${outlet}`)},
       '[{"account":"1000","debit":5000000},{"account":"1020","debit":250000000},{"account":"3900","credit":255000000}]', 'posting-1.0', ${q(P.accountant.id)});
-    reset ki.test_clock;
+    reset kanjo.test_clock;
   `);
 }
 
@@ -342,6 +343,11 @@ async function morning(d: number) {
     const fees = Math.round(card * 0.005);
     await act('accountant', 'enter card settlement', `${WEEK[d - 1]}: card ${rs(card)}, fees ${rs(fees)}`, () => enterSettlement(WEEK[d - 1]!, String(card - fees), String(fees), `CARD-SET-${d}`));
   }
+  // And yesterday's UPI, which reaches the bank whole (a QR that pays the bank directly: no fee).
+  if (d > 0 && CLOSES[WEEK[d - 1]!]?.transfer) {
+    const upi = CLOSES[WEEK[d - 1]!]!.transfer as number;
+    await act('accountant', 'enter UPI settlement', `${WEEK[d - 1]}: UPI ${rs(upi)}, no fee`, () => enterUpiSettlement(WEEK[d - 1]!, String(upi), '', `UPI-SET-${d}`));
+  }
 }
 
 async function ordering() {
@@ -378,8 +384,10 @@ async function ordering() {
 
 async function requestsAndCosts(d: number) {
   clock(today, '10:00');
-  // The GM sends on to the owner any request bigger than the biggest bill they may take without an order (₹25,000).
-  // Food requests (₹2,000 to ₹7,500) never are; about half the operational ones (₹5,000 to ₹45,000) are.
+  // The GM sends on to the owner any request estimated at the major amount (₹5,000) or more: a few food requests (₹2,000
+  // to ₹7,500), nearly every operational one (₹5,000 to ₹45,000). Marked done, an operational one posts what it cost
+  // (still owed to whoever did the work); one at the major amount waits for the owner, who approves it. Food comes in on a
+  // supplier order, so nothing is spent on the request itself.
   const reqs = [
     { by: 'chef' as Role, kind: 'food', title: pick(['More basmati for the weekend', 'Extra ghee', 'Fresh herbs for the new menu']), estimate: String(int(8, 30) * 250) },
     { by: 'receiver' as Role, kind: 'operational', title: pick(['Gas cylinder refill', 'New mop and bucket', 'Freezer repair call-out', 'Generator service']), estimate: String(int(20, 180) * 250) },
@@ -388,7 +396,7 @@ async function requestsAndCosts(d: number) {
     const sent: any = await act(r.by, 'send request', `${r.kind}: ${r.title} (est. ${rs(Number(r.estimate))})`, () => sendRequest({ kind: r.kind as any, title: r.title, details: '', estimate: r.estimate, neededBy: today }));
     if (!sent?.ok) continue;
     clock(today, '10:20');
-    if (Number(r.estimate) > NO_ORDER_LIMIT) {
+    if (Number(r.estimate) >= MAJOR) {
       await act('gm', 'escalate request', `#${sent.id} ${r.title}`, () => decideRequest(sent.id, 'escalate', 'Big spend'));
       const yes = rand() < 0.75;
       await act('owner', yes ? 'approve request' : 'reject request', `#${sent.id} ${r.title}`, () => decideRequest(sent.id, yes ? 'approve' : 'reject', yes ? '' : 'Not this month'));
@@ -397,7 +405,16 @@ async function requestsAndCosts(d: number) {
     }
     clock(today, '16:00');
     const st = await serviceSelect<{ status: string }>(`requests?select=status&id=eq.${sent.id}`);
-    if (st[0]?.status === 'approved') await act(r.by, 'mark request done', `#${sent.id} ${r.title}`, () => markRequestDone(sent.id, 'Sorted'));
+    if (st[0]?.status === 'approved') {
+      const fd = new FormData();
+      for (const [k, x] of Object.entries(r.kind === 'food' ? { id: String(sent.id), spent: 'no', note: 'Sorted' }
+        : { id: String(sent.id), spent: 'yes', actual: r.estimate, paidBy: 'accrued', head: '6300', note: 'Sorted' })) fd.set(k, x);
+      const doneRes: any = await act(r.by, 'mark request done', `#${sent.id} ${r.title}${r.kind === 'food' ? '' : `, cost ${rs(Number(r.estimate))} still owed`}`, () => markRequestDone(fd));
+      if (doneRes?.ok && doneRes.status === 'proposed') {
+        const [c] = await serviceSelect<{ id: number }>(`costs?select=id&request_id=eq.${sent.id}`);
+        if (c) await act('owner', 'approve request cost', `cost #${c.id} ${r.title}`, () => judgeCost(c.id, true, '', null));
+      }
+    }
     clock(today, '10:00');
   }
   clock(today, '15:00');
@@ -572,7 +589,7 @@ async function admin(d: number) {
     const big = Math.ceil((inTill + 10_000) / 100) * 100;
     const r = await receive({ by: 'receiver', sup: 'meat', lines: [['Mutton (kg)', 1, big]], mode: 'cash', scenario: `cash bill bigger than the till (${rs(inTill)} in it)` });
     const reasons: string[] = r.r?.outcome?.reasons ?? [];
-    const named = r.r?.kind === 'exception' && r.r?.assignedRole === 'owner' && reasons.some((x) => /in cash, but the till should hold only/.test(x));
+    const named = r.r?.kind === 'exception' && r.r?.assignedRole === 'owner' && reasons.some((x) => /in cash, but the cash counter should hold only/.test(x));
     CHECKS.push({ date: today, check: 'Cash bill bigger than the till goes to the owner, saying so', ok: named, detail: `${r.r?.kind ?? 'error'} → ${r.r?.assignedRole ?? '-'}: ${reasons.join('; ')}` });
     if (r.r?.kind === 'posted') finding('medium', 'A cash bill bigger than the cash in the till was accepted', `${rs(big)} paid from a till the books say holds ${rs(inTill)}; the expected cash goes negative with no warning`);
     else if (!named) finding('medium', 'A cash bill bigger than the till was stopped without saying the till is short', `${r.r?.kind}: ${reasons.join('; ')}`);
@@ -594,7 +611,7 @@ async function admin(d: number) {
     await act('gm', 'send cost', `Generator repair ${rs(over)} (cash, till holds ${rs(inTill2)})`,
       () => sendCost({ line: costLine, what: 'Generator repair', amount: String(over), head: '6300', headSource: 'words', paidBy: 'cash' }));
     await as(P.owner);
-    const warned = (await notices(P.owner.id, outlet)).some((n: any) => /Generator repair.*more than the till holds now/.test(`${n.title} ${n.body ?? ''}`));
+    const warned = (await notices(P.owner.id, outlet)).some((n: any) => /Generator repair.*more than the cash counter holds now/.test(`${n.title} ${n.body ?? ''}`));
     const [gc] = await serviceSelect<{ id: number }>(`costs?select=id&outlet_id=eq.${outlet}&line=eq.${encodeURIComponent(costLine)}`);
     const tillAnswers: string[] = [];
     let tillOk = warned && !!gc;
@@ -676,7 +693,7 @@ async function admin(d: number) {
 async function askAssistant() {
   clock(today, '21:00');
   const before = process.env.ANTHROPIC_API_KEY;
-  process.env.ANTHROPIC_API_KEY = 'ki-test-key';
+  process.env.ANTHROPIC_API_KEY = 'kanjo-test-key';
   const question = pick(['Anything waiting for me?', 'How did we do today?', 'Who do we owe money to?']);
   await act('owner', ASSISTANT_NAME, question, async () => {
     const res = await askRoute(new Request('http://localhost:3000/ask', { method: 'POST', headers: { 'content-type': 'application/json', host: 'localhost:3000' }, body: JSON.stringify({ question, history: [] }) }));
@@ -694,9 +711,9 @@ async function closeDay(date: string, d: number, at: { date: string; hm: string 
   // transfers) or cash, so the payments add up to gross less discounts, and the GST is 5/105 of that.
   const gross = int(90, 240) * 1_000;
   const discounts = round(gross * 0.02, 50);
-  const net = gross - discounts;
+  const net = gross - discounts; // the bills total: what guests paid, GST in it
   const gst = Math.round((net * 100 * 5) / 105); // paise
-  const cgst = Math.floor(gst / 2), sgst = gst - cgst;
+  const sgst = Math.floor(gst / 2), cgst = gst - sgst; // the odd paisa to CGST, as the app splits a GST line
   const card = round(net * (0.25 + rand() * 0.10), 50);
   const upi = round(net * 0.45, 50);
   const cash = net - card - upi;
@@ -704,7 +721,7 @@ async function closeDay(date: string, d: number, at: { date: string; hm: string 
   const voids = Array.from({ length: int(0, 2) }, () => ({ item: pick(['Butter chicken', 'Paneer tikka', 'Dal makhani', 'Masala chaas']), amount: int(3, 9) * 50 }));
   const covers = int(60, 180), bills = int(40, 140);
   // The day-end report as the POS prints it and the GM pastes it: GST as two lines, card and UPI split by network and
-  // app (pos-generic@3 adds repeated tax, card and transfer lines), net sales (never read as a field) and the voids.
+  // app (the parser adds repeated tax, card and UPI lines), net sales (never read as a field) and the voids.
   const raw = [
     OUTLET.toUpperCase(),
     `Day end report, business date ${date.split('-').reverse().join('/')}`,
@@ -727,11 +744,11 @@ async function closeDay(date: string, d: number, at: { date: string; hm: string 
   // The screen reads the pasted report with the app's own parser; a misread is a finding (the GM checks every field
   // and types the right figure, as the sim does below).
   const read = parsePosText(raw);
-  const want = { gross: gross * 100, discounts: discounts * 100, taxesAndService: gst, covers, bills, card: card * 100, cash: cash * 100, transfer: upi * 100, guestCredit: null };
+  const want = { gross: gross * 100, discounts: discounts * 100, taxesAndService: gst, cgst, sgst, covers, bills, card: card * 100, cash: cash * 100, transfer: upi * 100, upi: upi * 100, guestCredit: null };
   const misread = (Object.keys(want) as (keyof typeof want)[]).filter((k) => read.fields[k] !== want[k]);
   const voidsRead = read.voids.length === voids.length && read.voids.every((v, i) => v.item === voids[i]!.item && v.amount === voids[i]!.amount * 100);
   if (misread.length || !voidsRead) finding('medium', 'The pasted POS report did not read as printed', `${date}: ${misread.map((k) => `${k} read as ${read.fields[k]}, printed ${want[k]}`).join('; ')}${voidsRead ? '' : `; voids read as ${JSON.stringify(read.voids)}`}`);
-  const input = { source: 'paste', raw, gross: grouped(gross * 100), discounts: grouped(discounts * 100), taxes: grouped(gst), covers: String(covers), bills: String(bills), card: grouped(card * 100), cash: grouped(cash * 100), transfer: grouped(upi * 100), guestCredit: '', voids: voids.map((v) => ({ item: v.item, amount: grouped(v.amount * 100) })) };
+  const input = { source: 'paste', raw, gross: grouped(gross * 100), discounts: grouped(discounts * 100), cgst: grouped(cgst), sgst: grouped(sgst), vat: '', service: '', covers: String(covers), bills: String(bills), card: grouped(card * 100), cash: grouped(cash * 100), upi: grouped(upi * 100), transfer: '', guestCredit: '', voids: voids.map((v) => ({ item: v.item, amount: grouped(v.amount * 100) })) };
   CLOSES[date] = { gross, net, card, cash, transfer: upi, voids: voids.length };
 
   await act('gm', 'enter sales report', `${date}: gross ${rs(gross)}, GST ${formatRupees(gst)}, card ${rs(card)}, UPI ${rs(upi)}, cash ${rs(cash)}, ${voids.length} void(s) (pasted)`, async () => {
@@ -739,7 +756,7 @@ async function closeDay(date: string, d: number, at: { date: string; hm: string 
   });
   await as(P.gm);
   const state = await closeState(P.gm.id, outlet, date);
-  for (const v of state.voids ?? []) await act('gm', 'give void reason', `${(v as any).item ?? 'void'}`, () => giveVoidReason((v as any).id, pick(['Guest sent it back, cold', 'Wrong order keyed', 'Kitchen ran out'])));
+  for (const v of (state.voids ?? []).filter((x) => x.kind === 'report' && x.status === 'unexplained')) await act('gm', 'give void reason', v.item, () => giveVoidReason(v.ref, pick(['Guest sent it back, cold', 'Wrong order keyed', 'Kitchen ran out'])));
   await act('gm', 'enter card slip', rs(card), () => saveSlip(date, String(card)));
   const expected = await serviceRpc<number>('expected_cash', { p_outlet: outlet, p_date: date });
   // Most of the cash goes to the bank in hundreds, leaving ₹5,000 in the till for change.
@@ -908,7 +925,8 @@ async function edgeCases(d: number) {
     if (sent?.ok) {
       await act('gm', 'escalate request', `#${sent.id} New deep freezer`, () => decideRequest(sent.id, 'escalate', 'Big spend'));
       await act('owner', 'reject request', `#${sent.id} New deep freezer`, () => decideRequest(sent.id, 'reject', 'Next quarter'));
-      await act('receiver', 'mark a rejected request done', `#${sent.id}`, () => markRequestDone(sent.id, 'Bought it anyway'), 'refuse');
+      const fd = new FormData(); fd.set('id', String(sent.id)); fd.set('spent', 'no'); fd.set('note', 'Bought it anyway');
+      await act('receiver', 'mark a rejected request done', `#${sent.id}`, () => markRequestDone(fd), 'refuse');
     }
   }
 
@@ -957,7 +975,7 @@ async function edgeCases(d: number) {
       const spec = { by: sunilAs, supplierId: S.veg, invoice: `EDGE-GONE-${invoiceSeq++}`, lines: [lineFor('veg')] };
       let after = 'not attempted';
       try {
-        cookieJar().clear(); cookieJar().set('ki_session', oldCookie);
+        cookieJar().clear(); cookieJar().set('kanjo_session', oldCookie);
         const s = await startBill(spec).catch((e) => { throw e; });
         const r: any = await submitBill(detailsFor(spec, s.documentId));
         after = r?.kind ?? JSON.stringify(r).slice(0, 80);
@@ -983,7 +1001,7 @@ async function edgeCases(d: number) {
 // The floor draws its own random numbers, so the first outlet's week is the same with it or without it.
 
 const FLOOR = process.env.SIM_FLOOR === '1';
-const previousLive = process.env.KI_LIVE;
+const previousLive = process.env.KANJO_LIVE;
 
 let fseed = (Number(process.env.SIM_SEED ?? 20261123) ^ 0x2f1007) | 0;
 const frand = () => { fseed |= 0; fseed = (fseed + 0x6D2B79F5) | 0; let t = Math.imul(fseed ^ (fseed >>> 15), 1 | fseed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -1093,10 +1111,10 @@ function buildFloorOutlet() {
       ${FLOOR_TEAM.map((t) => `(${q(F[t.key].id)}, ${q(t.name)}, ${q(F[t.key].phone)}, extensions.crypt(${q(F[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
     insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
       ${FLOOR_TEAM.map((t) => `(${q(F[t.key].id)}, ${q(floorOutlet)}, ${q(t.role)}, ${q(t.duties)}, date '2026-11-01')`).join(',\n      ')};
-    set ki.test_clock = '2026-11-22 20:00+05:30';
-    select public.post_entry(${q(floorOutlet)}, public.business_date_for(public.ki_now()), 'opening', 'Opening balances', ${q(`opening:${floorOutlet}`)},
+    set kanjo.test_clock = '2026-11-22 20:00+05:30';
+    select public.post_entry(${q(floorOutlet)}, public.business_date_for(public.kanjo_now()), 'opening', 'Opening balances', ${q(`opening:${floorOutlet}`)},
       '[{"account":"1000","debit":5000000},{"account":"1020","debit":100000000},{"account":"3900","credit":105000000}]', 'posting-1.0', ${q(F.faccountant.id)});
-    reset ki.test_clock;
+    reset kanjo.test_clock;
   `);
 }
 
@@ -1601,10 +1619,10 @@ async function floorClose(d: number, date: string) {
   const jl = sales?.journal_lines ?? [];
   const cr = (a: string) => jl.filter((l) => l.account_code === a).reduce((t, l) => t + l.credit_kobo, 0);
   const dr = (a: string) => jl.filter((l) => l.account_code === a).reduce((t, l) => t + l.debit_kobo, 0);
-  const journalOk = !!sales && cr('4000') === summary.dishes && cr('2300') === summary.cgst + summary.sgst && cr('4100') === summary.service && cr('2400') === summary.tips
-    && dr('1010') === summary.card && dr('1000') === summary.cash && dr('1020') === summary.transfer && dr('4900') === summary.discounts
+  const journalOk = !!sales && cr('4000') === summary.dishes && cr('2310') === summary.cgst && cr('2320') === summary.sgst && cr('2300') === 0 && cr('4100') === summary.service && cr('2400') === summary.tips
+    && dr('1010') === summary.card && dr('1000') === summary.cash && dr('1015') === summary.transfer && dr('1020') === 0 && dr('4900') === summary.discounts
     && jl.reduce((t, l) => t + l.debit_kobo, 0) === jl.reduce((t, l) => t + l.credit_kobo, 0);
-  expectThat(`Floor: ${date}'s sales entry posts the bills (4000, 2300, 4100, 2400 against card, cash and UPI), balanced`, journalOk,
+  expectThat(`Floor: ${date}'s sales entry posts the bills (4000, CGST, SGST, 4100, 2400 against card, cash and UPI clearing), balanced`, journalOk,
     jl.map((l) => `${l.account_code} ${l.debit_kobo ? `Dr ${formatRupees(l.debit_kobo)}` : `Cr ${formatRupees(l.credit_kobo)}`}`).join(', ') || 'no sales entry');
   FLOOR_CLOSES[date] = { ...summary, expected, counted, closed: !!closed?.ok, journalOk };
   if (night) night.closed = !!closed?.ok;
@@ -1683,18 +1701,18 @@ async function floorWeek() {
 describe(`A week at ${OUTLET}`, () => {
   beforeAll(() => {
     psql(`
-      create schema if not exists ki_sim;
-      create table if not exists ki_sim.clock (id int primary key default 1, at timestamptz);
-      insert into ki_sim.clock (id, at) values (1, null) on conflict (id) do update set at = null;
-      create or replace function ki_sim.pre_request() returns void language plpgsql security definer as $$
+      create schema if not exists kanjo_sim;
+      create table if not exists kanjo_sim.clock (id int primary key default 1, at timestamptz);
+      insert into kanjo_sim.clock (id, at) values (1, null) on conflict (id) do update set at = null;
+      create or replace function kanjo_sim.pre_request() returns void language plpgsql security definer as $$
       declare t timestamptz;
       begin
-        select at into t from ki_sim.clock where id = 1;
-        if t is not null then perform set_config('ki.test_clock', t::text, true); end if;
+        select at into t from kanjo_sim.clock where id = 1;
+        if t is not null then perform set_config('kanjo.test_clock', t::text, true); end if;
       end $$;
-      grant usage on schema ki_sim to anon, authenticated, service_role;
-      grant execute on function ki_sim.pre_request() to anon, authenticated, service_role;
-      alter role authenticator set pgrst.db_pre_request = 'ki_sim.pre_request';
+      grant usage on schema kanjo_sim to anon, authenticated, service_role;
+      grant execute on function kanjo_sim.pre_request() to anon, authenticated, service_role;
+      alter role authenticator set pgrst.db_pre_request = 'kanjo_sim.pre_request';
       notify pgrst, 'reload config';
     `);
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -1725,15 +1743,15 @@ describe(`A week at ${OUTLET}`, () => {
     delete process.env.ANTHROPIC_API_KEY; // people type their bills; the assistant switches the key on for its own call
     buildOutlet();
     if (FLOOR) {
-      process.env.KI_LIVE = 'off'; // the floor's screens are read through their feeds here; nothing listens for pings
+      process.env.KANJO_LIVE = 'off'; // the floor's screens are read through their feeds here; nothing listens for pings
       buildFloorOutlet();
     }
   });
 
   afterAll(() => {
-    if (FLOOR) { if (previousLive === undefined) delete process.env.KI_LIVE; else process.env.KI_LIVE = previousLive; }
+    if (FLOOR) { if (previousLive === undefined) delete process.env.KANJO_LIVE; else process.env.KANJO_LIVE = previousLive; }
     vi.useRealTimers();
-    psql(`alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config'; drop schema if exists ki_sim cascade;`);
+    psql(`alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config'; drop schema if exists kanjo_sim cascade;`);
   });
 
   it('runs Monday to Sunday', async () => {
@@ -1785,10 +1803,12 @@ describe(`A week at ${OUTLET}`, () => {
     clock(today, '09:30');
     const sun = CLOSES[WEEK[6]!];
     if (sun?.card) await act('accountant', 'enter card settlement', `${WEEK[6]}: card ${rs(sun.card as number)}`, () => enterSettlement(WEEK[6]!, String((sun.card as number) - Math.round((sun.card as number) * 0.005)), String(Math.round((sun.card as number) * 0.005)), 'CARD-SET-7'));
+    if (sun?.transfer) await act('accountant', 'enter UPI settlement', `${WEEK[6]}: UPI ${rs(sun.transfer as number)}, no fee`, () => enterUpiSettlement(WEEK[6]!, String(sun.transfer), '', 'UPI-SET-7'));
     // Days closed the next morning get their settlement once closed.
     for (const date of [WEEK[3]!, WEEK[5]!]) {
       const c = CLOSES[date];
       if (c?.closed && c.card) await act('accountant', 'enter card settlement', `${date} (closed late): card ${rs(c.card as number)}`, () => enterSettlement(date, String((c.card as number) - Math.round((c.card as number) * 0.005)), String(Math.round((c.card as number) * 0.005)), `CARD-SET-L-${date}`));
+      if (c?.closed && c.transfer) await act('accountant', 'enter UPI settlement', `${date} (closed late): UPI ${rs(c.transfer as number)}, no fee`, () => enterUpiSettlement(date, String(c.transfer), '', `UPI-SET-L-${date}`));
     }
     // A payment retried after it went through (a refresh and resubmit) must not pay twice.
     {

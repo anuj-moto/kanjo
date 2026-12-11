@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { FLOW_LABEL, HEAD_NAMES } from '@ki/core';
+import { FLOW_LABEL, HEAD_NAMES, type ReportTable } from '@kanjo/core';
 import { PRODUCT_NAME } from '@/lib/brand';
 import type { Insights, TransactionRow, supplierReport, TrialBalance } from '../insights';
 
@@ -53,6 +53,7 @@ export async function summaryXlsx(meta: ReportMeta, d: Insights) {
   const t = d.totals;
   const lines: [string, number | null][] = [
     ['Net sales (after discounts, before taxes and service charge)', t.netSales],
+    ['Service charge', t.serviceCharge],
     ['Purchases and cost of sales', -t.costOfSales],
     ...Object.entries(t.heads).filter(([, n]) => n !== 0).map(([code, n]) => [`  ${headName(code)}`, -n] as [string, number]),
     ['Operating costs', -t.operating],
@@ -100,6 +101,7 @@ const headName = (code: string) => HEAD_NAMES[code] ?? code;
 function beforeOf(line: string, d: Insights): number | null {
   const b = d.before;
   if (line.startsWith('Net sales')) return rupees(b.netSales);
+  if (line === 'Service charge') return rupees(b.serviceCharge);
   if (line.startsWith('Purchases')) return -rupees(b.costOfSales);
   if (line === 'Operating costs') return -rupees(b.operating);
   if (line === 'Profit' || line === 'Loss') return rupees(b.profit);
@@ -143,5 +145,18 @@ export async function trialXlsx(meta: ReportMeta, tb: TrialBalance) {
     { header: 'Account', key: 'code', width: 10 }, { header: 'Name', key: 'name', width: 32 }, { header: 'Debit', key: 'debit', width: 18, money: true }, { header: 'Credit', key: 'credit', width: 18, money: true },
   ], tb.lines.map((l) => ({ code: l.code, name: l.name, debit: l.debit ? rupees(l.debit) : null, credit: l.credit ? rupees(l.credit) : null })),
   { code: 'Totals', debit: rupees(tb.debits), credit: rupees(tb.credits) }, `At the end of ${human(meta.to)}`);
+  return done(wb);
+}
+
+/** The accountant's month reports (registers, ledgers, the GST summary): one sheet per table, money as rupees. */
+export async function tablesXlsx(meta: ReportMeta, tables: ReportTable[]) {
+  const wb = book(meta);
+  for (const t of tables) {
+    const cols: Col[] = t.columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 14, money: c.kind === 'money', date: c.kind === 'date' }));
+    const money = new Set(t.columns.filter((c) => c.kind === 'money').map((c) => c.key));
+    const rupeesRow = (r: Record<string, unknown>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, money.has(k) && typeof v === 'number' ? rupees(v) : v]));
+    const name = (t.name.charAt(0).toUpperCase() + t.name.slice(1).replace(/-/g, ' ')).slice(0, 31);
+    sheet(wb, name, t.title, meta, cols, t.rows.map(rupeesRow), t.totals ? rupeesRow(t.totals) : undefined);
+  }
   return done(wb);
 }

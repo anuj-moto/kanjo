@@ -1,4 +1,4 @@
-import { ACCOUNTS, NEEDS_SUPPLIER, type AccountCode, parseRupees } from '@ki/core';
+import { ACCOUNTS, NEEDS_SUPPLIER, type AccountCode, parseRupees } from '@kanjo/core';
 import { DbError, rpc, select } from './db';
 
 // Adjustments: a correcting entry the accountant proposes with a reason and the owner approves. The owner's own post at once,

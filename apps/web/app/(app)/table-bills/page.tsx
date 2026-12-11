@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { ChevronRight, HandCoins, Landmark, ReceiptIndianRupee, Sparkles } from 'lucide-react';
-import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS, type PaymentMethod } from '@ki/core';
+import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS, type PaymentMethod } from '@kanjo/core';
 import { billDays, paidBills, type PaidBill } from '@/server/tables';
 import { canSeeTableBills, requireViewer, today } from '@/server/session';
-import { DaySwitcher } from '@/components/ki/day-switcher';
-import { clock, longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { HeroCard, StatCard } from '@/components/ki/stat-card';
-import { StatusBadge } from '@/components/ki/status';
-import { tableName } from '@/components/ki/floor/lines';
+import { DaySwitcher } from '@/components/kanjo/day-switcher';
+import { clock, longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { HeroCard, StatCard } from '@/components/kanjo/stat-card';
+import { StatusBadge } from '@/components/kanjo/status';
+import { tableName } from '@/components/kanjo/floor/lines';
 
 export const metadata = { title: 'Table bills' };
 
@@ -40,7 +40,7 @@ export default async function TableBills({ searchParams }: { searchParams: Promi
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Table bills" subtitle="Every bill paid at the tables, with its GST. A bill opens as its GST invoice." />
+      <PageHeader title="Table bills" />
       <DaySwitcher basePath="/table-bills" current={option(date)} prev={prev ? option(prev) : null} next={next ? option(next) : null} days={all.map(option)} />
 
       {bills.length ? (

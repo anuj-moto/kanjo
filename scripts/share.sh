@@ -3,7 +3,7 @@
 # (supabase/test-stack), behind a temporary public https link from Cloudflare, with the Mac kept awake. It stops by
 # itself after HOURS hours (8 by default), or when stopped with Ctrl+C. The link changes every time it starts.
 # Switched off on the public link: the developer sign-in list and Claude. Testers sign in with phone and PIN.
-# The floor's screens poll every 2 seconds instead of using Realtime (KI_LIVE=off: a phone can't reach the test stack's
+# The floor's screens poll every 2 seconds instead of using Realtime (KANJO_LIVE=off: a phone can't reach the test stack's
 # Realtime on 127.0.0.1). Dish photos and logos don't load over the link either: storage stays on 127.0.0.1 too.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,10 +27,10 @@ import json, sys, secrets, shlex
 s = json.load(sys.stdin)
 assert s["API_URL"] == "http://127.0.0.1:55321", "not the test stack"
 env = {"SUPABASE_URL": s["API_URL"], "SUPABASE_PUBLISHABLE_KEY": s["PUBLISHABLE_KEY"], "SUPABASE_SECRET_KEY": s["SECRET_KEY"], "SUPABASE_JWT_SECRET": s["JWT_SECRET"],
-       "KI_SESSION_SECRET": secrets.token_hex(32), "KI_ADMIN_TOKEN": secrets.token_hex(24), "CRON_SECRET": secrets.token_hex(24),
+       "KANJO_SESSION_SECRET": secrets.token_hex(32), "KANJO_ADMIN_TOKEN": secrets.token_hex(24), "CRON_SECRET": secrets.token_hex(24),
        "POSTMARK_INBOUND_PASSWORD": secrets.token_hex(24), "POSTMARK_INBOUND_USER": "postmark",
-       "KI_DEV_LOGIN": "0", "ANTHROPIC_API_KEY": "", "NEXT_TELEMETRY_DISABLED": "1",
-       "KI_LIVE": "off", "KI_LIVE_POLL_MS": "2000"}
+       "KANJO_DEV_LOGIN": "0", "ANTHROPIC_API_KEY": "", "NEXT_TELEMETRY_DISABLED": "1",
+       "KANJO_LIVE": "off", "KANJO_LIVE_POLL_MS": "2000"}
 print("\n".join(f"export {k}={shlex.quote(v)}" for k, v in env.items()))
 ' 2>/dev/null)" && [ -n "$ENV" ] && break
   sleep 2

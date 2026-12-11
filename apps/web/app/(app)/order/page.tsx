@@ -1,12 +1,12 @@
 
 import { ClipboardList } from 'lucide-react';
-import { readerEnabled } from '@ki/reader';
+import { readerEnabled } from '@kanjo/reader';
 import { select } from '@/server/db';
 import { listOrders, pricesBySupplier } from '@/server/orders';
 import { canOrder, canSeeOrders, has, requireViewer, today } from '@/server/session';
-import { longDate } from '@/components/ki/format';
-import { OrderCard } from '@/components/ki/orders/order-card';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
+import { longDate } from '@/components/kanjo/format';
+import { OrderCard } from '@/components/kanjo/orders/order-card';
+import { EmptyState, PageHeader, Section } from '@/components/kanjo/primitives';
 import { Compose } from './compose';
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -28,9 +28,7 @@ export default async function Order() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Order"
-        subtitle={sendsTo === 'gm' ? 'What the kitchen needs from each supplier. The GM approves it, then it goes to the supplier.'
-          : 'An order for the kitchen. Prices come from the last approved bill of each item.'} />
+      <PageHeader title="Order" />
       <Compose suppliers={suppliers} prices={prices} days={days} readerOn={readerEnabled()} sendsTo={sendsTo} readOnly={v.readOnly} />
       <Section title="Your orders" className="mt-10">
         {mine.length ? (

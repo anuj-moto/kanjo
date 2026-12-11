@@ -5,7 +5,7 @@ import { atClock, sqlText, world } from '../support/world';
 import { told, today, waitingFor } from '../support/views';
 import { readerOffInThisFile, receiveBill } from '../support/bills';
 import { decide, propose } from '@/app/(app)/adjustments/actions';
-import { explainDifference, matchStatementLine, pasteStatement, saveBankBalance, saveSupplierStatement, signTheMonth } from '@/app/(app)/reconcile/actions';
+import { explainDifference, matchStatementLine, pasteStatement, saveBankBalance, saveStockCount, saveSupplierStatement, signTheMonth } from '@/app/(app)/reconcile/actions';
 import { paySupplier } from '@/app/(app)/payments/actions';
 import { listAdjustments } from '@/server/adjustments';
 import { bankView, reconItems } from '@/server/accountant';
@@ -112,6 +112,10 @@ describe('Signing off a month', () => {
     // A quiet day of last month in the books: a diesel cost posted that evening, long since locked.
     atClock(`${mid} 20:00+05:30`, `select public.post_entry(${sqlText(w.outlet)}, ${sqlText(mid)}, 'cost', 'Diesel', ${sqlText(`diesel:${w.outlet}`)},
       '[{"account":"6100","debit":4800000},{"account":"1000","credit":4800000}]', 'posting-1.0', ${sqlText(w.people.owner.id)});`);
+    // Not before the stock is counted, or said plainly not to be.
+    await as(w.people.accountant);
+    expect(await signTheMonth(month)).toMatchObject({ ok: false, message: expect.stringMatching(/stock isn.t counted/) });
+    expect(await saveStockCount(month, false, '', 'This outlet keeps no stock')).toMatchObject({ ok: true });
     await as(w.people.owner);
     expect(await signTheMonth(month)).toMatchObject({ ok: false, message: expect.stringMatching(/accountant signs first/i) });
     await as(w.people.accountant);

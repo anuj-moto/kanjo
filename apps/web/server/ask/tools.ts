@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { dayHref, entriesHref } from '@/lib/links';
 import { z } from 'zod';
-import { addDays, basisPoints, daysBetween, formatRupees, HEAD_NAMES, rangeFor } from '@ki/core';
+import { ENTRY_TYPE_NAMES, dayName, addDays, basisPoints, daysBetween, formatRupees, HEAD_NAMES, perCover, rangeFor, taxesByHead } from '@kanjo/core';
 import { matches } from '@/lib/search';
 import { reconItems } from '@/server/accountant';
 import { listAdjustments } from '@/server/adjustments';
@@ -16,7 +17,7 @@ import { activity, peopleAt } from '@/server/people';
 import { listRequests } from '@/server/requests';
 import type { Outlet } from '@/server/session';
 import { supplierDirectory } from '@/server/suppliers';
-import { plainName, roleLabel } from '@/components/ki/format';
+import { plainName, roleLabel } from '@/components/kanjo/format';
 
 // What Ask Kanjō can look up. Every tool reads, none writes: the assistant can tell the owner about their books but never
 // change them. Reads go through the same functions as their screens, as them, so row-level security still decides what comes
@@ -87,8 +88,9 @@ async function whatsWaiting(ctx: AskContext, i: { outlet?: string }) {
     adjustments_to_approve: some(adjustments.filter((a) => a.status === 'proposed').map((a) => ({ reason: clip(a.reason, 100), proposed_by: who(a.proposed_by) }))),
     payments_due: some(alerts.map((a) => ({ supplier: a.supplier, invoice: a.invoiceNo, outstanding: N(a.outstanding), due: a.dueDate, when: a.when }))),
     due_in_the_next_7_days: { bills: soon.length, total: N(soon.reduce((t, d) => t + d.outstanding, 0)) },
-    card_days_not_settled_by_the_bank: { days: unsettled.length, card_sales: N(unsettled.reduce((t, u) => t + u.card_kobo, 0)), oldest: unsettled.map((u) => u.business_date).sort()[0] ?? null,
-      latest: [...unsettled].sort((a, b) => b.business_date.localeCompare(a.business_date)).slice(0, 5).map((u) => ({ day: u.business_date, card_sales: N(u.card_kobo) })) },
+    days_not_settled_by_the_bank: { days: unsettled.length, card_sales: N(unsettled.reduce((t, u) => t + u.card_kobo, 0)), upi_sales: N(unsettled.reduce((t, u) => t + u.upi_kobo, 0)),
+      oldest: unsettled.map((u) => u.business_date).sort()[0] ?? null,
+      latest: [...unsettled].sort((a, b) => b.business_date.localeCompare(a.business_date)).slice(0, 5).map((u) => ({ day: u.business_date, card_sales: N(u.card_kobo), upi_sales: N(u.upi_kobo) })) },
     reconciliation_differences_open: some(recon.filter((r) => r.status === 'open').map((r) => ({ what: r.title, difference: N(r.difference_kobo), period_end: r.period_end }))),
     unread_notifications: unread,
   };
@@ -102,12 +104,18 @@ async function dayAtOutlet(ctx: AskContext, i: { date?: string; outlet?: string 
   const f = dayFigures(es);
   const names = await personNames(es.map((e) => e.posted_by));
   const lines = es.filter((e) => e.entry_type === 'sales').flatMap((e) => e.journal_lines);
-  const sum = (codes: string[], side: 'debit_kobo' | 'credit_kobo') => lines.filter((l) => codes.includes(l.account_code)).reduce((t, l) => t + l[side], 0);
+  const tax = taxesByHead(lines);
   const r = nums.report;
   return {
     outlet: o.name, date, state: status.state,
-    sales: f.sales ? { net_sales_before_taxes: N(sum(['4000', '4100'], 'credit_kobo') - sum(['4900'], 'debit_kobo')), taxes_and_service_charge: N(sum(['2300'], 'credit_kobo')), discounts: N(f.sales.discounts), on_card: N(f.sales.card) } : 'no sales posted for this day yet',
-    pos_report: r ? { gross: N(r.gross_kobo), covers: r.covers, bills: r.bills, card: N(r.card_kobo), cash: N(r.cash_kobo), transfer: N(r.transfer_kobo) } : null,
+    sales: f.sales ? {
+      net_sales: N(f.sales.net), service_charge: N(f.sales.service), discounts: N(f.sales.discounts), on_card: N(f.sales.card), by_upi: N(f.sales.upi),
+      // A day closed before the tax split has its taxes in one figure (with any service charge in it).
+      taxes: tax.unsplit ? { all_taxes_and_service_charge_before_the_split: N(tax.unsplit) } : { cgst: N(tax.cgst), sgst: N(tax.sgst), vat: N(tax.vat) },
+      net_sales_per_cover: r?.covers ? N(perCover(f.sales.net, r.covers)) : null,
+    } : 'no sales posted for this day yet',
+    pos_report: r ? { bills_total: N(r.gross_kobo - r.discounts_kobo), covers: r.covers, bills: r.bills, card: N(r.card_kobo), cash: N(r.cash_kobo),
+      upi: r.upi_kobo === null ? null : N(r.upi_kobo), bank_transfer: N(r.transfer_kobo - (r.upi_kobo ?? 0)) } : null,
     purchases: { total: N(f.purchases.total), on_credit: N(f.purchases.credit), paid_in_cash: N(f.purchases.cash), bills: f.purchases.count },
     purchase_to_sales: pct(f.purchaseToSalesBp),
     costs: N(f.costs),
@@ -201,12 +209,12 @@ async function teamActivity(ctx: AskContext, i: { person?: string; days?: number
 
 const TOOLS = {
   whats_waiting: {
-    description: 'Everything waiting on the owner at an outlet right now: stopped bills, orders, requests, new suppliers, costs and adjustments to approve, supplier payments due, card days the bank has not settled, open reconciliation differences, and unread notifications. Use for "what\'s pending", "anything for me", "what needs my attention".',
+    description: 'Everything waiting on the owner at an outlet right now: stopped bills, orders, requests, new suppliers, costs and adjustments to approve, supplier payments due, days whose card or UPI money the bank has not settled, open reconciliation differences, and unread notifications. Use for "what\'s pending", "anything for me", "what needs my attention".',
     input: z.object({ outlet: outletField }),
     run: whatsWaiting,
   },
   day_at_outlet: {
-    description: 'One business day: sales (net, taxes and service charge, discounts, card), the POS report with covers, purchases, costs, the cash count, whether the day is closed and clean, and every entry posted that day with who posted it. Use for "how was yesterday", "who posted what today", "did we close clean".',
+    description: 'One business day: sales (net sales, service charge, taxes by head, discounts, card, UPI), the POS report with covers, purchases, costs, the cash count, whether the day is closed and clean, and every entry posted that day with who posted it. Use for "how was yesterday", "who posted what today", "did we close clean".',
     input: z.object({ date: day.optional().describe('The business day, YYYY-MM-DD. Leave out for today.'), outlet: outletField }),
     run: dayAtOutlet,
   },
@@ -224,7 +232,7 @@ const TOOLS = {
     run: moneyOwed,
   },
   find_transactions: {
-    description: 'Entries in the books over up to 93 days, newest first, with type, memo, supplier, amount and who posted it, and the total of what matched. Filter by supplier, entry type (Purchase bill, Supplier payment, Cost, Sales day, Card settlement, Cash count, Cash banked, Adjustment, Credit note, Supplier advance), who posted it, or words in the memo. Use for "what did we buy from X", "all payments last week", "what did Ramesh post".',
+    description: 'Entries in the books over up to 93 days, newest first, with type, memo, supplier, amount and who posted it, and the total of what matched. Filter by supplier, entry type (Purchase bill, Supplier payment, Cost, Sales day, Settlement (card or UPI), Cash count, Cash banked, Adjustment, Credit note, Supplier advance), who posted it, or words in the memo. Use for "what did we buy from X", "all payments last week", "what did Ramesh post".',
     input: z.object({
       from: day.describe('First day, YYYY-MM-DD.'), to: day.describe('Last day, YYYY-MM-DD.'),
       supplier: z.string().max(80).optional(), type: z.string().max(40).optional(), posted_by: z.string().max(80).optional(), text: z.string().max(80).optional(), outlet: outletField,
@@ -279,4 +287,24 @@ export async function runTool(ctx: AskContext, name: string, input: unknown): Pr
     console.error('ask tool failed', name, e);
     return { content: 'The books could not be read just now.', isError: true };
   }
+}
+
+/**
+ * The entries a lookup read, as a link the screen shows under the answer: built here from the checked input, never from
+ * the answer's words. Only for the outlet the owner is in (the entries screen shows that outlet).
+ */
+export function sourceFor(ctx: AskContext, name: string, input: unknown): { label: string; href: string } | null {
+  const i = (input ?? {}) as Record<string, unknown>;
+  if (i.outlet && i.outlet !== ctx.outlet.name && i.outlet !== ctx.outlet.id) return null;
+  const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+  const span = (from: string, to: string) => (from === to ? dayName(from) : `${dayName(from)} to ${dayName(to)}`);
+  if (name === 'day_at_outlet') { const date = day(i.date) ?? ctx.today; return { label: `Entries, ${dayName(date)}`, href: dayHref(date) }; }
+  const from = day(i.from), to = day(i.to);
+  if (!from || !to) return null;
+  if (name === 'business_summary') return { label: `Entries, ${span(from, to)}`, href: entriesHref({ from, to }) };
+  if (name === 'find_transactions') {
+    const type = typeof i.type === 'string' && i.type in ENTRY_TYPE_NAMES ? i.type : undefined;
+    return { label: `${type ? ENTRY_TYPE_NAMES[type as keyof typeof ENTRY_TYPE_NAMES] : 'Entries'}, ${span(from, to)}`, href: entriesHref({ from, to, type }) };
+  }
+  return null;
 }

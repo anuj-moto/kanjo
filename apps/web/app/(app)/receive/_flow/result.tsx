@@ -3,25 +3,25 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Camera, CircleAlert, CircleX, Clock, List, Plus, Send } from 'lucide-react';
 import { cn } from 'cn';
-import { formatRupees, type Check } from '@ki/core';
+import { formatRupees, type Check } from '@kanjo/core';
 import type { ReceiveResult } from '@/server/receive';
-import { ChecksList } from '@/components/ki/checks-list';
-import { longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
+import { ChecksList } from '@/components/kanjo/checks-list';
+import { longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { SuccessMark } from '@/components/ki/success-mark';
+import { SuccessMark } from '@/components/kanjo/success-mark';
 
 type Of<K extends ReceiveResult['kind']> = Extract<ReceiveResult, { kind: K }>;
 
 function Head({ tone, icon, title, sub, children }: { tone: 'ok' | 'wait' | 'stop'; icon: ReactNode; title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center pt-4 text-center">
-      <span className={cn('grid size-16 place-items-center rounded-full animate-in zoom-in-50 fade-in duration-300 motion-reduce:animate-none',
+      <span className={cn('grid size-16 place-items-center rounded-md animate-in zoom-in-50 fade-in duration-300 motion-reduce:animate-none',
         tone === 'ok' ? 'bg-success-soft text-success' : tone === 'wait' ? 'bg-warning-soft text-warning' : 'bg-danger-soft text-destructive')}>
         {icon}
       </span>
-      <h1 className="mt-4 text-[1.625rem] font-bold tracking-[-0.025em]">{title}</h1>
+      <h1 className="mt-4 font-title text-xl font-semibold">{title}</h1>
       {sub ? <p className="mt-1 max-w-sm text-muted-foreground">{sub}</p> : null}
       {children}
     </div>
@@ -42,12 +42,12 @@ export function PostedResult({ result, onAnother }: { result: Of<'posted'>; onAn
     <div className="space-y-6">
       <div className="flex flex-col items-center pt-6 text-center">
         <SuccessMark />
-        <h1 className="mt-4 text-[1.625rem] font-bold tracking-[-0.025em]">Bill posted</h1>
+        <h1 className="mt-4 font-title text-xl font-semibold">Bill posted</h1>
       </div>
       <Card className="gap-0 py-0">
         <div className="border-b px-5 py-6 text-center"><Money kobo={result.total} variant="hero" /></div>
         <dl className="space-y-3.5 px-5 py-5 text-[0.9375rem]">
-          {[['Supplier', result.supplierName], ['Paid', result.mode === 'credit' ? 'On credit' : 'Cash, from the till'], ['In the books', `${longDate(result.businessDate)}, entry ${result.entryId}`]].map(([k, v]) => (
+          {[['Supplier', result.supplierName], ['Paid', result.mode === 'credit' ? 'On credit' : 'Cash, from the cash counter'], ['In the books', `${longDate(result.businessDate)}, entry ${result.entryId}`]].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
           ))}
         </dl>
@@ -83,7 +83,7 @@ export function MismatchResult({ result, readTotals, onRetake, onSend, sending }
     <div className="space-y-6">
       <Head tone="wait" icon={<CircleAlert aria-hidden className="size-9" />} title="The total doesn't match the reading"
         sub="Your total stays as you typed it. If the photo is blurred or cut off, retake it. If the paper really says this, send it to the GM.">
-        <dl className="mt-4 w-full max-w-xs divide-y rounded-xl border bg-card text-left">
+        <dl className="mt-4 w-full max-w-xs divide-y rounded-2xl bg-card text-left">
           {([['You typed', result.total], ['Reading 1', r1], ['Reading 2', r2]] as const).map(([k, v]) => (
             <div key={k} className="flex justify-between px-4 py-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="figures font-semibold">{v !== null ? formatRupees(v) : 'Unclear'}</dd></div>
           ))}
@@ -91,7 +91,7 @@ export function MismatchResult({ result, readTotals, onRetake, onSend, sending }
       </Head>
       <div className="space-y-2">
         <Button size="lg" className="w-full" onClick={onRetake}><Camera aria-hidden />Retake the bill photo</Button>
-        <Button size="lg" variant="outline" className="w-full bg-card" disabled={sending} onClick={onSend}><Send aria-hidden />Send to the GM</Button>
+        <Button size="lg" variant="outline" className="w-full" disabled={sending} onClick={onSend}><Send aria-hidden />Send to the GM</Button>
       </div>
     </div>
   );
@@ -105,7 +105,7 @@ export function DuplicateResult({ result, onAsk, onAnother, asking }: { result: 
         sub={`This invoice from ${result.supplierName} was entered before, so nothing was added.`} />
       <div className="space-y-2">
         <Button size="lg" className="w-full" onClick={onAnother}><Plus aria-hidden />Receive another bill</Button>
-        <Button size="lg" variant="outline" className="w-full bg-card" disabled={asking} onClick={onAsk}>It&apos;s a different bill: ask the owner</Button>
+        <Button size="lg" variant="outline" className="w-full" disabled={asking} onClick={onAsk}>It&apos;s a different bill: ask the owner</Button>
       </div>
     </div>
   );
@@ -116,8 +116,8 @@ export function NotPostedResult({ result, onFix, onReview }: { result: Of<'check
   return (
     <div className="space-y-6">
       <Head tone="stop" icon={<CircleX aria-hidden className="size-9" />} title="Not posted. Something is missing." sub="Add what's missing, then post again. Nothing went into the books." />
-      <ChecksList checks={result.outcome.checks} action={(c) => <Button type="button" size="sm" variant="outline" className="bg-card" onClick={() => onFix(c as Check)}>Fix it</Button>} />
-      <Button size="lg" variant="outline" className="w-full bg-card" onClick={onReview}>Back to the bill</Button>
+      <ChecksList checks={result.outcome.checks} action={(c) => <Button type="button" size="sm" variant="outline" onClick={() => onFix(c as Check)}>Fix it</Button>} />
+      <Button size="lg" variant="outline" className="w-full" onClick={onReview}>Back to the bill</Button>
     </div>
   );
 }

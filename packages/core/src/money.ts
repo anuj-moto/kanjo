@@ -57,6 +57,25 @@ export function moneyParts(minor: number): { sign: '' | '−'; symbol: '₹'; wh
   };
 }
 
+/**
+ * An amount short enough for a tile: never more than four digits. Up to ₹9,999 it is the whole rupees (paise rounded
+ * away); from there three figures and the Indian unit: ₹68.2K, ₹4.08L, ₹1.28Cr. The exact amount stays one tap away.
+ */
+export function compactParts(minor: number): { sign: '' | '−'; symbol: '₹'; number: string; unit: '' | 'K' | 'L' | 'Cr' } {
+  const rupees = Math.round(Math.abs(minor) / 100);
+  const sign = minor < 0 && rupees ? '−' : '';
+  if (rupees < 10_000) return { sign, symbol: '₹', number: groupIndian(String(rupees)), unit: '' };
+  const three = (n: number) => (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, (m) => (m.startsWith('.') ? '' : m));
+  for (const [size, unit, next] of [[1_000, 'K', 'L'], [100_000, 'L', 'Cr']] as const) {
+    if (rupees < size * 100) {
+      const n = three(rupees / size);
+      // 99,960 rounds to "100K": say it in the next unit up instead.
+      return n === '100' ? { sign, symbol: '₹', number: '1', unit: next } : { sign, symbol: '₹', number: n, unit };
+    }
+  }
+  const cr = rupees / 10_000_000;
+  return { sign, symbol: '₹', number: cr >= 100 ? groupIndian(cr.toFixed(0)) : three(cr), unit: 'Cr' };
+}
 /** ₹1,23,456 or ₹1,23,456.50 (paise only when not zero); a negative is −₹500. Indian (en-IN) grouping. */
 export function formatRupees(minor: number): string {
   const p = moneyParts(minor);

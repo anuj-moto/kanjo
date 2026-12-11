@@ -101,7 +101,7 @@ begin
   select * into e from public.pos_emails where id = p_email for update;
   if not found or e.outlet_id is null then raise exception 'that emailed report isn''t for this outlet'; end if;
   if not public.member_has_role(e.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner enters the sales report'; end if;
-  update public.pos_emails set used_at = coalesce(used_at, public.ki_now()), used_by = coalesce(used_by, p_by) where id = p_email;
+  update public.pos_emails set used_at = coalesce(used_at, public.kanjo_now()), used_by = coalesce(used_by, p_by) where id = p_email;
 end $$;
 
 -- ---------------------------------------------------------------- Slack: one queued message per alert

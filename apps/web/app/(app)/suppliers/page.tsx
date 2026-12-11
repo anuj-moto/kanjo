@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { MessageCircle, Phone, Store } from 'lucide-react';
-import { splitPhone } from '@ki/core';
+import { splitPhone } from '@kanjo/core';
 import { personNames, supplierBalances } from '@/server/books';
 import { has, requireViewer } from '@/server/session';
 import { supplierAliases, supplierDirectory, type SupplierRow } from '@/server/suppliers';
-import { plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { AddSupplier, DecideSupplier, EditSupplier, SupplierNames } from './supplier-forms';
-import { Disclosure } from '@/components/ki/disclosure';
-import { SearchField, SearchGroup, SearchHit, SearchNone, SearchScope } from '@/components/ki/search-filter';
+import { Disclosure } from '@/components/kanjo/disclosure';
+import { SearchField, SearchGroup, SearchHit, SearchNone, SearchScope } from '@/components/kanjo/search-filter';
 
 const digits = (p: string) => p.replace(/\D/g, '');
 
@@ -50,8 +50,8 @@ export default async function Suppliers() {
           </p>
           {s.phone ? (
             <span className="mt-2 flex flex-wrap gap-2">
-              <a href={`https://wa.me/${digits(s.phone)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-success-soft px-3.5 text-sm font-semibold text-success pointer-coarse:h-11"><MessageCircle aria-hidden className="size-4" />WhatsApp</a>
-              <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="figures inline-flex h-9 items-center gap-1.5 rounded-full bg-muted px-3.5 text-sm font-semibold pointer-coarse:h-11"><Phone aria-hidden className="size-4" />{s.phone}</a>
+              <a href={`https://wa.me/${digits(s.phone)}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-success-soft px-3.5 text-sm font-semibold text-success pointer-coarse:h-11"><MessageCircle aria-hidden className="size-4" />WhatsApp</a>
+              <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="figures inline-flex h-9 items-center gap-1.5 rounded-md bg-muted px-3.5 text-sm font-semibold pointer-coarse:h-11"><Phone aria-hidden className="size-4" />{s.phone}</a>
             </span>
           ) : null}
         </div>
@@ -70,14 +70,13 @@ export default async function Suppliers() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Suppliers"
-        subtitle={seesBalances ? 'Who you buy from, and what is owed to each, worked out from the journal.' : 'Who you buy from. A new supplier needs the owner’s approval before it can be ordered from.'}
         action={canEdit ? <AddSupplier isOwner={isOwner} /> : undefined} />
 
       {pending.length ? (
         <Section title={isOwner ? 'Waiting for you' : 'Waiting for the owner'} aside={`${pending.length}`}>
           <ul className="space-y-2.5">
             {pending.map((s) => (
-              <li key={s.id} className="rounded-xl border bg-card p-4">
+              <li key={s.id} className="rounded-2xl bg-card p-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold">{s.name}</span>
                   <StatusBadge tone="wait">New supplier</StatusBadge>

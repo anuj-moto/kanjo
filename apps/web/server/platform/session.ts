@@ -1,20 +1,20 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { countryOf, normalizePhone } from '@ki/core';
-import { clock } from '../../components/ki/format';
+import { countryOf, normalizePhone } from '@kanjo/core';
+import { clock } from '../../components/kanjo/format';
 import { sign, unsign } from '../../lib/signed-cookie';
 import type { SignInResult } from '../auth';
 import { rpc, select } from '../db';
 import { UUID } from '../session';
 
-// The platform console's own sign-in, apart from any restaurant's. Its session is the cookie `ki_platform`: the signed
+// The platform console's own sign-in, apart from any restaurant's. Its session is the cookie `kanjo_platform`: the signed
 // value `platform:<person id>:<session version>:<issued at, unix seconds>`, sent only to /platform, never to scripts
 // (httpOnly) and never with a request that starts on another site (sameSite strict). It lasts 8 hours, and the server
 // holds it to that itself: the browser's expiry alone doesn't end a copied cookie. Every page and action of the console
 // starts with requirePlatformAdmin(), which also checks in the database that the person is still a platform admin.
 
-export const PLATFORM_COOKIE = 'ki_platform';
+export const PLATFORM_COOKIE = 'kanjo_platform';
 const MAX_AGE_SECONDS = 8 * 60 * 60;
 /** How far ahead of this server's clock an issue time may be (another server's clock running fast). */
 const CLOCK_SKEW_SECONDS = 5 * 60;

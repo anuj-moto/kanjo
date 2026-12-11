@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { cn } from 'cn';
 import { activity, peopleAt } from '@/server/people';
 import { has, requireViewer } from '@/server/session';
-import { ActivityList } from '@/components/ki/activity-list';
-import { plainName } from '@/components/ki/format';
-import { EmptyState, PageHeader } from '@/components/ki/primitives';
+import { ActivityList } from '@/components/kanjo/activity-list';
+import { plainName } from '@/components/kanjo/format';
+import { EmptyState, PageHeader } from '@/components/kanjo/primitives';
 
 const PERIODS = [{ days: 1, label: 'Today' }, { days: 7, label: '7 days' }, { days: 30, label: '30 days' }];
 
@@ -21,11 +21,11 @@ export default async function Activity({ searchParams }: { searchParams: Promise
   const rows = await activity(v.outlet.id, v.signedIn.id, person, days);
   const names = new Map(people);
   const href = (p: string | null, d: number) => `/activity?days=${d}${p ? `&person=${p}` : ''}`;
-  const chip = (on: boolean) => cn('inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap transition-colors pointer-coarse:h-11', on ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground');
+  const chip = (on: boolean) => cn('inline-flex h-9 shrink-0 items-center rounded-md border px-3.5 text-sm font-semibold whitespace-nowrap transition-colors pointer-coarse:h-11', on ? 'border-brand/40 bg-chip text-chip-foreground' : 'border-border bg-transparent text-muted-foreground hover:border-brand/30 hover:text-foreground');
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Activity" subtitle={`What everyone at ${v.outlet.name} did in the app, newest first. Taken from the records, so it can’t be edited.`} />
+      <PageHeader title="Activity" />
       <nav aria-label="Period" className="mb-3 flex gap-2">
         {PERIODS.map((p) => <Link key={p.days} href={href(person, p.days)} aria-current={p.days === days ? 'true' : undefined} className={chip(p.days === days)}>{p.label}</Link>)}
       </nav>

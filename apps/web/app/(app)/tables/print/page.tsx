@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import { Table2 } from 'lucide-react';
 import { appOrigin, guestLink, qrFigure, tableCodes, tablesAt, type TableRow } from '@/server/tables';
 import { canManageMenu, requireViewer } from '@/server/session';
-import { QrCode } from '@/components/ki/menu/qr-code';
-import { EmptyState, PageHeader } from '@/components/ki/primitives';
+import { QrCode } from '@/components/kanjo/menu/qr-code';
+import { EmptyState, PageHeader } from '@/components/kanjo/primitives';
 import { PrintSheet } from './print-sheet';
-import { tableName } from '@/components/ki/floor/lines';
+import { tableName } from '@/components/kanjo/floor/lines';
 
 export const metadata: Metadata = { title: 'Print the table codes' };
 
@@ -31,15 +31,15 @@ export default async function PrintTables() {
   return (
     <PrintSheet count={live.length}>
       {pages.map((page, p) => (
-        <section key={p} className="ki-print-page" aria-label={`Page ${p + 1} of ${pages.length}`}>
+        <section key={p} className="kanjo-print-page" aria-label={`Page ${p + 1} of ${pages.length}`}>
           {page.map((t) => {
             const link = guestLink(origin, codes.get(t.id)!);
             return (
-              <div key={t.id} className="ki-print-cell">
-                <div className="ki-print-name">{name}</div>
-                <QrCode figure={qrFigure(link)} label={`QR code for ${tableName(t.label)}`} className="ki-print-qr" />
-                <div className="ki-print-table">{tableName(t.label)}</div>
-                <div className="ki-print-line">Scan to see the menu and order</div>
+              <div key={t.id} className="kanjo-print-cell">
+                <div className="kanjo-print-name">{name}</div>
+                <QrCode figure={qrFigure(link)} label={`QR code for ${tableName(t.label)}`} className="kanjo-print-qr" />
+                <div className="kanjo-print-table">{tableName(t.label)}</div>
+                <div className="kanjo-print-line">Scan to see the menu and order</div>
               </div>
             );
           })}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Prefill } from '@ki/reader';
+import type { Prefill } from '@kanjo/reader';
 import { canContinue, initFlow, reducer, stepsFor, type Flow } from './state';
 
 const start = () => initFlow({ key: '00000000-0000-4000-8000-000000000000', billDate: '2026-10-28' });

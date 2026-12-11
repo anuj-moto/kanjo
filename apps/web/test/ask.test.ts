@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages';
-import { askKi, type AskEvent, type Turn } from '@/server/ask/run';
+import { askKanjo, type AskEvent, type Turn } from '@/server/ask/run';
 import { runTool, TOOL_NAMES, toolDefinitions, type AskContext } from '@/server/ask/tools';
 
 // Ask Kanjō without Claude or the database: a stand-in plays Claude's turns, and another stands in for the lookups, so the
@@ -31,7 +31,7 @@ function script(...replies: (BetaMessage | Error)[]) {
 
 async function ask(turn: Turn, run: typeof runTool = async () => ({ content: '{}', isError: false }), history: { role: 'user' | 'assistant'; text: string }[] = []) {
   const events: AskEvent[] = [];
-  const result = await askKi({ ctx, name: 'Vikram', history, question: 'What’s waiting for me?', turn, emit: (e) => events.push(e), signal: new AbortController().signal, run });
+  const result = await askKanjo({ ctx, name: 'Vikram', history, question: 'What’s waiting for me?', turn, emit: (e) => events.push(e), signal: new AbortController().signal, run });
   return { events, result, text: events.filter((e) => e.type === 'text').map((e) => (e as { text: string }).text).join('') };
 }
 

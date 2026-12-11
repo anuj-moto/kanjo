@@ -29,7 +29,7 @@ export function AddPhoto({ documentId, kind, label }: { documentId: number; kind
         }} />
       {busy ? <Spinner aria-label="Sending the photo" className="size-7 text-muted-foreground" /> : (
         <span className="flex flex-col items-center gap-2 p-3">
-          <span className="grid size-11 place-items-center rounded-full bg-muted text-foreground"><Camera aria-hidden className="size-5" /></span>
+          <span className="grid size-11 place-items-center rounded-md bg-muted text-foreground"><Camera aria-hidden className="size-5" /></span>
           <span className="text-sm font-semibold">Add {label.toLowerCase()}</span>
         </span>
       )}

@@ -22,12 +22,12 @@ const DEFAULT_POLL_MS = 15000;
 const EVENT = 'changed';
 const SEND_TIMEOUT_MS = 5000;
 
-/** The pings sent while `KI_LIVE=record`, for tests to read (each ping's channels once, in order). */
+/** The pings sent while `KANJO_LIVE=record`, for tests to read (each ping's channels once, in order). */
 export const livePings: string[] = [];
 
-/** `KI_LIVE`: `off`, `record`, or anything else (unset included) `on`. */
+/** `KANJO_LIVE`: `off`, `record`, or anything else (unset included) `on`. */
 function liveMode(): LiveConfig['mode'] {
-  const asked = (process.env.KI_LIVE ?? '').trim().toLowerCase();
+  const asked = (process.env.KANJO_LIVE ?? '').trim().toLowerCase();
   return asked === 'off' || asked === 'record' ? asked : 'on';
 }
 
@@ -69,11 +69,11 @@ export function ping(channels: string[]): void {
 }
 
 /**
- * `KI_LIVE` (`on`, the default; `off`; `record` for tests) and `KI_LIVE_POLL_MS` (a whole number of milliseconds,
+ * `KANJO_LIVE` (`on`, the default; `off`; `record` for tests) and `KANJO_LIVE_POLL_MS` (a whole number of milliseconds,
  * 15000 when unset or not a positive number), with the Supabase URL and the publishable key, for a client to listen.
  */
 export function liveConfig(): LiveConfig {
-  const poll = Number((process.env.KI_LIVE_POLL_MS ?? '').trim());
+  const poll = Number((process.env.KANJO_LIVE_POLL_MS ?? '').trim());
   return {
     mode: liveMode(),
     url: env('SUPABASE_URL'),

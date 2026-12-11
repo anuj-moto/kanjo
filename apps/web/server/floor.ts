@@ -2,9 +2,9 @@ import { notFound, redirect } from 'next/navigation';
 import {
   type ApprovalStatus, type LineStatus, type OrderStatus, type PaymentMethod, type TableState, type TicketStatus, type VisitStatus,
   isLiveLine, tableState,
-} from '@ki/core';
-import { clock, dayOf, plainName } from '../components/ki/format';
-import { type AlertSource, groupLines, type LineGroup } from '../components/ki/floor/lines';
+} from '@kanjo/core';
+import { clock, dayOf, plainName } from '../components/kanjo/format';
+import { type AlertSource, groupLines, type LineGroup } from '../components/kanjo/floor/lines';
 import { personNames } from './books';
 import { DbError, rpc, select } from './db';
 import { ping } from './live';
@@ -13,7 +13,7 @@ import { UUID, floorOn, getViewer, has, requireViewer, type Outlet, type Viewer 
 
 // The floor on the server: the Floor board, a table's bill and the Station screen, read as the person signed in, so
 // row-level security decides what they see. What only the server may read (the floor's live channel, the bill's
-// totals from bill_totals, the business's legal name, GSTIN and address for the invoice, whether the till is counted)
+// totals from bill_totals, the business's legal name, GSTIN and address for the invoice, whether the cash counter is counted)
 // is read with the service key, and only after the screen's own gate for this outlet. Every change goes through a
 // database function with the person as p_by; whatever channels it names are pinged so the other screens catch up.
 // Server only, like everything in server/.

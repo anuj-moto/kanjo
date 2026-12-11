@@ -19,7 +19,7 @@ end $$;
 insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
   ('aaaaaaaa-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'accountant', '{}', date '2025-10-01') on conflict do nothing;
 
-set ki.test_clock = '2027-01-20 10:00+05:30';
+set kanjo.test_clock = '2027-01-20 10:00+05:30';
 
 -- The books for 1 Dec at the test outlet, as the sheet would count them.
 create or replace function pg_temp.books(p_day date) returns jsonb language sql as $$
@@ -68,4 +68,4 @@ reset request.jwt.claim.sub;
 begin; set local role authenticated; set local request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000003';
 select pg_temp.sees('the GM doesn''t see the parallel run', 0, $q$select (select count(*) from public.parallel_days) + (select count(*) from public.parallel_compare)$q$);
 commit;
-reset ki.test_clock;
+reset kanjo.test_clock;

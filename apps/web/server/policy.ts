@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { DEFAULT_POLICY, parseRupees, type Policy } from '@ki/core';
+import { DEFAULT_POLICY, parseRupees, type Policy } from '@kanjo/core';
 import { today } from './dates';
 import { DbError, rpc, select } from './db';
 import { UUID } from './session';
@@ -49,6 +49,7 @@ export const EDITABLE = [
   { key: 'maxBillAgeDays', label: 'Oldest bill date accepted', unit: 'days' },
   { key: 'cashTolerance', label: 'Cash difference that posts without a note', unit: '₹' },
   { key: 'cashGmLimit', label: 'Cash difference the GM can explain', unit: '₹' },
+  { key: 'majorAmount', label: 'Spend the GM sends on to the owner, at or above', unit: '₹' },
 ] as const;
 
 export async function proposePolicy(who: Who, version: string, from: string, values: Record<string, string>, note: string): Promise<ActResult> {

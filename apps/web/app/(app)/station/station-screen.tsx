@@ -5,16 +5,16 @@ import { toast } from 'sonner';
 import { cn } from 'cn';
 import { UNREACHABLE } from '@/lib/brand';
 import type { StationBoard, StationDish, StationTicket } from '@/server/floor';
-import { FloorAlerts, type AlertItem } from '@/components/ki/floor/alerts';
-import { LineGroups } from '@/components/ki/floor/line-groups';
-import { agoText, minutesBetween, plural, tableName } from '@/components/ki/floor/lines';
-import { useFeed, useNow, type LiveConfig } from '@/components/ki/floor/use-feed';
-import { useWakeLock } from '@/components/ki/floor/use-wake-lock';
-import { EmptyNote } from '@/components/ki/primitives';
+import { FloorAlerts, type AlertItem } from '@/components/kanjo/floor/alerts';
+import { LineGroups } from '@/components/kanjo/floor/line-groups';
+import { agoText, minutesBetween, plural, tableName } from '@/components/kanjo/floor/lines';
+import { useFeed, useNow, type LiveConfig } from '@/components/kanjo/floor/use-feed';
+import { useWakeLock } from '@/components/kanjo/floor/use-wake-lock';
+import { EmptyNote } from '@/components/kanjo/primitives';
 import {
   ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogHeader, ResponsiveDialogTitle,
-} from '@/components/ki/responsive-dialog';
-import { Notice } from '@/components/ki/notice';
+} from '@/components/kanjo/responsive-dialog';
+import { Notice } from '@/components/kanjo/notice';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
@@ -76,7 +76,7 @@ export function StationScreen({ initial, config, channels, initialStation }: { i
     <div data-wide className={cn(full && 'fixed inset-0 z-[45] overflow-y-auto bg-background px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-8 lg:px-8')}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[1.875rem] leading-9 font-bold tracking-[-0.03em]">{station ? station.name : 'Station'}</h1>
+          <h1 className="font-title text-2xl font-semibold">{station ? station.name : 'Station'}</h1>
           <p className="text-[0.9375rem] text-muted-foreground">
             {fresh.length ? plural(fresh.length, 'new ticket', 'new tickets') : 'No new tickets'}
             {connected ? '. Live' : ''}{awake ? '. Screen stays on' : ''}
@@ -84,8 +84,8 @@ export function StationScreen({ initial, config, channels, initialStation }: { i
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <FloorAlerts items={alerts} banner />
-          <Button variant="outline" size="sm" className="bg-card" onClick={() => setDishesOpen(true)}><UtensilsCrossed aria-hidden />Sold out</Button>
-          <Button variant="outline" size="sm" className="bg-card" onClick={toggleFull} aria-pressed={full}>
+          <Button variant="outline" size="sm" onClick={() => setDishesOpen(true)}><UtensilsCrossed aria-hidden />Sold out</Button>
+          <Button variant="outline" size="sm" onClick={toggleFull} aria-pressed={full}>
             {full ? <Minimize aria-hidden /> : <Maximize aria-hidden />}{full ? 'Leave full screen' : 'Full screen'}
           </Button>
         </div>
@@ -101,10 +101,10 @@ export function StationScreen({ initial, config, channels, initialStation }: { i
             return (
               <button key={s.id} id={`tab-${s.id}`} type="button" role="tab" aria-selected={on} aria-controls="station-panel" tabIndex={on ? 0 : -1}
                 onClick={() => choose(s.id)}
-                className={cn('inline-flex h-12 shrink-0 items-center gap-2 rounded-full border px-5 text-base font-semibold whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none',
+                className={cn('inline-flex h-12 shrink-0 items-center gap-2 rounded-md border px-5 text-base font-semibold whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none',
                   on ? 'border-selected bg-selected text-selected-foreground' : 'border-border bg-card hover:bg-accent')}>
                 {s.name}
-                {n ? <span className="figures rounded-full bg-warning px-2 py-0.5 text-sm text-white" aria-label={`${n} new`}>{n}</span> : null}
+                {n ? <span className="figures rounded-md bg-warning px-2 py-0.5 text-sm text-white" aria-label={`${n} new`}>{n}</span> : null}
               </button>
             );
           })}
@@ -173,7 +173,7 @@ function Ticket({ t, now, readOnly, onDone }: { t: StationTicket; now: number | 
 
   return (
     <article aria-label={`${table}${late ? ', late' : ''}`}
-      className={cn('rounded-2xl border-2 bg-card p-4 shadow-card', late ? 'border-destructive bg-danger-soft' : t.status === 'new' ? 'border-warning/50' : t.status === 'ready' ? 'border-success/40' : 'border-border')}>
+      className={cn('rounded-2xl border-2 bg-card p-4', late ? 'border-destructive bg-danger-soft' : t.status === 'new' ? 'border-warning/50' : t.status === 'ready' ? 'border-success/40' : 'border-border')}>
       <header className="mb-3 flex items-start justify-between gap-3">
         <h3 className="text-2xl font-bold tracking-[-0.02em]">{table}</h3>
         <p className="pt-1 text-right text-sm text-muted-foreground">{timing}</p>
@@ -210,7 +210,7 @@ function DishesDialog({ open, onOpenChange, dishes, stationId, stationName, read
     } catch { toast.error(UNREACHABLE); } finally { setBusy(null); }
   });
   const list = (items: StationDish[]) => (
-    <ul className="divide-y rounded-2xl border bg-card">
+    <ul className="divide-y rounded-2xl bg-card">
       {items.map((d) => (
         <li key={d.id}>
           <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2">

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { as, cookieJar, redirectOf, signedOut } from '../support/next';
 import { psql } from '../support/stack';
 import { sqlText, world, type World } from '../support/world';
@@ -53,11 +53,11 @@ describe("An owner reaches only their own business's people", () => {
     expect(await mayViewAs(v, b.people.owner.id)).toBe(false);
 
     expect(await redirectOf(() => viewAs(form({ personId: b.people.gm.id })))).toBe('/');
-    expect(cookieJar().has('ki_view_as')).toBe(false);
+    expect(cookieJar().has('kanjo_view_as')).toBe(false);
     expect(await select('service', `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${b.people.gm.id}`)).toEqual([]);
     // Their own GM, yes (and that is logged).
     expect(await redirectOf(() => viewAs(form({ personId: a.people.gm.id })))).toBe('/');
-    expect(cookieJar().has('ki_view_as')).toBe(true);
+    expect(cookieJar().has('kanjo_view_as')).toBe(true);
     expect(await select('service', `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${a.people.gm.id}`)).toHaveLength(1);
 
     // A view-as cookie for B's GM, signed exactly as the app signs one, is ignored: the owner sees their own view.
@@ -79,7 +79,7 @@ describe("An owner reaches only their own business's people", () => {
 
   it("A's owner can't change anything of B's people: details, access, duties, PIN, sessions, switching off or on; B's GM works on as before", async () => {
     await as(b.people.gm);
-    const session = cookieJar().get('ki_session')!;
+    const session = cookieJar().get('kanjo_session')!;
     await as(a.people.owner);
     expect(await editAccount(b.people.gm.id, 'Someone else', '', '', '')).toEqual({ ok: false, message: NOT_OURS });
     expect(await giveAccess(b.people.gm.id, a.outlet, 'gm', [], true)).toEqual({ ok: false, message: NOT_OURS });
@@ -95,7 +95,7 @@ describe("An owner reaches only their own business's people", () => {
     expect(gm).toEqual({ display_name: b.people.gm.name, pin_temporary: false });
     expect((await peopleAt(b.outlet)).find((p) => p.person_id === b.people.chef.id)?.duties).toEqual(['ordering']);
     signedOut();
-    cookieJar().set('ki_session', session);
+    cookieJar().set('kanjo_session', session);
     expect(await getViewer()).toMatchObject({ person: { id: b.people.gm.id }, roles: ['gm'], outlet: { id: b.outlet } });
     expect(await redirectOf(() => signIn(null, form({ phone: b.people.gm.phone.slice(3), pin: b.people.gm.pin, country: 'IN' })))).toBe('/');
   });
@@ -135,7 +135,7 @@ describe('Outlets', () => {
     await as(a.people.owner);
     expect((await getViewer())!.outlets.map((o) => o.id)).toEqual([a.outlet]);
     expect(await redirectOf(() => switchOutlet(form({ outletId: twin.id })))).toBe('/');
-    expect(cookieJar().get('ki_outlet')).toBeUndefined();
+    expect(cookieJar().get('kanjo_outlet')).toBeUndefined();
     // An outlet cookie naming B's outlet is ignored: A's owner stays at A.
     for (const outlet of [twin.id, b.outlet]) {
       await as(a.people.owner, { outlet });

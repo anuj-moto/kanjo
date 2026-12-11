@@ -11,7 +11,7 @@ begin
   raise exception '% -> expected a refusal, but it was accepted', p_label;
 end $$;
 
-set ki.test_clock = '2026-10-27 09:00+05:30';
+set kanjo.test_clock = '2026-10-27 09:00+05:30';
 
 do $$
 declare o uuid := '22222222-2222-2222-2222-222222222222'; s uuid := 'bbbbbbbb-0000-0000-0000-000000000005'; a bigint; b bigint; n int;
@@ -61,7 +61,7 @@ do $$ begin
 end $$;
 
 -- the lock: at 11:30 (India time) on the 28th, the 27th refuses entries; only a logged unlock by the owner reopens it, briefly
-set ki.test_clock = '2026-10-28 11:30+05:30';
+set kanjo.test_clock = '2026-10-28 11:30+05:30';
 select pg_temp.refused($q$select public.post_entry('22222222-2222-2222-2222-222222222222','2026-10-27','cost','late','rules:late','[{"account":"6800","debit":500},{"account":"1020","credit":500}]','t')$q$, '%is locked%', 'after 11:00 the next day, a business day refuses entries');
 select pg_temp.refused($q$select public.unlock_day('22222222-2222-2222-2222-222222222222','2026-10-27','aaaaaaaa-0000-0000-0000-000000000003','GM wants in')$q$, '%only the owner%', 'the GM cannot unlock a day');
 select pg_temp.refused($q$select public.unlock_day('22222222-2222-2222-2222-222222222222','2026-10-27','aaaaaaaa-0000-0000-0000-000000000001','  ')$q$, '%needs a reason%', 'an unlock without a reason is refused');
@@ -71,11 +71,11 @@ do $$ declare n int; begin
   select count(*) into n from public.audit_log where action = 'unlock_day';
   assert n = 1; raise notice 'PASS  the owner''s unlock (with reason, logged) lets the late entry in';
 end $$;
-set ki.test_clock = '2026-10-28 12:31+05:30';
+set kanjo.test_clock = '2026-10-28 12:31+05:30';
 select pg_temp.refused($q$select public.post_entry('22222222-2222-2222-2222-222222222222','2026-10-27','cost','late','rules:late3','[{"account":"6800","debit":500},{"account":"1020","credit":500}]','t')$q$, '%is locked%', 'when the unlock expires, the day is locked again');
 
 -- day states only move forward; only the GM or the owner closes
-set ki.test_clock = '2026-10-28 23:50+05:30';
+set kanjo.test_clock = '2026-10-28 23:50+05:30';
 select pg_temp.refused($q$select public.close_day('22222222-2222-2222-2222-222222222222','2026-10-28','aaaaaaaa-0000-0000-0000-000000000004')$q$, '%only the GM or the owner%', 'staff cannot close a day');
 do $$ begin perform public.close_day('22222222-2222-2222-2222-222222222222','2026-10-28','aaaaaaaa-0000-0000-0000-000000000003'); raise notice 'PASS  the GM closes the shift'; end $$;
 select pg_temp.refused($q$update public.business_days set state = 'open' where business_date = '2026-10-28'$q$, '%only moves forward%', 'a closed day cannot be reopened by editing it');
@@ -84,4 +84,4 @@ do $$ begin
   assert public.verify_chain('22222222-2222-2222-2222-222222222222') is null;
   raise notice 'PASS  the seal on every entry checks out';
 end $$;
-reset ki.test_clock;
+reset kanjo.test_clock;

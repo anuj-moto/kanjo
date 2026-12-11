@@ -2,13 +2,14 @@
 -- live project. It makes an outlet "Juhu (sample data)" that the seed's owner owns, and seven months of plausible days
 -- from 1 April 2026 at a Mumbai restaurant's scale: sales with a weekday/weekend pattern and a slow climb, POS reports
 -- with covers, card settlements the next day, cash banked on Mondays, purchases on credit and cash, suppliers paid on
--- Fridays, salaries, rent, generator diesel and the rest. Most of the takings come by UPI (counted with transfers), then
--- card, then cash. The 5% GST inside the takings goes to 2300 (as in the seed: 5/105 of what guests paid, rounded half
--- up), and each POS report prints it as CGST and SGST halves. Every entry goes through post_entry with the clock set to
+-- Fridays, salaries, rent, generator diesel and the rest. Most of the takings come by UPI, then card, then cash. The 5%
+-- GST inside the takings (5/105 of what guests paid, rounded half up) is posted as the books post it since the tax
+-- split: CGST to 2310 and SGST to 2320, half each with the odd paisa to CGST, as each POS report prints it. UPI waits in
+-- UPI clearing (1015) and settles the next day with the card, less the provider's fee. Every entry goes through post_entry with the clock set to
 -- its own day (India time), so the 11:00 lock and the seal hold. The numbers are fixed (no randomness): loading it twice
 -- changes nothing.
 --
---   npm run demo:insights -w @ki/web
+--   npm run demo:insights -w @kanjo/web
 
 do $$
 declare
@@ -19,7 +20,7 @@ declare
   d date; i int := 0; dow int; noise numeric;
   gross bigint; disc bigint; netk bigint; card bigint; cash bigint; xfer bigint; covers int; rep bigint;
   gst bigint; cgst bigint; sgst bigint;
-  prev_card bigint := 0; fee bigint;
+  prev_card bigint := 0; fee bigint; prev_upi bigint := 0;
   cash_on_hand bigint := 3000000;             -- paise
   s uuid; sups uuid[]; owed bigint[] := array[0, 0, 0, 0]; due_friday bigint[] := array[0, 0, 0, 0];
   bill bigint; k int;
@@ -40,7 +41,7 @@ begin
 
   d := first_day;
   while d <= last_day loop
-    perform set_config('ki.test_clock', d::text || ' 21:00+05:30', true);
+    perform set_config('kanjo.test_clock', d::text || ' 21:00+05:30', true);
     dow := extract(isodow from d)::int;                                  -- 1 Monday .. 7 Sunday
     noise := ((abs(hashtext(d::text || 'sales')) % 1000) / 1000.0 - 0.5) * 0.16;
 
@@ -55,7 +56,14 @@ begin
       fee := round(prev_card * 0.005);
       perform public.post_entry(o, d, 'settlement', 'Card settlement', 'demo:settle:' || d,
         jsonb_build_array(jsonb_build_object('account', '1020', 'debit', prev_card - fee), jsonb_build_object('account', '6700', 'debit', fee),
-                          jsonb_build_object('account', '1010', 'credit', prev_card)), 'posting-1.0', owner_id);
+                          jsonb_build_object('account', '1010', 'credit', prev_card)), 'posting-1.1', owner_id);
+    end if;
+    -- Yesterday's UPI arrives today too, less a small fee.
+    if prev_upi > 0 then
+      fee := round(prev_upi * 0.002);
+      perform public.post_entry(o, d, 'settlement', 'UPI settlement', 'demo:settle-upi:' || d,
+        jsonb_build_array(jsonb_build_object('account', '1020', 'debit', prev_upi - fee), jsonb_build_object('account', '6700', 'debit', fee),
+                          jsonb_build_object('account', '1015', 'credit', prev_upi)), 'posting-1.1', owner_id);
     end if;
 
     -- The day's sales: busier Friday and Saturday, a little on Sunday, climbing slowly over the months.
@@ -69,29 +77,34 @@ begin
     covers := round(gross / (85000 * (1 + 0.0006 * i)));
     -- GST is 5/105 of what guests paid (gross less discounts), rounded half up; the POS prints it as CGST and SGST.
     gst := round(netk * 5 / 105.0);
-    cgst := gst / 2;
-    sgst := gst - cgst;
+    sgst := gst / 2;
+    cgst := gst - sgst;
     perform public.post_entry(o, d, 'sales', 'Sales, ' || d, 'demo:sales:' || d,
       jsonb_build_array(jsonb_build_object('account', '1010', 'debit', card), jsonb_build_object('account', '1000', 'debit', cash),
-                        jsonb_build_object('account', '1020', 'debit', xfer), jsonb_build_object('account', '4900', 'debit', disc),
-                        jsonb_build_object('account', '4000', 'credit', gross - gst), jsonb_build_object('account', '2300', 'credit', gst)),
-      'posting-1.0', owner_id);
+                        jsonb_build_object('account', '1015', 'debit', xfer), jsonb_build_object('account', '4900', 'debit', disc),
+                        jsonb_build_object('account', '4000', 'credit', gross - gst), jsonb_build_object('account', '2310', 'credit', cgst),
+                        jsonb_build_object('account', '2320', 'credit', sgst)),
+      'posting-1.1', owner_id);
     cash_on_hand := cash_on_hand + cash;
     prev_card := card;
+    prev_upi := xfer;
     -- The report as the GM would paste it: the app reads these lines back to exactly the figures stored beside them.
     insert into public.pos_reports (outlet_id, business_date, source, raw_text, parser_version, gross_kobo, discounts_kobo, taxes_kobo,
-                                    covers, bills, card_kobo, cash_kobo, transfer_kobo, created_by, gross_read)
+                                    covers, bills, card_kobo, cash_kobo, transfer_kobo, created_by, gross_read, cgst_kobo, sgst_kobo, vat_kobo, upi_kobo)
       values (o, d, 'paste',
               concat_ws(E'\n', 'JUHU (SAMPLE DATA)', 'Day end report, business date ' || to_char(d, 'DD/MM/YYYY'),
                         'Gross sales ' || public.money_text(gross), 'Discounts ' || public.money_text(disc), 'Net sales ' || public.money_text(netk),
                         'CGST @ 2.5% ' || public.money_text(cgst), 'SGST @ 2.5% ' || public.money_text(sgst),
                         'Covers ' || covers, 'Bills ' || round(covers / 2.6), 'Card ' || public.money_text(card),
                         'UPI ' || public.money_text(xfer), 'Cash ' || public.money_text(cash)),
-              'pos-generic@3', gross, disc, gst, covers, round(covers / 2.6), card, cash, xfer, owner_id, 'with_tax') returning id into rep;
-    perform set_config('ki.writer', 'fn', true);
-    insert into public.day_closes (outlet_id, business_date, report_id, banked_kobo, counted_kobo, expected_kobo, counted_by, counted_at, closed_by, closed_at, clean)
-      values (o, d, rep, 0, cash_on_hand, cash_on_hand, owner_id, (d::text || ' 23:30+05:30')::timestamptz, owner_id, (d::text || ' 23:40+05:30')::timestamptz, true);
-    perform set_config('ki.writer', '', true);
+              'pos-generic@4', gross, disc, gst, covers, round(covers / 2.6), card, cash, xfer, owner_id, 'with_tax', cgst, sgst, 0, xfer) returning id into rep;
+    perform set_config('kanjo.writer', 'fn', true);
+    -- Settled the next morning (the last day still waits for its settlements).
+    insert into public.day_closes (outlet_id, business_date, report_id, banked_kobo, counted_kobo, expected_kobo, counted_by, counted_at, closed_by, closed_at, clean,
+                                   settled_at, upi_settled_at)
+      values (o, d, rep, 0, cash_on_hand, cash_on_hand, owner_id, (d::text || ' 23:30+05:30')::timestamptz, owner_id, (d::text || ' 23:40+05:30')::timestamptz, true,
+              case when d < last_day then ((d + 1)::text || ' 10:00+05:30')::timestamptz end, case when d < last_day then ((d + 1)::text || ' 10:00+05:30')::timestamptz end);
+    perform set_config('kanjo.writer', '', true);
 
     -- Purchases: one credit bill a day from a supplier in turn, about 31% of sales, and a small cash buy most days.
     k := 1 + (i % 4);
@@ -154,6 +167,6 @@ begin
 
     d := d + 1; i := i + 1;
   end loop;
-  perform set_config('ki.test_clock', '', true);
+  perform set_config('kanjo.test_clock', '', true);
   raise notice 'Loaded % days of sample history into "Juhu (sample data)". The owner can switch to it from the outlet menu.', i;
 end $$;

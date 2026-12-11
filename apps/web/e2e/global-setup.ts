@@ -5,7 +5,7 @@ import { FAKE_CLAUDE_PORT } from '../playwright.config';
 
 /**
  * A freshly reset test stack, and the fake Claude the app server talks to, for the whole run. The live run (its project
- * is "live", KI_LIVE=on) also waits for Realtime to answer through the gateway after the reset.
+ * is "live", KANJO_LIVE=on) also waits for Realtime to answer through the gateway after the reset.
  */
 export default async function setup(config: FullConfig) {
   freshStack();

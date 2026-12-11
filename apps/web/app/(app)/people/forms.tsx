@@ -2,13 +2,13 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dices, KeyRound, LogOut, Plus, Power, PowerOff, Save } from 'lucide-react';
-import { DEFAULT_COUNTRY, makePin, splitPhone } from '@ki/core';
+import { DEFAULT_COUNTRY, makePin, splitPhone } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
 import { dutiesAt } from '@/lib/duties';
-import { PhoneField } from '@/components/ki/phone-field';
+import { PhoneField } from '@/components/kanjo/phone-field';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +19,7 @@ import { changeDuties, editAccount, endAccess, giveAccess, newPerson, restoreAcc
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ConfirmButton } from '@/components/ki/confirm-button';
+import { ConfirmButton } from '@/components/kanjo/confirm-button';
 
 const area = 'mt-2';
 
@@ -48,7 +48,7 @@ export function AddPerson({ salesSource }: { salesSource: SalesSource }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
-  const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+  const pill = 'h-11 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
   return (
     <>
       <Button size="sm" onClick={() => { setName(''); setEmail(''); setPhone(''); setCountry(DEFAULT_COUNTRY); setRole('staff'); setDuties(['receiving']); setOpen(true); }}><Plus aria-hidden />Add</Button>
@@ -70,7 +70,7 @@ export function AddPerson({ salesSource }: { salesSource: SalesSource }) {
                 </ToggleGroup>
               </fieldset>
               {role === 'staff' ? dutiesAt(salesSource).map((d) => (
-                <label key={d.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+                <label key={d.key} className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
                   <span>{d.label}</span>
                   <Switch checked={duties.includes(d.key)} onCheckedChange={(on) => setDuties(on ? [...duties, d.key] : duties.filter((x) => x !== d.key))} />
                 </label>
@@ -113,7 +113,7 @@ export function AccessButton({ person, name, on }: { person: string; name: strin
   const [reason, setReason] = useState('');
   return (
     <>
-      <Button size="sm" variant="outline" className={on ? 'bg-card text-destructive hover:bg-danger-soft' : 'bg-card'} onClick={() => { setReason(''); setOpen(true); }}>
+      <Button size="sm" variant="outline" className={on ? 'text-destructive hover:bg-danger-soft' : undefined} onClick={() => { setReason(''); setOpen(true); }}>
         {on ? <><PowerOff aria-hidden />Switch off</> : <><Power aria-hidden />Switch on</>}
       </Button>
       <ResponsiveDialog open={open} onOpenChange={setOpen} repositionInputs={false}>
@@ -150,7 +150,7 @@ export function EditAccount({ person, name: n, email: e, phone: p }: { person: s
   const [country, setCountry] = useState(start.iso);
   const changed = name !== n || email !== e || phone !== start.national || country !== start.iso;
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="space-y-3 rounded-2xl bg-card p-5">
       <div><Label htmlFor="a-name" className="font-semibold">Name</Label><Input id="a-name" className="mt-2" value={name} onChange={(x) => setName(x.target.value)} /></div>
       <div><Label htmlFor="a-phone" className="font-semibold">Phone number (signs in with it)</Label>
         <PhoneField id="a-phone" country={country} onCountry={setCountry} value={phone} onValue={setPhone} /></div>
@@ -180,9 +180,9 @@ export function AccessForm({ person, outlets, current }: {
   // can't show is never dropped by saving another, nor carried to an outlet that doesn't offer it.
   const held = current?.outletId === outletId ? current.duties : [];
   const saved = duties.filter((k) => offered.some((d) => d.key === k) || held.includes(k));
-  const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+  const pill = 'h-11 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="space-y-3 rounded-2xl bg-card p-5">
       {outlets.length > 1 ? (
         <Select value={outletId} onValueChange={setOutletId}>
           <SelectTrigger aria-label="Outlet" className="w-full"><SelectValue /></SelectTrigger>
@@ -233,14 +233,14 @@ export function SetPinForm({ person, name, hasPhone }: { person: string; name: s
   const random = () => setPin(makePin((n) => crypto.getRandomValues(new Uint32Array(1))[0]! % n));
   if (!hasPhone) return <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">Add {name}’s phone number above first: it is how they sign in.</p>;
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="space-y-3 rounded-2xl bg-card p-5">
       <Label htmlFor="temp-pin" className="font-semibold">Temporary PIN for {name}</Label>
       <div className="flex gap-2">
         <Input id="temp-pin" inputMode="numeric" maxLength={6} autoComplete="off" className="figures h-12 text-center text-xl tracking-[0.4em]" value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="000000" />
-        <Button type="button" variant="outline" className="h-12 bg-card" onClick={random}><Dices aria-hidden />Make one</Button>
+        <Button type="button" variant="outline" className="h-12" onClick={random}><Dices aria-hidden />Make one</Button>
       </div>
-      {given ? <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success">Give {name} the PIN <span className="figures font-semibold">{given}</span> in person. It works once; they pick their own at sign-in.</p> : null}
+      {given ? <p className="rounded-xl bg-success-soft px-4 py-3 text-sm text-success">Give {name} the PIN <span className="figures font-semibold">{given}</span> in person. It works once; they pick their own at sign-in.</p> : null}
       {problem ? <p role="alert" className="text-sm font-medium text-destructive">{problem}</p> : null}
       <Button className="w-full" disabled={busy || pin.length !== 6} onClick={() => run(() => setPinFor(person, pin), 'Temporary PIN set', () => { setGiven(pin); setPin(''); })}>
         {busy ? <Spinner aria-hidden /> : <KeyRound aria-hidden />}Set the temporary PIN

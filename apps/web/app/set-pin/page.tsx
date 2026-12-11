@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getViewer } from '@/server/session';
-import { plainName } from '@/components/ki/format';
-import { AuthShell } from '@/components/ki/auth/auth-shell';
-import { ChoosePinForm } from '@/components/ki/auth/pin-forms';
+import { plainName } from '@/components/kanjo/format';
+import { AuthShell } from '@/components/kanjo/auth/auth-shell';
+import { ChoosePinForm } from '@/components/kanjo/auth/pin-forms';
 
 export const metadata = { title: 'Pick your PIN' };
 
@@ -13,7 +13,7 @@ export default async function SetPin() {
   if (!v.mustChangePin) redirect('/');
   return (
     <AuthShell>
-      <h1 className="font-display-soft text-[2.25rem] leading-[1.05] font-semibold text-foreground">Pick your own PIN</h1>
+      <h1 className="font-title text-2xl font-semibold text-foreground">Pick your own PIN</h1>
       <p className="mt-1.5 mb-8 text-muted-foreground">Welcome, {plainName(v.signedIn.display_name)}. The PIN the owner gave you works once; choose one only you know.</p>
       <ChoosePinForm askOld={false} />
     </AuthShell>

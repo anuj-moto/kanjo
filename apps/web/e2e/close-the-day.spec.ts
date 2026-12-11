@@ -5,8 +5,8 @@ import { serviceRpc } from '../test/support/rest';
 import { today } from '../server/dates';
 
 // Closing the day on the GM's phone: the POS report, the card slip, the banking and a blind cash count, then the close;
-// the owner hears about it. The figures are a night at an Indian restaurant: ₹1,65,000 gross, ₹3,300 of discounts, and
-// card, cash and UPI that add up to the ₹1,61,700 net.
+// the owner hears about it. The figures are a night at an Indian restaurant: ₹1,65,000 gross with ₹3,850 each of CGST
+// and SGST in it, ₹3,300 of discounts, and card, cash and UPI that add up to the ₹1,61,700 of bills.
 
 let w: World;
 test.beforeAll(() => { w = world('E2E close'); });
@@ -16,8 +16,8 @@ test('the GM closes the day step by step, and the owner is told', async ({ page,
   await page.goto('/close');
   await expect(page.getByRole('heading', { level: 1, name: 'Close the day' })).toBeVisible();
 
-  for (const [id, value] of [['#pos-gross', '165000'], ['#pos-disc', '3300'], ['#pos-tax', '7700'], ['#pos-covers', '142'], ['#pos-bills', '58'],
-    ['#pos-card', '52200'], ['#pos-cash', '31500'], ['#pos-transfer', '78000']] as const) await page.locator(id).fill(value);
+  for (const [id, value] of [['#pos-gross', '165000'], ['#pos-disc', '3300'], ['#pos-cgst', '3850'], ['#pos-sgst', '3850'], ['#pos-covers', '142'],
+    ['#pos-bills', '58'], ['#pos-card', '52200'], ['#pos-cash', '31500'], ['#pos-upi', '78000']] as const) await page.locator(id).fill(value);
   await expect(page.getByText('Payments add up').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save the sales report' }).click();
 
@@ -30,7 +30,7 @@ test('the GM closes the day step by step, and the owner is told', async ({ page,
   await page.getByRole('button', { name: 'Save the banking' }).click();
   await expect(toast(page, 'Banking saved')).toBeVisible();
 
-  // The count is blind: the GM counts what's in the till; here, exactly what the books will expect.
+  // The count is blind: the GM counts what's in the cash counter; here, exactly what the books will expect.
   const expected = await serviceRpc<number>('expected_cash', { p_outlet: w.outlet, p_date: today() });
   await page.locator('#count').fill(String(expected / 100));
   await page.getByRole('button', { name: 'Save count' }).click();
@@ -63,7 +63,9 @@ test('a POS report that came by email is offered on Close the day; the GM uses i
   await page.getByRole('button', { name: 'Use it' }).click();
   // Read back in Indian grouping.
   await expect(page.locator('#pos-gross')).toHaveValue('1,65,000');
-  await expect(page.locator('#pos-transfer')).toHaveValue('78,000');
+  // UPI has its own field now; bank transfers are apart from it.
+  await expect(page.locator('#pos-upi')).toHaveValue('78,000');
+  await expect(page.locator('#pos-transfer')).toHaveValue('');
   await expect(page.getByText('Payments add up').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save the sales report' }).click();
   await expect(toast(page, 'Sales report saved')).toBeVisible();

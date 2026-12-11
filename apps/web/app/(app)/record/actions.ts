@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { canReceive, getViewer, has, type Viewer } from '@/server/session';
 import { type RequestInput, type RequestResult, submitRequest } from '@/server/requests';
 import { type TypedInput, type TypedResult, addPhotoLater, submitTyped } from '@/server/typed-bill';
-import { type ActResult as CostResult, type CostInput, type Preview, previewCost, submitCost } from '@/server/costs';
+import { type ActResult as CostResult, type CostInput, type Preview, previewCost, submitCost, submitSpend } from '@/server/costs';
 
 async function acting(allowed: (v: Viewer) => boolean, refused: string): Promise<{ who: { personId: string; outletId: string } } | { error: string }> {
   const v = await getViewer();
@@ -51,6 +51,18 @@ export async function sendCost(input: CostInput): Promise<CostResult> {
   const r = await acting((v) => has(v, 'gm', 'owner', 'accountant'), 'Only the GM, the accountant or the owner records costs.');
   if ('error' in r) return { ok: false, message: r.error };
   const res = await submitCost(r.who, input);
+  if (res.ok) revalidatePath('/', 'layout');
+  return res;
+}
+
+/** Money someone spent for the outlet, handed in with a photo of the bill. Sent as a form so the photo travels with it. */
+export async function sendSpend(fd: FormData): Promise<CostResult> {
+  const r = await acting((v) => has(v, 'staff', 'gm', 'owner'), 'Only people working at this outlet hand in what they spent.');
+  if ('error' in r) return { ok: false, message: r.error };
+  const photo = fd.get('photo');
+  const text = (k: string) => String(fd.get(k) ?? '');
+  const res = await submitSpend(r.who, { what: text('what'), amount: text('amount'), head: text('head'), paidBy: text('paidBy'), spentOn: text('spentOn'), note: text('note') },
+    photo instanceof File && photo.size ? photo : null);
   if (res.ok) revalidatePath('/', 'layout');
   return res;
 }

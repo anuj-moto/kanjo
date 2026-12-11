@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Building2, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { EmptyState, ListCard, PageHeader } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { EmptyState, ListCard, PageHeader } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { listBusinesses } from '@/server/platform/businesses';
 import { requirePlatformAdmin } from '@/server/platform/session';
 import { onDate } from './format';
@@ -25,7 +25,7 @@ export default async function Businesses() {
       <PageHeader title="Businesses" action={businesses.length ? add : undefined}
         subtitle={businesses.length
           ? `${businesses.length} ${businesses.length === 1 ? 'business' : 'businesses'}${suspended ? `, ${suspended} suspended` : ''}`
-          : 'The restaurants on the platform.'} />
+          : undefined} />
       {businesses.length ? (
         <ListCard>
           <ul className="divide-y">

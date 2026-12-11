@@ -1,5 +1,5 @@
-import { countryOf, makePin, normalizePhone, pinProblem } from '@ki/core';
-import { clock } from '../components/ki/format';
+import { countryOf, makePin, normalizePhone, pinProblem } from '@kanjo/core';
+import { clock } from '../components/kanjo/format';
 import { ACCOUNT_HOME, ACCOUNT_LABEL, staffHome, type AccountType } from '../lib/account-types';
 import { OWNERS_SUPPORT } from '../lib/brand';
 import { today, withinDates, type AccessDates } from './dates';

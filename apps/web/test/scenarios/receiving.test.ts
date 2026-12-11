@@ -94,7 +94,7 @@ describe('Receiving bills (reader off: people type the bill)', () => {
   it('a cash bill is posted against cash on hand', async () => {
     const { result } = await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.veg, mode: 'cash', lines: [['Capsicum (kg)', 20, 150]] });
     expect(result).toMatchObject({ kind: 'posted', mode: 'cash' });
-    // Cash leaves the till at once: the bill is never owed to the supplier.
+    // Cash leaves the cash counter at once: the bill is never owed to the supplier.
     const purchases = (await entries({ personId: w.people.accountant.id }, w.outlet)).filter((e) => e.entry_type === 'purchase');
     expect(purchases.some((e) => e.journal_lines.some((l) => l.account_code === '1000' && l.credit_kobo === 300_000))).toBe(true);
   });

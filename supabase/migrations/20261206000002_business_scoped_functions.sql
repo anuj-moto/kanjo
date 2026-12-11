@@ -49,7 +49,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.member_has_role(p_outlet, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner can close a day'; end if;
   insert into public.business_days (outlet_id, business_date, state, closed_by, closed_at)
-  values (p_outlet, p_date, 'shift_closed', p_by, public.ki_now())
+  values (p_outlet, p_date, 'shift_closed', p_by, public.kanjo_now())
   on conflict (outlet_id, business_date) do update set state = 'shift_closed', closed_by = excluded.closed_by, closed_at = excluded.closed_at
     where public.business_days.state = 'open';
 end $$;
@@ -62,7 +62,7 @@ begin
   if p_reason is null or length(trim(p_reason)) = 0 then raise exception 'an unlock needs a reason'; end if;
   insert into public.business_days (outlet_id, business_date, state) values (p_outlet, p_date, 'locked')
     on conflict (outlet_id, business_date) do nothing;
-  update public.business_days set unlocked_until = public.ki_now() + make_interval(mins => p_minutes), unlock_reason = p_reason
+  update public.business_days set unlocked_until = public.kanjo_now() + make_interval(mins => p_minutes), unlock_reason = p_reason
     where outlet_id = p_outlet and business_date = p_date;
   insert into public.audit_log (actor, action, detail)
     values (p_by, 'unlock_day', jsonb_build_object('outlet', p_outlet, 'date', p_date, 'reason', p_reason, 'minutes', p_minutes));
@@ -104,9 +104,9 @@ begin
     if d.blind_total_kobo = p_total then return; end if;
     raise exception 'the total was already typed as %; it can''t change once the reading is shown', public.money_text(d.blind_total_kobo);
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.documents set blind_total_kobo = p_total, blind_total_at = public.ki_now() where id = d.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.documents set blind_total_kobo = p_total, blind_total_at = public.kanjo_now() where id = d.id;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.record_checks(bigint, integer, integer, jsonb, text, text[], text, text, uuid), from 20261028000001_receiving.sql: the limits version must be one of the document's business (the foreign key is gone).
@@ -144,7 +144,7 @@ begin
   if p_verdict not in ('post', 'exception', 'owner') then raise exception 'the bill still has something missing or already in the books'; end if;
   if coalesce((p_bill->>'amount_kobo')::bigint, 0) <= 0 then raise exception 'a bill needs its total'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.documents set
     supplier_id = nullif(p_bill->>'supplier_id', '')::uuid,
     invoice_no = nullif(upper(btrim(coalesce(p_bill->>'invoice_no', ''))), ''),
@@ -166,9 +166,9 @@ begin
     if not coalesce(all_ok, false) then raise exception 'a bill posts only when every check passes'; end if;
     if self then update public.documents set self_approved = true where id = d.id; end if;
     eid := public.post_document(d.id, p_entry);
-    update public.exceptions set status = 'resolved', resolution = 'fixed', resolved_by = p_by, resolved_at = public.ki_now(), self_approved = self
+    update public.exceptions set status = 'resolved', resolution = 'fixed', resolved_by = p_by, resolved_at = public.kanjo_now(), self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   end if;
 
@@ -176,9 +176,9 @@ begin
   update public.exceptions set reasons = why, kind = coalesce(p_flags[1], p_verdict),
     assigned_role = case when p_verdict = 'owner' then 'owner'::public.app_role else assigned_role end,
     escalated_by = case when p_verdict = 'owner' and assigned_role = 'gm' then p_by else escalated_by end,
-    escalated_at = case when p_verdict = 'owner' and assigned_role = 'gm' then public.ki_now() else escalated_at end
+    escalated_at = case when p_verdict = 'owner' and assigned_role = 'gm' then public.kanjo_now() else escalated_at end
   where id = x.id returning * into x;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', 'exception', 'exception_id', x.id, 'assigned_role', x.assigned_role, 'document_id', d.id);
 exception when unique_violation then
   raise exception 'this invoice is already in the books for this supplier';
@@ -204,27 +204,27 @@ begin
   if self and p_action in ('accept', 'approve') and v_note is null then raise exception 'clearing your own bill needs a note; it is listed for the accountant'; end if;
   if p_action = 'approve' and not is_owner then raise exception 'only the owner approves'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_action = 'escalate' then
     if x.assigned_role = 'owner' then raise exception 'this is already with the owner'; end if;
-    update public.exceptions set assigned_role = 'owner', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, x.note)
+    update public.exceptions set assigned_role = 'owner', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, x.note)
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'exception', 'assigned_role', 'owner');
   elsif p_action in ('accept', 'approve') then
     if self then update public.documents set self_approved = true where id = d.id; end if;
     eid := public.post_document(d.id, p_entry);
     update public.exceptions set status = 'resolved', resolution = case p_action when 'approve' then 'approved' else 'accepted' end,
-      resolved_by = p_by, resolved_at = public.ki_now(), note = v_note, self_approved = self
+      resolved_by = p_by, resolved_at = public.kanjo_now(), note = v_note, self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   elsif p_action = 'reject' then
     update public.documents set status = 'rejected' where id = d.id;
-    update public.exceptions set status = 'rejected', resolution = 'rejected', resolved_by = p_by, resolved_at = public.ki_now(),
+    update public.exceptions set status = 'rejected', resolution = 'rejected', resolved_by = p_by, resolved_at = public.kanjo_now(),
       note = v_note, self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'rejected', 'document_id', d.id);
   end if;
   raise exception 'unknown action %', p_action;
@@ -263,22 +263,22 @@ begin
   if p_action = 'escalate' and (o.status <> 'submitted' or is_owner) then raise exception 'only the GM sends an order on to the owner'; end if;
   if p_action not in ('approve', 'escalate', 'reject') then raise exception 'unknown action %', p_action; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_lines is not null and p_action <> 'reject' then
     if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then raise exception 'an order needs at least one item; reject it instead'; end if;
     update public.orders set revision = revision + 1 where id = o.id returning * into o;
     perform public.write_order_lines(o.id, o.revision, p_lines);
   end if;
   if p_action = 'approve' then
-    update public.orders set status = 'approved', standing = coalesce(p_standing, standing), decided_by = p_by, decided_at = public.ki_now(),
+    update public.orders set status = 'approved', standing = coalesce(p_standing, standing), decided_by = p_by, decided_at = public.kanjo_now(),
       self_approved = self, note = coalesce(v_note, note)
     where id = o.id;
   elsif p_action = 'escalate' then
-    update public.orders set status = 'escalated', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, note) where id = o.id;
+    update public.orders set status = 'escalated', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, note) where id = o.id;
   else
-    update public.orders set status = 'rejected', decided_by = p_by, decided_at = public.ki_now(), self_approved = self, note = v_note where id = o.id;
+    update public.orders set status = 'rejected', decided_by = p_by, decided_at = public.kanjo_now(), self_approved = self, note = v_note where id = o.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', case p_action when 'approve' then 'approved' when 'escalate' then 'escalated' else 'rejected' end);
 end $$;
 
@@ -290,13 +290,13 @@ begin
   select * into o from public.orders where id = p_order for update;
   if not found or o.status <> 'approved' then raise exception 'only an approved order can repeat'; end if;
   if not public.member_has_role(o.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner changes a standing order'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_on then
     update public.orders set standing = true, standing_until = null where id = o.id;
   else
-    update public.orders set standing_until = greatest(public.business_date_for(public.ki_now()), o.for_date) where id = o.id;
+    update public.orders set standing_until = greatest(public.business_date_for(public.kanjo_now()), o.for_date) where id = o.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.notify(uuid, text[], uuid[], text, text, text, text, uuid), from 20261111000001_pos_email_slack.sql: membership_live(outlet, ...); Slack queued only when the business has Slack switched on.
@@ -394,7 +394,7 @@ end $$;
 -- public.mark_order_sent(bigint, uuid, date, text), from 20261030000001_requests_suppliers_payments.sql: refusal says "the owner".
 create or replace function public.mark_order_sent(p_order bigint, p_by uuid, p_for_date date default null, p_note text default null) returns void
 language plpgsql security definer set search_path = public as $$
-declare o public.orders%rowtype; today date := public.business_date_for(public.ki_now());
+declare o public.orders%rowtype; today date := public.business_date_for(public.kanjo_now());
 begin
   select * into o from public.orders where id = p_order for update;
   if not found or o.status <> 'approved' then raise exception 'only an approved order goes to the supplier'; end if;
@@ -404,11 +404,11 @@ begin
     if p_for_date < today then raise exception 'the delivery day can''t be in the past'; end if;
     if exists (select 1 from public.order_deliveries where order_id = o.id) then raise exception 'this order has already been delivered or missed'; end if;
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.orders set sent_by = p_by, sent_at = public.ki_now(), sent_note = nullif(btrim(coalesce(p_note, '')), ''),
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.orders set sent_by = p_by, sent_at = public.kanjo_now(), sent_note = nullif(btrim(coalesce(p_note, '')), ''),
     for_date = coalesce(p_for_date, for_date)
   where id = o.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.notify_orders(), from 20261030000001_requests_suppliers_payments.sql: "Your order went to the owner".
@@ -483,15 +483,15 @@ begin
   if p_action not in ('approve', 'escalate', 'reject') then raise exception 'unknown action %', p_action; end if;
   if p_action = 'reject' and v_note is null then raise exception 'say why in a note'; end if;
   if p_action = 'escalate' and (r.status <> 'submitted' or is_owner) then raise exception 'only the GM sends a request on to the owner'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_action = 'escalate' then
-    update public.requests set status = 'escalated', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, note) where id = r.id;
+    update public.requests set status = 'escalated', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, note) where id = r.id;
   else
     update public.requests set status = case p_action when 'approve' then 'approved' else 'rejected' end, decided_by = p_by,
-      decided_at = public.ki_now(), self_approved = self, note = coalesce(v_note, note)
+      decided_at = public.kanjo_now(), self_approved = self, note = coalesce(v_note, note)
     where id = r.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', case p_action when 'approve' then 'approved' when 'escalate' then 'escalated' else 'rejected' end);
 end $$;
 
@@ -505,9 +505,9 @@ begin
   if p_by <> r.created_by and not public.member_has_role(r.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then
     raise exception 'only whoever asked, the GM or the owner marks it done';
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.requests set status = 'done', done_by = p_by, done_at = public.ki_now(), note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), note) where id = r.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.requests set status = 'done', done_by = p_by, done_at = public.kanjo_now(), note = coalesce(nullif(btrim(coalesce(p_note, '')), ''), note) where id = r.id;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.notify_requests(), from 20261030000001_requests_suppliers_payments.sql: "Your request went to the owner".
@@ -580,9 +580,9 @@ language plpgsql security definer set search_path = public as $$
 declare c public.day_closes%rowtype;
 begin
   if not public.member_has_role(p_outlet, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner closes the day'; end if;
-  if p_date > public.business_date_for(public.ki_now()) then raise exception 'that day hasn''t started'; end if;
+  if p_date > public.business_date_for(public.kanjo_now()) then raise exception 'that day hasn''t started'; end if;
   if not public.day_accepts_entries(p_outlet, p_date) then raise exception 'business day % is locked; only the owner can unlock it', p_date; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.day_closes (outlet_id, business_date) values (p_outlet, p_date) on conflict do nothing;
   select * into c from public.day_closes where outlet_id = p_outlet and business_date = p_date for update;
   if c.closed_at is not null then raise exception 'this day is already closed'; end if;
@@ -595,8 +595,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform public.close_row(p_outlet, p_date, p_by);
   if p_total is null or p_total < 0 then raise exception 'type the total on the card slip'; end if;
-  update public.day_closes set slip_total_kobo = p_total, slip_by = p_by, slip_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  update public.day_closes set slip_total_kobo = p_total, slip_by = p_by, slip_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.explain_cash(uuid, date, uuid, text), from 20261031000001_day_close.sql: the outlet's own limits (policy_value(outlet, key)); money_text.
@@ -608,7 +608,7 @@ begin
   if c.counted_kobo is null then raise exception 'count the cash first'; end if;
   if length(btrim(coalesce(p_note, ''))) < 3 then raise exception 'say what happened to the difference'; end if;
   update public.day_closes set cash_note = btrim(p_note) where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   if abs(c.counted_kobo - c.expected_kobo) > public.policy_value(p_outlet, 'cashGmLimit') then
     perform public.notify(p_outlet, '{owner}', null, 'cash', 'Cash difference to approve',
       public.money_text(abs(c.counted_kobo - c.expected_kobo)) || case when c.counted_kobo < c.expected_kobo then ' short' else ' over' end
@@ -624,8 +624,8 @@ begin
   if not public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner approves a cash difference this size'; end if;
   c := public.close_row(p_outlet, p_date, p_by);
   if c.counted_kobo is null or c.cash_note is null then raise exception 'the GM counts and explains the difference first'; end if;
-  update public.day_closes set cash_approved_by = p_by, cash_approved_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  update public.day_closes set cash_approved_by = p_by, cash_approved_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- public.save_pos_report(uuid, uuid, date, text, text, text, text, jsonb, jsonb, jsonb), from 20261105000001_pos_upload.sql:
@@ -658,7 +658,7 @@ begin
   select r, t.ord, coalesce(nullif(btrim(t.x->>'item'), ''), 'Void'), (t.x->>'amount_kobo')::bigint
   from jsonb_array_elements(coalesce(p_voids, '[]')) with ordinality as t(x, ord);
   update public.day_closes set report_id = r where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return r;
 end $$;
 
@@ -730,11 +730,11 @@ begin
   broken := public.verify_chain(p_outlet);
   if broken is not null then raise exception 'the seal is broken at entry %; nothing was closed', broken; end if;
   select hash into v_seal from public.journal_entries where outlet_id = p_outlet order by id desc limit 1;
-  perform set_config('ki.writer', 'fn', true);
-  update public.day_closes set closed_by = p_by, closed_at = public.ki_now(), seal = v_seal, expected_kobo = expected,
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.day_closes set closed_by = p_by, closed_at = public.kanjo_now(), seal = v_seal, expected_kobo = expected,
     clean = abs(diff) <= tol
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.close_day(p_outlet, p_date, p_by);
   perform public.notify(p_outlet, '{owner,accountant}', null, 'day', 'Day closed: ' || public.day_label(p_date),
     'Net sales ' || public.money_text(r.gross_kobo - r.discounts_kobo) || coalesce(', ' || r.covers || ' covers', '')
@@ -762,13 +762,13 @@ begin
     raise exception 'the entry doesn''t match the settlement';
   end if;
   target := p_date;
-  if not public.day_accepts_entries(p_outlet, p_date) then linked := p_date; target := public.business_date_for(public.ki_now()); end if;
+  if not public.day_accepts_entries(p_outlet, p_date) then linked := p_date; target := public.business_date_for(public.kanjo_now()); end if;
   if r.card_kobo > 0 then
     eid := public.post_entry(p_outlet, target, 'settlement', p_entry->>'memo', 'settle:' || p_outlet || ':' || p_date, l, p_entry->>'rule_version', p_by, null, linked);
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.day_closes set settled_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.day_closes set settled_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
   update public.business_days set state = 'final' where outlet_id = p_outlet and business_date = p_date;
   perform public.notify(p_outlet, '{owner,gm}', null, 'day', 'Day final: ' || public.day_label(p_date),
     'Card settlement ' || public.money_text(p_received) || ' received (fees ' || public.money_text(p_fees) || '). The day''s card sales are cleared.', '/today?date=' || p_date, p_by);
@@ -786,17 +786,17 @@ begin
   if not public.member_has_role(c.outlet_id, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner approves costs'; end if;
   if not p_approve and v_note is null then raise exception 'say why in a note'; end if;
   if p_approve and c.paid_by = 'cash' and public.check_till(c.outlet_id, c.amount_kobo, v_note) then tnote := v_note; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_approve then
     update public.costs set head = coalesce(p_head, head), head_source = case when p_head is not null and p_head <> head then 'person' else head_source end,
-      status = 'posted', decided_by = p_by, decided_at = public.ki_now(), note = v_note, till_note = tnote
+      status = 'posted', decided_by = p_by, decided_at = public.kanjo_now(), note = v_note, till_note = tnote
     where id = c.id returning * into c;
     eid := public.post_cost(c, p_entry);
     update public.costs set entry_id = eid where id = c.id;
   else
-    update public.costs set status = 'rejected', decided_by = p_by, decided_at = public.ki_now(), note = v_note where id = c.id;
+    update public.costs set status = 'rejected', decided_by = p_by, decided_at = public.kanjo_now(), note = v_note where id = c.id;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.notify(c.outlet_id, null, array[c.proposed_by], 'cost', case when p_approve then 'Cost approved' else 'Cost not approved' end,
     c.what || ', ' || public.money_text(c.amount_kobo) || coalesce(': ' || v_note, '.'), '/costs', p_by);
   return jsonb_build_object('status', case when p_approve then 'posted' else 'rejected' end, 'entry_id', eid);
@@ -820,7 +820,7 @@ begin
      or exists (select 1 from jsonb_array_elements(l) x where (x->>'supplier')::uuid is distinct from a.supplier_id) then
     raise exception 'the entry doesn''t match';
   end if;
-  eid := public.post_entry(a.outlet_id, public.business_date_for(public.ki_now()), 'advance', p_entry->>'memo', 'advance:' || a.id || ':bill:' || b.id, l, p_entry->>'rule_version', p_by);
+  eid := public.post_entry(a.outlet_id, public.business_date_for(public.kanjo_now()), 'advance', p_entry->>'memo', 'advance:' || a.id || ':bill:' || b.id, l, p_entry->>'rule_version', p_by);
   insert into public.payment_allocations (payment_id, bill_id, amount_kobo) values (a.id, b.id, p_amount);
   return eid;
 end $$;
@@ -828,7 +828,7 @@ end $$;
 -- public.unlock_business_day(uuid, date, uuid, text), from 20261101000001_owners_money.sql: relocks at the next 11:00 India time; the notice names who reopened it, in the app's 12-hour clock ("11:00 am Wed 9 Dec"); "the owner".
 create or replace function public.unlock_business_day(p_outlet uuid, p_date date, p_by uuid, p_reason text) returns timestamptz
 language plpgsql security definer set search_path = public as $$
-declare t timestamptz := public.ki_now(); local timestamp := t at time zone 'Asia/Kolkata'; until timestamptz;
+declare t timestamptz := public.kanjo_now(); local timestamp := t at time zone 'Asia/Kolkata'; until timestamptz;
 begin
   if not public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner can unlock a day'; end if;
   if length(btrim(coalesce(p_reason, ''))) < 5 then raise exception 'say why the day is being reopened'; end if;
@@ -858,11 +858,11 @@ begin
     raise exception 'an adjustment needs at least two lines, and its debits must equal its credits';
   end if;
   insert into public.adjustment_requests (outlet_id, proposed_by, reason, business_date, lines, status, approved_by, approved_at, self_approved)
-  values (p_outlet, p_by, btrim(p_reason), public.business_date_for(public.ki_now()), p_lines, 'proposed', null, null, false)
+  values (p_outlet, p_by, btrim(p_reason), public.business_date_for(public.kanjo_now()), p_lines, 'proposed', null, null, false)
   returning * into r;
   if owner then
     eid := public.post_entry(p_outlet, r.business_date, 'adjustment', coalesce(nullif(btrim(p_memo), ''), 'Adjustment: ' || btrim(p_reason)), 'adj:' || r.id, p_lines, 'posting-1.0', p_by);
-    update public.adjustment_requests set status = 'posted', approved_by = p_by, approved_at = public.ki_now(), self_approved = true, entry_id = eid where id = r.id;
+    update public.adjustment_requests set status = 'posted', approved_by = p_by, approved_at = public.kanjo_now(), self_approved = true, entry_id = eid where id = r.id;
   else
     perform public.notify(p_outlet, '{owner}', null, 'adjustment', 'Adjustment to approve', public.person_name(p_by) || ': ' || btrim(p_reason), '/adjustments', p_by);
   end if;
@@ -879,8 +879,8 @@ begin
   if not public.member_has_role(r.outlet_id, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner approves adjustments'; end if;
   if not p_approve and v_note is null then raise exception 'say why in a note'; end if;
   if p_approve then
-    eid := public.post_entry(r.outlet_id, public.business_date_for(public.ki_now()), 'adjustment', 'Adjustment: ' || r.reason, 'adj:' || r.id, r.lines, 'posting-1.0', r.proposed_by);
-    update public.adjustment_requests set status = 'posted', approved_by = p_by, approved_at = public.ki_now(), decision_note = v_note, entry_id = eid where id = r.id;
+    eid := public.post_entry(r.outlet_id, public.business_date_for(public.kanjo_now()), 'adjustment', 'Adjustment: ' || r.reason, 'adj:' || r.id, r.lines, 'posting-1.0', r.proposed_by);
+    update public.adjustment_requests set status = 'posted', approved_by = p_by, approved_at = public.kanjo_now(), decision_note = v_note, entry_id = eid where id = r.id;
   else
     update public.adjustment_requests set status = 'rejected', decision_note = v_note where id = r.id;
   end if;
@@ -923,7 +923,7 @@ begin
   perform public.assert_books_keeper(p_outlet, p_by);
   select name into sup from public.suppliers where id = p_supplier and outlet_id = p_outlet;
   if sup is null then raise exception 'pick a supplier from this outlet''s list'; end if;
-  if p_period_end > public.business_date_for(public.ki_now()) then raise exception 'the statement can''t end on a day still to come'; end if;
+  if p_period_end > public.business_date_for(public.kanjo_now()) then raise exception 'the statement can''t end on a day still to come'; end if;
   ledger := -public.account_balance(p_outlet, '2000', p_period_end, p_supplier);
   insert into public.supplier_statements (outlet_id, supplier_id, period_end, balance_kobo, ledger_kobo, note, entered_by)
   values (p_outlet, p_supplier, p_period_end, p_balance, ledger, nullif(btrim(coalesce(p_note, '')), ''), p_by) returning id into s;
@@ -951,7 +951,7 @@ begin
   if owner then
     if c.accountant_signed_at is null then raise exception 'the accountant signs first'; end if;
     if c.owner_signed_at is not null then raise exception 'you have already signed this month'; end if;
-    update public.month_closes set owner_signed_by = p_by, owner_signed_at = public.ki_now() where outlet_id = p_outlet and month = p_month;
+    update public.month_closes set owner_signed_by = p_by, owner_signed_at = public.kanjo_now() where outlet_id = p_outlet and month = p_month;
     perform public.notify(p_outlet, '{accountant,gm}', null, 'month', to_char(p_month, 'FMMonth YYYY') || ' is signed off',
       public.person_name(p_by) || ' signed after the accountant. Only an adjustment in an open month changes it now.', '/reconcile/month?month=' || to_char(p_month, 'YYYY-MM'), p_by);
   else
@@ -959,7 +959,7 @@ begin
     if p_sheet is null or p_sha256 !~ '^[0-9a-f]{64}$' then raise exception 'the month''s sheet is needed to sign'; end if;
     insert into public.report_snapshots (outlet_id, month, kind, content, sha256, created_by)
     values (p_outlet, p_month, 'purchases_sheet', p_sheet, p_sha256, p_by) returning id into snap;
-    update public.month_closes set accountant_signed_by = p_by, accountant_signed_at = public.ki_now(), snapshot_id = snap where outlet_id = p_outlet and month = p_month;
+    update public.month_closes set accountant_signed_by = p_by, accountant_signed_at = public.kanjo_now(), snapshot_id = snap where outlet_id = p_outlet and month = p_month;
     perform public.notify(p_outlet, '{owner}', null, 'month', to_char(p_month, 'FMMonth YYYY') || ' is ready for you to sign',
       'The accountant signed and froze the purchases sheet.', '/reconcile/month?month=' || to_char(p_month, 'YYYY-MM'), p_by);
   end if;
@@ -1020,7 +1020,7 @@ begin
     raise exception 'only the owner or the accountant changes the limits';
   end if;
   if p_version !~ '^policy-\d+\.\d+$' then raise exception 'name the version like policy-1.1'; end if;
-  if p_from < public.business_date_for(public.ki_now()) then raise exception 'new limits start today or later'; end if;
+  if p_from < public.business_date_for(public.kanjo_now()) then raise exception 'new limits start today or later'; end if;
   insert into public.policies (business_id, version, body, signed_by, effective_from, proposed_by, note)
   values (b, p_version, p_body, array[p_by], p_from, p_by, nullif(btrim(coalesce(p_note, '')), ''));
 exception when unique_violation then
@@ -1180,7 +1180,7 @@ end $$;
 -- public.sign_in_with_pin(text, text), from 20261107000001_pin_sign_in.sql: part 2 redefines it fully; here only membership_live(outlet, ...).
 create or replace function public.sign_in_with_pin(p_phone text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare p public.people%rowtype; t timestamptz := public.ki_now(); fails int;
+declare p public.people%rowtype; t timestamptz := public.kanjo_now(); fails int;
 begin
   select * into p from public.people where phone = p_phone;
   if not found or p.pin_hash is null then
@@ -1226,7 +1226,7 @@ begin
   select name into taken from public.outlets where business_id = b and lower(name) = lower(n);
   if taken is not null then raise exception 'there is already an outlet called %', taken; end if;
   insert into public.outlets (id, name, business_id) values (o, n, b);
-  insert into public.memberships (person_id, outlet_id, role, active_from) values (p_by, o, 'owner', public.business_date_for(public.ki_now()));
+  insert into public.memberships (person_id, outlet_id, role, active_from) values (p_by, o, 'owner', public.business_date_for(public.kanjo_now()));
   insert into public.audit_log (actor, action, detail) values (p_by, 'add_outlet', jsonb_build_object('outlet', o, 'name', n));
   return o;
 end $$;
@@ -1314,7 +1314,7 @@ begin
   select * into e from public.pos_emails where id = p_email for update;
   if not found or e.outlet_id is null then raise exception 'that emailed report isn''t for this outlet'; end if;
   if not public.member_has_role(e.outlet_id, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner enters the sales report'; end if;
-  update public.pos_emails set used_at = coalesce(used_at, public.ki_now()), used_by = coalesce(used_by, p_by) where id = p_email;
+  update public.pos_emails set used_at = coalesce(used_at, public.kanjo_now()), used_by = coalesce(used_by, p_by) where id = p_email;
 end $$;
 
 -- public.check_till(uuid, bigint, text), from 20261113000001_cash_after_close.sql: money_text (the wording "the till should" stays: the app matches it).
@@ -1339,7 +1339,7 @@ create or replace function public.pay_bills(p_outlet uuid, p_by uuid, p_doc_key 
   p_allocations jsonb, p_entry jsonb, p_proof jsonb default null, p_till_note text default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare d public.documents%rowtype; a jsonb; owed bigint; total bigint := 0; lines jsonb := p_entry->'lines'; eid bigint;
-        today date := public.business_date_for(public.ki_now()); sup text; tnote text;
+        today date := public.business_date_for(public.kanjo_now()); sup text; tnote text;
 begin
   if not public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner pays suppliers'; end if;
   if p_method not in ('bank', 'cash') then raise exception 'say whether it was paid by bank transfer or cash'; end if;
@@ -1369,9 +1369,9 @@ begin
   end if;
   if p_method = 'cash' and public.check_till(p_outlet, total, p_till_note) then tnote := btrim(p_till_note); end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.documents (outlet_id, doc_type, doc_key, status, business_date, supplier_id, invoice_no, method, amount_kobo, revision, created_by, submitted_at, till_note)
-  values (p_outlet, 'payment', p_doc_key, 'draft', today, p_supplier, btrim(p_reference), p_method, total, 1, p_by, public.ki_now(), tnote)
+  values (p_outlet, 'payment', p_doc_key, 'draft', today, p_supplier, btrim(p_reference), p_method, total, 1, p_by, public.kanjo_now(), tnote)
   returning * into d;
   insert into public.payment_allocations (payment_id, bill_id, amount_kobo)
   select d.id, (x->>'document_id')::bigint, (x->>'amount_kobo')::bigint from jsonb_array_elements(p_allocations) x;
@@ -1384,7 +1384,7 @@ begin
   end if;
   eid := public.post_entry(p_outlet, today, 'payment', p_entry->>'memo', 'doc:' || d.id, lines, p_entry->>'rule_version', p_by);
   update public.documents set status = 'posted', entry_id = eid where id = d.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.notify(p_outlet, '{gm,accountant}', null, 'payment', 'Supplier paid',
     public.person_name(p_by) || ' paid ' || sup || ' ' || public.money_text(total) || ' (' || btrim(p_reference) || ')'
     || coalesce('. More than the till held: ' || tnote, ''), '/payments', p_by);
@@ -1411,9 +1411,9 @@ begin
     raise exception 'the entry doesn''t match the advance';
   end if;
   if p_method = 'cash' and public.check_till(p_outlet, p_amount, p_till_note) then tnote := btrim(p_till_note); end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.documents (outlet_id, doc_type, doc_key, status, business_date, supplier_id, invoice_no, method, amount_kobo, revision, created_by, submitted_at, advance, till_note)
-  values (p_outlet, 'payment', p_doc_key, 'draft', public.business_date_for(public.ki_now()), p_supplier, btrim(p_reference), p_method, p_amount, 1, p_by, public.ki_now(), true, tnote)
+  values (p_outlet, 'payment', p_doc_key, 'draft', public.business_date_for(public.kanjo_now()), p_supplier, btrim(p_reference), p_method, p_amount, 1, p_by, public.kanjo_now(), true, tnote)
   returning * into d;
   if p_proof is not null then
     if exists (select 1 from public.evidence where outlet_id = p_outlet and sha256 = p_proof->>'sha256') then raise exception 'this screenshot is already attached to another record'; end if;
@@ -1422,7 +1422,7 @@ begin
   end if;
   eid := public.post_entry(p_outlet, d.business_date, 'advance', p_entry->>'memo', 'doc:' || d.id, l, p_entry->>'rule_version', p_by);
   update public.documents set status = 'posted', entry_id = eid where id = d.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.notify(p_outlet, '{gm,accountant}', null, 'payment', 'Advance paid',
     public.person_name(p_by) || ' paid ' || sup || ' ' || public.money_text(p_amount) || ' in advance (' || btrim(p_reference) || ')'
     || coalesce('. More than the till held: ' || tnote, ''), '/payments', p_by);
@@ -1444,10 +1444,10 @@ begin
       over_till := p_amount > public.till_now(p_outlet);
     end if;
   end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.costs (outlet_id, business_date, line, what, amount_kobo, head, head_source, paid_by, status, proposed_by, decided_by, decided_at, self_approved, till_note)
-  values (p_outlet, public.business_date_for(public.ki_now()), btrim(p_line), btrim(p_what), p_amount, p_head, p_head_source, p_paid_by,
-          case when owner then 'posted' else 'proposed' end, p_by, case when owner then p_by end, case when owner then public.ki_now() end, owner, tnote)
+  values (p_outlet, public.business_date_for(public.kanjo_now()), btrim(p_line), btrim(p_what), p_amount, p_head, p_head_source, p_paid_by,
+          case when owner then 'posted' else 'proposed' end, p_by, case when owner then p_by end, case when owner then public.kanjo_now() end, owner, tnote)
   returning * into c;
   if owner then
     eid := public.post_cost(c, p_entry);
@@ -1458,7 +1458,7 @@ begin
       || case when over_till then ', more than the till holds now' else '' end,
       '/costs', p_by);
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('cost_id', c.id, 'status', case when owner then 'posted' else 'proposed' end, 'entry_id', eid);
 end $$;
 

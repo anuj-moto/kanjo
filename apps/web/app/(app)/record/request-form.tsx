@@ -11,9 +11,10 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { RequestResult } from '@/server/requests';
 import { sendRequest } from './actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { DateField } from '@/components/kanjo/date-field';
 
 const KINDS = [
   { value: 'food', label: 'Food', hint: 'Not on a supplier order', icon: Soup },
@@ -45,19 +46,19 @@ export function RequestForm({ sendsTo, today, readOnly }: { sendsTo: 'gm' | 'own
 
   if (result?.ok) {
     return (
-      <div className="rounded-xl border bg-card p-5">
-        <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
-        <h2 className="mt-3 text-xl font-bold tracking-tight">{result.status === 'approved' ? 'Request saved' : `Sent to ${result.status === 'escalated' ? 'the owner' : 'the GM'}`}</h2>
+      <div className="rounded-2xl bg-card p-5">
+        <span className="grid size-12 place-items-center rounded-md bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
+        <h2 className="mt-3 font-title text-lg font-semibold">{result.status === 'approved' ? 'Request saved' : `Sent to ${result.status === 'escalated' ? 'the owner' : 'the GM'}`}</h2>
         <p className="mt-1 text-muted-foreground">{result.status === 'approved' ? 'Your own requests stand at once, marked as yours for the accountant.' : 'You’ll get a notification when it’s decided.'}</p>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <Button asChild size="lg" variant="outline" className="bg-card"><Link href={`/requests/${result.id}`}>See the request</Link></Button>
+          <Button asChild size="lg" variant="outline" ><Link href={`/requests/${result.id}`}>See the request</Link></Button>
           <Button size="lg" onClick={() => { setKind(''); setTitle(''); setDetails(''); setEstimate(''); setNeededBy(''); setResult(null); }}>Ask for something else</Button>
         </div>
       </div>
     );
   }
 
-  const item = 'h-auto flex-col items-start gap-0.5 rounded-xl border bg-card px-3.5 py-3 text-left hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary';
+  const item = 'h-auto flex-col items-start gap-0.5 rounded-2xl bg-card px-3.5 py-3 text-left hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary';
   return (
     <div className="space-y-6">
       <fieldset>
@@ -89,7 +90,7 @@ export function RequestForm({ sendsTo, today, readOnly }: { sendsTo: 'gm' | 'own
         </div>
         <div>
           <Label htmlFor="req-needed" className="font-semibold">Needed by (optional)</Label>
-          <Input id="req-needed" type="date" min={today} className="mt-2" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
+          <DateField id="req-needed" min={today} className="mt-2" value={neededBy} onChange={setNeededBy} />
         </div>
       </div>
       {result && !result.ok ? <Notice tone="stop">{result.message}</Notice> : null}

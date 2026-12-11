@@ -3,8 +3,8 @@ import { CircleCheck, MessageSquare, Plus } from 'lucide-react';
 import { personNames } from '@/server/books';
 import { listRequests, type RequestRow } from '@/server/requests';
 import { has, requireViewer } from '@/server/session';
-import { plainName } from '@/components/ki/format';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
+import { plainName } from '@/components/kanjo/format';
+import { EmptyState, PageHeader, Section } from '@/components/kanjo/primitives';
 import { Button } from '@/components/ui/button';
 import { RequestCard } from './request-card';
 
@@ -26,7 +26,6 @@ export default async function Requests() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Requests"
-        subtitle={manager ? 'Everything asked for that isn’t a supplier order: gas, cleaning, repairs.' : 'What you asked for, and where it stands.'}
         action={has(v, 'staff', 'gm', 'owner') && !v.readOnly ? <Button asChild size="sm"><Link href="/record?type=request"><Plus aria-hidden />New</Link></Button> : undefined} />
       {isOwner || isGm ? (
         <Section title="Waiting for you" aside={mine.length ? `${mine.length}` : undefined}>

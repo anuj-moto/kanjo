@@ -59,3 +59,23 @@ export const insert = (who: Who, table: string, row: Record<string, unknown>, up
 export async function rpc<T>(who: Who, fn: string, args: Record<string, unknown>): Promise<T> {
   return call<T>(who, `rpc/${fn}`, { method: 'POST', body: JSON.stringify(args) });
 }
+
+/** Every row, past the server's 1,000-row cap, a page at a time. The query must be ordered, so pages don't overlap. */
+export async function selectAll<T>(who: Who, query: string, page = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let offset = 0; ; offset += page) {
+    const rows = await select<T>(who, `${query}&limit=${page}&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}
+
+/** Every row a set-returning database function gives, a page at a time. */
+export async function rpcAll<T>(who: Who, fn: string, args: Record<string, unknown>, page = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let offset = 0; ; offset += page) {
+    const rows = await call<T[]>(who, `rpc/${fn}?limit=${page}&offset=${offset}`, { method: 'POST', body: JSON.stringify(args) });
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}

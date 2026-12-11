@@ -2,22 +2,22 @@
 import { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ban, BadgePercent, CircleCheck, Clock, HandPlatter, Lock, MoreHorizontal, Plus, ReceiptIndianRupee, RotateCcw, Undo2, Wallet } from 'lucide-react';
+import { Ban, BadgePercent, CircleCheck, Clock, HandPlatter, Lock, MoreHorizontal, Plus, Printer, ReceiptIndianRupee, RotateCcw, Undo2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
-import { LINE_STATUS_LABEL, PAYMENT_METHOD_LABEL, isLiveLine, type LineStatus } from '@ki/core';
+import { LINE_STATUS_LABEL, PAYMENT_METHOD_LABEL, isLiveLine, type LineStatus } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
 import type { VisitDetail, VisitLine } from '@/server/floor';
-import { FloorAlerts, type AlertItem } from '@/components/ki/floor/alerts';
-import { groupLines, newKey, plural, tableName, type LineGroup } from '@/components/ki/floor/lines';
-import { ReasonDialog } from '@/components/ki/floor/reason-dialog';
-import { Stepper } from '@/components/ki/floor/stepper';
-import { useFeed, type LiveConfig } from '@/components/ki/floor/use-feed';
-import { Money } from '@/components/ki/money';
-import { ConfirmButton } from '@/components/ki/confirm-button';
-import { Notice } from '@/components/ki/notice';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge, type Tone } from '@/components/ki/status';
+import { FloorAlerts, type AlertItem } from '@/components/kanjo/floor/alerts';
+import { groupLines, newKey, plural, tableName, type LineGroup } from '@/components/kanjo/floor/lines';
+import { ReasonDialog } from '@/components/kanjo/floor/reason-dialog';
+import { Stepper } from '@/components/kanjo/floor/stepper';
+import { useFeed, type LiveConfig } from '@/components/kanjo/floor/use-feed';
+import { Money } from '@/components/kanjo/money';
+import { ConfirmButton } from '@/components/kanjo/confirm-button';
+import { Notice } from '@/components/kanjo/notice';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge, type Tone } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -144,7 +144,7 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
             </span>
           </span>
         }
-        action={open && !d.readOnly ? <Button asChild variant="outline" className="bg-card"><Link href={`/floor/take?table=${v.tableId}`}><Plus aria-hidden />Take an order</Link></Button> : undefined} />
+        action={open && !d.readOnly ? <Button asChild variant="outline" ><Link href={`/floor/take?table=${v.tableId}`}><Plus aria-hidden />Take an order</Link></Button> : undefined} />
 
       {open ? <FloorAlerts items={alerts} className="-mt-3 mb-6" /> : null}
       {d.readOnly ? <Notice tone="quiet" className="mb-6">You are viewing as someone else, so nothing can be changed.</Notice> : null}
@@ -170,14 +170,14 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
               ))}
             </ul>
           </ListCard>
-        ) : <p className="rounded-2xl bg-card px-4 py-4 text-muted-foreground shadow-card">Nothing ordered yet.</p>}
+        ) : <p className="rounded-2xl bg-card px-4 py-4 text-muted-foreground">Nothing ordered yet.</p>}
         {open && ready.length ? (
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <Button size="lg" className="flex-1" disabled={busy || d.readOnly} onClick={() => serve(ready)}>
               {busy ? <Spinner aria-hidden /> : <HandPlatter aria-hidden />}Mark all ready served ({ready.length})
             </Button>
             {selected.length && selected.length < ready.length ? (
-              <Button size="lg" variant="outline" className="flex-1 bg-card" disabled={busy || d.readOnly} onClick={() => serve(selected)}>
+              <Button size="lg" variant="outline" className="flex-1" disabled={busy || d.readOnly} onClick={() => serve(selected)}>
                 Mark {plural(selected.length, 'chosen dish', 'chosen dishes')} served
               </Button>
             ) : null}
@@ -231,7 +231,7 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
           {empty ? (
             <div className="space-y-3">
               <p className="text-muted-foreground">Nothing was ordered at this table. Close it to free the table.</p>
-              <Button size="lg" variant="outline" className="w-full bg-card" disabled={busy || d.readOnly || d.waitingOrders.length > 0} onClick={closeUnpaid}>Close the table</Button>
+              <Button size="lg" variant="outline" className="w-full" disabled={busy || d.readOnly || d.waitingOrders.length > 0} onClick={closeUnpaid}>Close the table</Button>
             </div>
           ) : (
             <div className="space-y-3">
@@ -240,22 +240,23 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
                   <ul className="list-disc pl-5">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
                 </Notice>
               ) : null}
-              <div className="grid gap-2 sm:grid-cols-3">
-                <Button size="lg" variant="outline" className="bg-card" onClick={() => setShowing(true)} disabled={!d.bill}>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                <Button size="lg" variant="outline" onClick={() => setShowing(true)} disabled={!d.bill}>
                   <ReceiptIndianRupee aria-hidden />Show bill
                 </Button>
-                <Button size="lg" variant="outline" className="bg-card" disabled={d.readOnly || !d.bill || !live.length}
+                <PrintBill id={v.id} disabled={!d.bill || !live.length} />
+                <Button size="lg" variant="outline" className="col-span-2 lg:col-span-1" disabled={d.readOnly || !d.bill || !live.length}
                   onClick={() => { setProblem(null); setActing({ kind: 'discount', line: null, max: d.bill?.dishes_kobo ?? 0 }); }}>
                   <BadgePercent aria-hidden />Discount
                 </Button>
                 {zeroBill ? (
-                  <ConfirmButton size="lg" disabled={busy || d.readOnly || blockers.length > 0} title={`Settle the ₹0 bill: ${table}`}
+                  <ConfirmButton size="lg" className="col-span-2 lg:col-span-1" disabled={busy || d.readOnly || blockers.length > 0} title={`Settle the ₹0 bill: ${table}`}
                     description="The bill comes to ₹0, so no money is taken. It gets its bill number and the table is free."
                     confirm="Settle the ₹0 bill" onConfirm={closeUnpaid}>
                     {busy ? <Spinner aria-hidden /> : <CircleCheck aria-hidden />}Settle the ₹0 bill
                   </ConfirmButton>
                 ) : (
-                  <Button size="lg" disabled={d.readOnly || blockers.length > 0 || !d.bill} onClick={() => { setPayKey((k) => k + 1); setPaying(true); }}>
+                  <Button size="lg" className="col-span-2 lg:col-span-1" disabled={d.readOnly || blockers.length > 0 || !d.bill} onClick={() => { setPayKey((k) => k + 1); setPaying(true); }}>
                     <Wallet aria-hidden />Take payment
                   </Button>
                 )}
@@ -263,12 +264,14 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
             </div>
           )}
         </Section>
-      ) : (
-        <Section title="The bill">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {d.bill ? <Button size="lg" variant="outline" className="bg-card" onClick={() => setShowing(true)}><ReceiptIndianRupee aria-hidden />Show bill</Button> : null}
+      ) : d.bill || d.canReopen ? (
+        // Under the bill and its payments: no heading of its own, so the page has one "The bill".
+        <div className="mt-8">
+          <div className="grid gap-2 sm:grid-cols-3">
+            {d.bill ? <Button size="lg" variant="outline" onClick={() => setShowing(true)}><ReceiptIndianRupee aria-hidden />Show bill</Button> : null}
+            {d.bill && v.status === 'paid' ? <PrintBill id={v.id} /> : null}
             {d.canReopen ? (
-              <Button size="lg" variant="outline" className="bg-card" disabled={d.readOnly} onClick={() => { setProblem(null); setActing({ kind: 'reopen' }); }}>
+              <Button size="lg" variant="outline" disabled={d.readOnly} onClick={() => { setProblem(null); setActing({ kind: 'reopen' }); }}>
                 <RotateCcw aria-hidden />Reopen bill
               </Button>
             ) : null}
@@ -276,8 +279,8 @@ export function VisitView({ initial, config, channels }: { initial: VisitDetail;
           {v.status === 'paid' && d.manager && !d.canReopen ? (
             <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Lock aria-hidden className="size-4" />The day’s cash is counted, so this bill can’t be reopened.</p>
           ) : null}
-        </Section>
-      )}
+        </div>
+      ) : null}
 
       <ShowBill open={showing} onOpenChange={setShowing} d={d} />
       <PaySheet key={payKey} open={paying} onOpenChange={setPaying} d={d} onStale={refetch} onPaid={() => { done(); }} />
@@ -355,4 +358,10 @@ function DishRow({ g, lines, open, readOnly, picked, onPick, onAct, onDiscount }
       ) : null}
     </li>
   );
+}
+
+/** Opens the bill laid out for a receipt printer; printing it is the browser's. */
+function PrintBill({ id, disabled }: { id: string; disabled?: boolean }) {
+  if (disabled) return <Button size="lg" variant="outline" disabled><Printer aria-hidden />Print bill</Button>;
+  return <Button asChild size="lg" variant="outline" ><Link href={`/floor/visit/${id}/print`}><Printer aria-hidden />Print bill</Link></Button>;
 }

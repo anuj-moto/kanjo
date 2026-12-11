@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages';
 import { situation, STANDING } from './prompt';
-import { runTool, TOOL_STATUS, toolDefinitions, type AskContext, type ToolName } from './tools';
+import { runTool, sourceFor, TOOL_STATUS, toolDefinitions, type AskContext, type ToolName } from './tools';
 
 type Params = BetaMessageStreamParams;
 type Message = Anthropic.Beta.Messages.BetaMessage;
@@ -11,6 +11,7 @@ export type AskEvent =
   | { type: 'status'; text: string }
   | { type: 'text'; text: string }
   | { type: 'reset' }          // the words so far were said on the way to a lookup, not the answer; clear them
+  | { type: 'source'; label: string; href: string }   // the entries a lookup read, linked under the answer
   | { type: 'done' }
   | { type: 'error'; message: string };
 
@@ -38,7 +39,7 @@ export const claudeTurn: Turn = async (params, onText, signal) => {
  * Answers one question: Claude looks things up with the read-only tools as often as it needs (up to a limit), and the
  * answer streams to `emit`. The conversation within a question is append-only, every turn sent back whole.
  */
-export async function askKi(o: { ctx: AskContext; name: string; history: Said[]; question: string; turn: Turn; emit: (e: AskEvent) => void; signal: AbortSignal; run?: typeof runTool }) {
+export async function askKanjo(o: { ctx: AskContext; name: string; history: Said[]; question: string; turn: Turn; emit: (e: AskEvent) => void; signal: AbortSignal; run?: typeof runTool }) {
   const run = o.run ?? runTool;
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
     ...o.history.map((h) => ({ role: h.role, content: h.text })),
@@ -91,6 +92,8 @@ export async function askKi(o: { ctx: AskContext; name: string; history: Said[];
     const results = await Promise.all(calls.map(async (c): Promise<Anthropic.Beta.Messages.BetaToolResultBlockParam> => {
       const r = await run(o.ctx, c.name, c.input);
       used.push(c.name as ToolName);
+      const source = r.isError ? null : sourceFor(o.ctx, c.name, c.input);
+      if (source) o.emit({ type: 'source', ...source });
       return { type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.isError ? { is_error: true } : {}) };
     }));
     messages.push({ role: 'user', content: results });

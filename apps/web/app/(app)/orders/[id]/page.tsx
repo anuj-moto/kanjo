@@ -1,14 +1,14 @@
 import { notFound } from 'next/navigation';
 import { CircleCheck, MessageCircle } from 'lucide-react';
-import { formatRupees, orderMessage, whatsappLink } from '@ki/core';
+import { formatRupees, orderMessage, whatsappLink } from '@kanjo/core';
 import { personNames } from '@/server/books';
 import { currentLines, expectedOn, orderDetail, orderTotal, pricesBySupplier, qtyText } from '@/server/orders';
 import { canSeeOrders, has, requireViewer, today } from '@/server/session';
-import { clock, dayOf, longDate, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { ORDER_STATUS, whenLabel } from '@/components/ki/orders/order-card';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { clock, dayOf, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { ORDER_STATUS, whenLabel } from '@/components/kanjo/orders/order-card';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { ReviewPanel, SentPanel, StandingSwitch } from './review-panel';
 
@@ -60,7 +60,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       {request ? (
         <Section title="The chef’s message">
-          <blockquote className="whitespace-pre-line rounded-xl border-l-4 border-primary/40 bg-card px-4 py-3 text-[0.9375rem]">{request.text}</blockquote>
+          <blockquote className="whitespace-pre-line rounded-xl bg-card px-4 py-3 text-[0.9375rem]">{request.text}</blockquote>
         </Section>
       ) : null}
 
@@ -94,7 +94,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       {o.status === 'approved' ? (
         <Section title="Send to the supplier">
           <div className="space-y-3">
-            <pre className="whitespace-pre-wrap rounded-xl border bg-card px-4 py-3 font-sans text-[0.9375rem]">{message}</pre>
+            <pre className="whitespace-pre-wrap rounded-2xl bg-card px-4 py-3 font-sans text-[0.9375rem]">{message}</pre>
             <Button asChild size="lg" className="w-full bg-[#1f8f4e] text-white hover:bg-[#1a7a43]">
               <a href={whatsappLink(message, o.suppliers?.phone)} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden />Send on WhatsApp</a>
             </Button>

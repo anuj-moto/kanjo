@@ -1,5 +1,5 @@
 {
-  "name": "@ki/web",
+  "name": "@kanjo/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,14 +13,15 @@
     "test:e2e:live": "playwright test -c playwright.live.config.ts",
     "test:sim": "for s in 20261123 20261124 20261125 20261126; do echo \"Simulated week, SIM_SEED=$s\"; SIM_SEED=$s vitest run -c vitest.sim.config.ts || exit 1; done",
     "test:sim:floor": "for s in 20261123 20261124; do echo \"Simulated week with the floor, SIM_SEED=$s\"; SIM_FLOOR=1 SIM_SEED=$s vitest run -c vitest.sim.config.ts || exit 1; done",
-    "typecheck": "tsc -p tsconfig.check.json",
+    "typecheck": "tsc -p tsconfig.check.json && tsc -p tsconfig.json --noEmit",
     "bootstrap": "node --env-file-if-exists=.env.production.local scripts/bootstrap.mjs",
-    "demo:insights": "node scripts/demo-insights.mjs"
+    "demo:insights": "node scripts/demo-insights.mjs",
+    "seed:month": "vitest run -c vitest.seed.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
-    "@ki/core": "^0.1.0",
-    "@ki/reader": "^0.1.0",
+    "@kanjo/core": "^0.1.0",
+    "@kanjo/reader": "^0.1.0",
     "@react-pdf/renderer": "4.9.0",
     "@supabase/realtime-js": "2.120.0",
     "class-variance-authority": "^0.7.1",

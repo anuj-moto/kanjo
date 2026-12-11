@@ -1,4 +1,4 @@
--- Ki Control, app phase 7: the parallel run. The accountant's old purchases sheet is pasted in each month; each day's
+-- Kanjō, app phase 7: the parallel run. The accountant's old purchases sheet is pasted in each month; each day's
 -- credit and cash purchases are compared with the app's books, live; a difference is explained but still breaks the
 -- run of clean days. The accountant signs off the parallel run once enough clean days in a row have passed.
 
@@ -84,7 +84,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform public.assert_books_keeper(p_outlet, p_by);
   if length(btrim(coalesce(p_note, ''))) < 5 then raise exception 'say what caused the difference'; end if;
-  update public.parallel_days set explanation = btrim(p_note), explained_by = p_by, explained_at = public.ki_now() where outlet_id = p_outlet and day = p_day;
+  update public.parallel_days set explanation = btrim(p_note), explained_by = p_by, explained_at = public.kanjo_now() where outlet_id = p_outlet and day = p_day;
   if not found then raise exception 'that day isn''t on a pasted sheet'; end if;
 end $$;
 

@@ -1,4 +1,4 @@
--- Ki Control, app phase 1: receiving.
+-- Kanjō, app phase 1: receiving.
 -- A bill becomes a document with its photos, Claude's readings, the checks it was given and, when a check stops it,
 -- an exception that someone other than its author clears. The journal is untouched: a document posts through post_entry,
 -- so the seal, the 11:00 lock and idempotency hold exactly as before.
@@ -179,7 +179,7 @@ create trigger exceptions_no_truncate before truncate on public.exceptions for e
 create or replace function public.guard_documents() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then
     raise exception 'documents change only through their database functions';
   end if;
   if tg_op = 'DELETE' then raise exception 'documents are never deleted'; end if;
@@ -205,7 +205,7 @@ create trigger documents_guard before insert or update or delete on public.docum
 create or replace function public.guard_exceptions() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then
     raise exception 'exceptions change only through their database functions';
   end if;
   if tg_op = 'DELETE' then raise exception 'exceptions are never deleted'; end if;
@@ -247,7 +247,7 @@ declare d public.documents%rowtype; e public.evidence%rowtype;
 begin
   if not public.can_receive(p_outlet, p_by) then raise exception 'this person can''t receive bills at this outlet'; end if;
   if p_kind not in ('bill_photo', 'goods_photo') then raise exception 'a bill takes a bill photo and a goods photo'; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.documents (outlet_id, doc_type, doc_key, created_by) values (p_outlet, 'bill', p_doc_key, p_by)
     on conflict (doc_key) do nothing;
   select * into d from public.documents where doc_key = p_doc_key for update;
@@ -261,7 +261,7 @@ begin
     insert into public.evidence (outlet_id, document_id, kind, storage_path, sha256, mime, bytes, uploaded_by)
     values (p_outlet, d.id, p_kind, p_path, p_sha256, p_mime, p_bytes, p_by) returning * into e;
   end if;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('document_id', d.id, 'evidence_id', e.id);
 end $$;
 
@@ -295,9 +295,9 @@ begin
     if d.blind_total_kobo = p_total then return; end if;
     raise exception 'the total was already typed as % kobo; it can''t change once the reading is shown', d.blind_total_kobo;
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.documents set blind_total_kobo = p_total, blind_total_at = public.ki_now() where id = d.id;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.documents set blind_total_kobo = p_total, blind_total_at = public.kanjo_now() where id = d.id;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 create or replace function public.record_checks(p_document bigint, p_run int, p_revision int, p_checks jsonb, p_verdict text,
@@ -330,7 +330,7 @@ begin
   target := d.business_date;
   if not public.day_accepts_entries(d.outlet_id, target) then
     linked := target;
-    target := public.business_date_for(public.ki_now());
+    target := public.business_date_for(public.kanjo_now());
   end if;
   eid := public.post_entry(d.outlet_id, target, 'purchase', p_entry->>'memo', 'doc:' || d.id, lines,
                            p_entry->>'rule_version', d.created_by, null, linked);
@@ -363,7 +363,7 @@ begin
   end if;
   if p_duplicate_override and p_verdict <> 'blocked' then raise exception 'only a bill already in the books needs an override'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.documents set
     supplier_id = nullif(p_bill->>'supplier_id', '')::uuid,
     printed_supplier = nullif(p_bill->>'printed_supplier', ''),
@@ -375,8 +375,8 @@ begin
     reader = coalesce(nullif(p_bill->>'reader', ''), 'off'),
     revision = 1,
     duplicate_override = p_duplicate_override,
-    business_date = public.business_date_for(public.ki_now()),
-    submitted_at = public.ki_now()
+    business_date = public.business_date_for(public.kanjo_now()),
+    submitted_at = public.kanjo_now()
   where id = d.id returning * into d;
   insert into public.document_lines (document_id, revision, line_no, item, item_key, qty_milli, unit_price_kobo, amount_kobo, source)
   select d.id, 1, t.ord, t.x->>'item', t.x->>'item_key', (t.x->>'qty_milli')::bigint, (t.x->>'unit_price_kobo')::bigint,
@@ -388,7 +388,7 @@ begin
   if p_verdict = 'post' and not p_send_to_reviewer then
     if not coalesce(all_ok, false) then raise exception 'a bill posts only when every check passes'; end if;
     eid := public.post_document(d.id, p_entry);
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   end if;
 
@@ -399,7 +399,7 @@ begin
   update public.documents set status = 'exception' where id = d.id;
   insert into public.exceptions (outlet_id, document_id, kind, reasons, assigned_role, opened_by)
   values (d.outlet_id, d.id, coalesce(p_flags[1], p_verdict), why, route, p_by) returning id into xid;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', 'exception', 'exception_id', xid, 'assigned_role', route, 'document_id', d.id);
 exception when unique_violation then
   raise exception 'this invoice is already in the books for this supplier';
@@ -424,7 +424,7 @@ begin
   if p_verdict not in ('post', 'exception', 'owner') then raise exception 'the bill still has something missing or already in the books'; end if;
   if coalesce((p_bill->>'amount_kobo')::bigint, 0) <= 0 then raise exception 'a bill needs its total'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   update public.documents set
     supplier_id = nullif(p_bill->>'supplier_id', '')::uuid,
     invoice_no = nullif(upper(btrim(coalesce(p_bill->>'invoice_no', ''))), ''),
@@ -446,9 +446,9 @@ begin
     if not coalesce(all_ok, false) then raise exception 'a bill posts only when every check passes'; end if;
     if self then update public.documents set self_approved = true where id = d.id; end if;
     eid := public.post_document(d.id, p_entry);
-    update public.exceptions set status = 'resolved', resolution = 'fixed', resolved_by = p_by, resolved_at = public.ki_now(), self_approved = self
+    update public.exceptions set status = 'resolved', resolution = 'fixed', resolved_by = p_by, resolved_at = public.kanjo_now(), self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   end if;
 
@@ -456,9 +456,9 @@ begin
   update public.exceptions set reasons = why, kind = coalesce(p_flags[1], p_verdict),
     assigned_role = case when p_verdict = 'owner' then 'owner'::public.app_role else assigned_role end,
     escalated_by = case when p_verdict = 'owner' and assigned_role = 'gm' then p_by else escalated_by end,
-    escalated_at = case when p_verdict = 'owner' and assigned_role = 'gm' then public.ki_now() else escalated_at end
+    escalated_at = case when p_verdict = 'owner' and assigned_role = 'gm' then public.kanjo_now() else escalated_at end
   where id = x.id returning * into x;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('status', 'exception', 'exception_id', x.id, 'assigned_role', x.assigned_role, 'document_id', d.id);
 exception when unique_violation then
   raise exception 'this invoice is already in the books for this supplier';
@@ -485,27 +485,27 @@ begin
   if self and p_action in ('accept', 'approve') and v_note is null then raise exception 'clearing your own bill needs a note; it is listed for the accountant'; end if;
   if p_action = 'approve' and not is_owner then raise exception 'only the owner approves'; end if;
 
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   if p_action = 'escalate' then
     if x.assigned_role = 'owner' then raise exception 'this is already with the owner'; end if;
-    update public.exceptions set assigned_role = 'owner', escalated_by = p_by, escalated_at = public.ki_now(), note = coalesce(v_note, x.note)
+    update public.exceptions set assigned_role = 'owner', escalated_by = p_by, escalated_at = public.kanjo_now(), note = coalesce(v_note, x.note)
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'exception', 'assigned_role', 'owner');
   elsif p_action in ('accept', 'approve') then
     if self then update public.documents set self_approved = true where id = d.id; end if;
     eid := public.post_document(d.id, p_entry);
     update public.exceptions set status = 'resolved', resolution = case p_action when 'approve' then 'approved' else 'accepted' end,
-      resolved_by = p_by, resolved_at = public.ki_now(), note = v_note, self_approved = self
+      resolved_by = p_by, resolved_at = public.kanjo_now(), note = v_note, self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'posted', 'entry_id', eid, 'document_id', d.id);
   elsif p_action = 'reject' then
     update public.documents set status = 'rejected' where id = d.id;
-    update public.exceptions set status = 'rejected', resolution = 'rejected', resolved_by = p_by, resolved_at = public.ki_now(),
+    update public.exceptions set status = 'rejected', resolution = 'rejected', resolved_by = p_by, resolved_at = public.kanjo_now(),
       note = v_note, self_approved = self
     where id = x.id;
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return jsonb_build_object('status', 'rejected', 'document_id', d.id);
   end if;
   raise exception 'unknown action %', p_action;

@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 
 import { supplierLedger } from '../../../../server/books';
 import { has, requireViewer } from '../../../../server/session';
-import { longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, PageHeader } from '@/components/ki/primitives';
+import { longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, PageHeader } from '@/components/kanjo/primitives';
 import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
@@ -19,8 +19,7 @@ export default async function SupplierLedger({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <PageHeader wide back={{ href: '/suppliers', label: 'Suppliers' }} title={supplier.name}
-        subtitle="Every bill, credit note and payment on this supplier's account, oldest first." />
+      <PageHeader wide back={{ href: '/suppliers', label: 'Suppliers' }} title={supplier.name} />
       {rows.length === 0 ? <EmptyState icon={Receipt}>Nothing on this supplier&apos;s account yet.</EmptyState> : (<>
         <Card className="gap-0 overflow-hidden py-0 sm:hidden">
           <ul className="divide-y">

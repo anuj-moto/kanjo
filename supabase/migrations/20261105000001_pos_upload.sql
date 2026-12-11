@@ -36,7 +36,7 @@ begin
   select r, t.ord, coalesce(nullif(btrim(t.x->>'item'), ''), 'Void'), (t.x->>'amount_kobo')::bigint
   from jsonb_array_elements(coalesce(p_voids, '[]')) with ordinality as t(x, ord);
   update public.day_closes set report_id = r where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return r;
 end $$;
 revoke execute on function public.save_pos_report(uuid, uuid, date, text, text, text, text, jsonb, jsonb, jsonb) from public, anon, authenticated;

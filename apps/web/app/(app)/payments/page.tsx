@@ -1,14 +1,16 @@
+import { Fold } from '@/components/kanjo/fold';
 import { Banknote, CalendarClock, Wallet } from 'lucide-react';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { personNames } from '@/server/books';
 import { dues, paymentHistory, type DueRow } from '@/server/payments';
 import { has, requireViewer, today } from '@/server/session';
-import { EvidenceImage } from '@/components/ki/evidence-image';
-import { clock, dayOf, longDate, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { StatCard } from '@/components/ki/stat-card';
-import { StatusBadge, type Tone } from '@/components/ki/status';
+import { EvidenceImage } from '@/components/kanjo/evidence-image';
+import { clock, dayOf, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatCard } from '@/components/kanjo/stat-card';
+import { SummaryCard } from '@/components/kanjo/summary-card';
+import { StatusBadge, type Tone } from '@/components/kanjo/status';
 import { AdvanceButton, UseAdvance } from './advances';
 import { DueDateButton, PayButton } from './pay-panel';
 import { select } from '@/server/db';
@@ -42,11 +44,15 @@ export default async function Payments() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Payments"
-        subtitle={isOwner ? 'Credit bills to pay, soonest due first. A payment posts at once, and the GM is told.'
-          : 'Credit bills owed to suppliers and when they are due. The owner pays them.'}
         action={isOwner && !v.readOnly ? <AdvanceButton suppliers={suppliers} /> : undefined} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <SummaryCard className="md:hidden"
+        lead={{ key: 'owed', label: 'Owed on credit bills', value: <Money kobo={owed} variant="stat" />, note: 'Bills received through the app' }}
+        rest={[
+          { key: 'overdue', label: 'Due now or overdue', value: <Money kobo={overdue} className={overdue ? 'text-destructive' : undefined} /> },
+          { key: 'week', label: 'Due in 7 days', value: <Money kobo={week} /> },
+        ]} />
+      <div className="hidden grid-cols-2 gap-3 md:grid">
         <StatCard label="Due now or overdue" icon={Banknote} note={overdue ? 'Pay these first' : 'Nothing overdue'}>
           <Money kobo={overdue} variant="stat" className={overdue ? 'text-destructive' : undefined} />
         </StatCard>
@@ -59,13 +65,13 @@ export default async function Payments() {
       <Section title="To pay" aside={open.length ? `${open.length}` : undefined}>
         {open.length ? (
           <ul className="space-y-2.5">
-            {open.map((d) => {
+            <Fold show={8} noun={['bill', 'bills']}>{open.map((d) => {
               const s = dueState(d, day);
               const sameSupplier = open.filter((x) => x.supplier_id === d.supplier_id).map((x) => ({
-                documentId: x.document_id, invoiceNo: x.invoice_no, outstanding: x.outstanding, dueLabel: dueState(x, day).label.toLowerCase(),
+                documentId: x.document_id, invoiceNo: x.invoice_no, outstanding: x.outstanding, dueLabel: ((l) => l.charAt(0).toLowerCase() + l.slice(1))(dueState(x, day).label),
               }));
               return (
-                <li key={d.document_id} className="rounded-xl border bg-card p-4">
+                <li key={d.document_id} className="rounded-2xl bg-card p-5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate font-semibold">{d.supplierName}{d.invoice_no ? ` ${d.invoice_no}` : ''}</span>
                     <Money kobo={d.outstanding} className="shrink-0 font-semibold" />
@@ -82,7 +88,7 @@ export default async function Payments() {
                   </div>
                 </li>
               );
-            })}
+            })}</Fold>
           </ul>
         ) : <EmptyState icon={Wallet} title="Nothing to pay">Credit bills show here once they are in the books.</EmptyState>}
       </Section>
@@ -91,7 +97,7 @@ export default async function Payments() {
         <Section title="Advances not yet used" aside={`${advances.length}`}>
           <ul className="space-y-2.5">
             {advances.map((a) => (
-              <li key={a.id} className="rounded-xl border bg-card p-4">
+              <li key={a.id} className="rounded-2xl bg-card p-5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold">{suppliers.find((s) => s.id === a.supplier_id)?.name ?? 'Supplier'}</span>
                   <span className="font-semibold"><Money kobo={a.left} /> left</span>
@@ -109,12 +115,12 @@ export default async function Payments() {
         <Section title="Paid">
           <ListCard>
             <ul className="divide-y">
-              {paid.map((p) => {
+              <Fold show={8} noun={['payment', 'payments']} className="px-5">{paid.map((p) => {
                 const supplier = all.find((d) => d.supplier_id === p.supplier_id)?.supplierName ?? 'Supplier';
                 return (
                   <li key={p.id} className="flex items-start gap-3 px-4 py-3.5">
                     {p.proof ? <EvidenceImage id={p.proof} label="Payment screenshot" className="size-14 shrink-0" />
-                      : <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-muted text-center text-[0.6875rem] leading-tight text-muted-foreground">Cleared by hand</span>}
+                      : <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-muted text-center text-xs leading-tight text-muted-foreground">Cleared by hand</span>}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline justify-between gap-2">
                         <span className="truncate font-semibold">{supplier}</span>
@@ -127,7 +133,7 @@ export default async function Payments() {
                     </span>
                   </li>
                 );
-              })}
+              })}</Fold>
             </ul>
           </ListCard>
         </Section>

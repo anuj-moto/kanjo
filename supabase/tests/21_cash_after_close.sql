@@ -11,7 +11,7 @@ end $$;
 
 -- A fresh outlet in a fresh business, so nothing else in the seed is in the way. Its day is "today" by the database clock.
 create temp table cr_t (outlet uuid, d date, sup uuid, business uuid);
-insert into cr_t select gen_random_uuid(), public.business_date_for(public.ki_now()), gen_random_uuid(), gen_random_uuid();
+insert into cr_t select gen_random_uuid(), public.business_date_for(public.kanjo_now()), gen_random_uuid(), gen_random_uuid();
 insert into public.businesses (id, name) select business, 'Cash rule business' from cr_t;
 insert into public.outlets (id, name, business_id) select outlet, 'Cash rule outlet', business from cr_t;
 insert into public.suppliers (id, outlet_id, name) select sup, outlet, 'Cash rule supplier' from cr_t;
@@ -25,9 +25,9 @@ select pg_temp.is('before the close, cash posts to its own day',
   (select (business_date = cr_t.d and linked_business_date is null)::text from public.journal_entries, cr_t where idempotency_key = 'cr-a:' || cr_t.outlet), 'true');
 
 -- The GM counts and closes the day.
-select set_config('ki.writer', 'fn', true);
-insert into public.day_closes (outlet_id, business_date, closed_at) select outlet, d, public.ki_now() from cr_t;
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', 'fn', true);
+insert into public.day_closes (outlet_id, business_date, closed_at) select outlet, d, public.kanjo_now() from cr_t;
+select set_config('kanjo.writer', '', true);
 create temp table cr_counted as select public.cash_balance(outlet, d) as bal from cr_t;
 
 -- After it: a cash cost, a cash bill and a cash payment go to tomorrow, linked back to today.
@@ -54,9 +54,9 @@ select pg_temp.is('the till now is the counted cash less what left after the cou
   (select (public.till_now(outlet) = (select bal from cr_counted) - 50000)::text from cr_t), 'true');
 
 -- If tomorrow is closed too, cash walks on to the day after.
-select set_config('ki.writer', 'fn', true);
-insert into public.day_closes (outlet_id, business_date, closed_at) select outlet, d + 1, public.ki_now() from cr_t;
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', 'fn', true);
+insert into public.day_closes (outlet_id, business_date, closed_at) select outlet, d + 1, public.kanjo_now() from cr_t;
+select set_config('kanjo.writer', '', true);
 select pg_temp.is('cash meant for a closed day walks to the first day not yet closed',
   (select (public.cash_day(outlet, d) = d + 2)::text from cr_t), 'true');
 

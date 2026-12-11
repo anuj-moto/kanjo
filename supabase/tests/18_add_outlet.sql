@@ -23,7 +23,7 @@ create temp table added (id uuid);
 insert into added select public.add_outlet('aaaaaaaa-0000-0000-0000-000000000001', '  Powai   Lake  ');
 select pg_temp.is('the owner adds an outlet, its name tidied', (select name from public.outlets where id = (select id from added)), 'Powai Lake');
 select pg_temp.is('they own it from today, India''s business day',
-  (select role::text || ':' || (active_from = public.business_date_for(public.ki_now()))::text from public.memberships where outlet_id = (select id from added) and person_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'owner:true');
+  (select role::text || ':' || (active_from = public.business_date_for(public.kanjo_now()))::text from public.memberships where outlet_id = (select id from added) and person_id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'owner:true');
 select pg_temp.is('nobody else is given a place there', (select count(*)::text from public.memberships where outlet_id = (select id from added)), '1');
 select pg_temp.is('it is written to the audit log',
   (select count(*)::text from public.audit_log where action = 'add_outlet' and detail->>'outlet' = (select id::text from added)), '1');

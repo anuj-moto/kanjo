@@ -22,10 +22,10 @@ export { expect };
 export async function signIn(context: BrowserContext, person: Person, o: { outlet?: string; viewAs?: Person } = {}) {
   await context.clearCookies();
   const cookies = [
-    { name: 'ki_session', value: await sessionCookie(person.id) },
-    { name: 'ki_welcomed', value: '1' },
-    ...(o.outlet ? [{ name: 'ki_outlet', value: o.outlet }] : []),
-    ...(o.viewAs ? [{ name: 'ki_view_as', value: await viewAsCookie(o.viewAs.id) }] : []),
+    { name: 'kanjo_session', value: await sessionCookie(person.id) },
+    { name: 'kanjo_welcomed', value: '1' },
+    ...(o.outlet ? [{ name: 'kanjo_outlet', value: o.outlet }] : []),
+    ...(o.viewAs ? [{ name: 'kanjo_view_as', value: await viewAsCookie(o.viewAs.id) }] : []),
   ];
   await context.addCookies(cookies.map((c) => ({ ...c, url: BASE_URL })));
 }

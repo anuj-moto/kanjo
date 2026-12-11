@@ -1,7 +1,7 @@
 import { SearchX } from 'lucide-react';
 import Link from 'next/link';
 
-import { EmptyState } from '@/components/ki/primitives';
+import { EmptyState } from '@/components/kanjo/primitives';
 import { Button } from '@/components/ui/button';
 
 /** Inside the app: a record that doesn't exist, or one this person may not see. */

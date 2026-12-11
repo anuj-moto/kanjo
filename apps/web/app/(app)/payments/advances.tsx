@@ -3,11 +3,11 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, CircleCheck, HandCoins } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { kobo } from '@/components/ki/bill/lines';
+import { kobo } from '@/components/kanjo/bill/lines';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -15,12 +15,12 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { newKey, shrinkPhoto } from '../receive/_flow/photo';
 import { payAnAdvance, setAdvanceAgainstBill } from './actions';
 import { Spinner } from '@/components/ui/spinner';
-import { Combobox } from '@/components/ki/combobox';
+import { Combobox } from '@/components/kanjo/combobox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { TillNote } from '@/components/ki/till-note';
-import { MoneyInput } from '@/components/ki/money-input';
+import { TillNote } from '@/components/kanjo/till-note';
+import { MoneyInput } from '@/components/kanjo/money-input';
 
-const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+const pill = 'h-11 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
 
 /** Paying before any bill: only the owner, and only with the switch that says nothing is owed yet. */
 export function AdvanceButton({ suppliers }: { suppliers: { id: string; name: string }[] }) {
@@ -46,7 +46,7 @@ export function AdvanceButton({ suppliers }: { suppliers: { id: string; name: st
   });
   return (
     <>
-      <Button size="sm" variant="outline" className="bg-card" onClick={() => { setF({ key: newKey(), supplierId: '', amount: '', method: 'bank', reference: '', confirmed: false }); setProof(null); setProblem(null); setTill(null); setTillNote(''); setOpen(true); }}>
+      <Button size="sm" variant="outline" onClick={() => { setF({ key: newKey(), supplierId: '', amount: '', method: 'bank', reference: '', confirmed: false }); setProof(null); setProblem(null); setTill(null); setTillNote(''); setOpen(true); }}>
         <HandCoins aria-hidden />Advance
       </Button>
       <ResponsiveDialog open={open} onOpenChange={setOpen} repositionInputs={false}>

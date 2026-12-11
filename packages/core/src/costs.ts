@@ -17,6 +17,8 @@ export const COST_HEADS: { code: CostHead; name: string; words: RegExp }[] = [
 ];
 
 export type PaidBy = 'bank' | 'cash' | 'accrued';
+/** How a recorded cost was paid: a typed one says bank, cash or still owed; a staff spend or a request may say paid from someone's own pocket (owed to staff). */
+export type CostPaidBy = PaidBy | 'staff';
 export interface CostLine { what: string; amount: Kobo | null; head: CostHead | null; paidBy: PaidBy | null; problem: string | null }
 
 const PAID: [PaidBy, RegExp][] = [

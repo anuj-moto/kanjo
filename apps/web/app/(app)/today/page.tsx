@@ -1,36 +1,41 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { BadgePercent, Banknote, CalendarCheck, CalendarDays, CalendarX, ChartLine, ChartPie, ChevronRight, CircleCheck, Clock, CreditCard, Lock, LockOpen, Moon, PackageX, ShieldAlert, ShieldCheck, Truck, Wallet, type LucideIcon } from 'lucide-react';
-import { formatRupees, type Policy } from '@ki/core';
-import { businessDates, dayFigures, dayStatus, entries, neighbours, personNames, seal, sealDigits, type DayStatus } from '@/server/books';
+import { CalendarDays, CalendarX, CircleCheck, Clock, Lock, LockOpen, PackageX, ShieldAlert, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { formatRupees, lockTimeLabel, reportNetSales, type Policy } from '@kanjo/core';
+import { businessDates, dayFigures, dayLock, dayStatus, entries, personNames, seal, sealDigits, type DayStatus } from '@/server/books';
 import { select } from '@/server/db';
 import { closeState, dayNumbers } from '@/server/close';
 import { floorApprovals, type FloorApproval } from '@/server/floor';
-import { tableName } from '@/components/ki/floor/lines';
+import { tableName } from '@/components/kanjo/floor/lines';
 import { floorOn, has, requireViewer, today } from '@/server/session';
-import { DaySwitcher } from '@/components/ki/day-switcher';
-import { EntryList } from '@/components/ki/entries/entry-list';
-import { clock, dayOf, longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
-import { HeroCard, StatCard } from '@/components/ki/stat-card';
+import { DayInBar, DayNav } from '@/components/kanjo/day-switcher';
+import { InOutletBar } from '@/components/kanjo/shell/bar-slot';
+import { EntryList } from '@/components/kanjo/entries/entry-list';
+import { clock, dayOf, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, Panel } from '@/components/kanjo/primitives';
+import { dayHref, entriesHref } from '@/lib/links';
 import { UnlockButton } from './unlock';
-import { Badge } from '@/components/ui/badge';
+import { CloseCard } from './close-card';
+import { LockButton } from './lock';
+import { Button } from '@/components/ui/button';
 import { weekGlance } from '@/server/insights';
 import { Sparkline } from '../insights/charts';
-import { Status, StatusBadge, type Tone } from '@/components/ki/status';
-import { GlanceTile, NeedsYou, PaymentsDue, type DueRow, type WaitItem } from '@/components/ki/needs-you';
-import { PaymentsDueSheet, type DueSoon } from '@/components/ki/payments-due-sheet';
-import { NAV_ICON } from '@/components/ki/shell/icons';
+import { Status, StatusBadge, type Tone } from '@/components/kanjo/status';
+import { QuickActions, SummaryCard, type QuickAction } from '@/components/kanjo/summary-card';
+import { NeedsYou, PaymentsDue, type DueRow, type WaitItem } from '@/components/kanjo/needs-you';
+import { PaymentsDueSheet, type DueSoon } from '@/components/kanjo/payments-due-sheet';
+import { NAV_ICON } from '@/components/kanjo/shell/icons';
 import { waiting, type Waiting } from '@/server/waiting';
 import { activePolicy } from '@/server/policy';
 
 function dayLine(s: DayStatus): { tone: Tone; icon: LucideIcon; text: string } {
-  const lock = `${clock(s.lockAt)}, ${dayOf(s.lockAt)}`;
+  const lock = s.lockAt ? `${clock(s.lockAt)}, ${dayOf(s.lockAt)}` : null;
   if (s.unlockedUntil) return { tone: 'wait', icon: LockOpen, text: `Unlocked by the owner until ${clock(s.unlockedUntil)}` };
   if (s.state === 'final') return { tone: 'ok', icon: CircleCheck, text: 'Final: card settlement matched' };
-  if (s.state === 'locked') return { tone: 'quiet', icon: Lock, text: `Locked since ${lock}` };
-  if (s.state === 'shift_closed') return { tone: 'ok', icon: CircleCheck, text: `Shift closed. Late bills until ${lock}` };
-  return { tone: 'wait', icon: Clock, text: `Open. Locks ${lock}` };
+  if (s.state === 'locked') return { tone: 'quiet', icon: Lock, text: lock && s.lockAt && s.lockAt <= new Date() ? `Locked since ${lock}` : 'Locked' };
+  if (s.state === 'shift_closed') return { tone: 'ok', icon: CircleCheck, text: lock ? `Shift closed. Late bills until ${lock}` : 'Shift closed. Open until it is locked' };
+  return { tone: 'wait', icon: Clock, text: lock ? `Open. Locks ${lock}` : 'Open until it is locked' };
 }
 
 function cashNote(diff: number, policy: Policy): { tone: Tone; text: string } {
@@ -40,6 +45,38 @@ function cashNote(diff: number, policy: Policy): { tone: Tone; text: string } {
   if (size <= policy.cashGmLimit) return { tone: 'wait', text: 'The GM explains it' };
   return { tone: 'stop', text: 'The owner decides' };
 }
+
+/** One of the four leading figures in the strip: what it is, the figure, a short line under it. With `href` it opens the entries behind it. */
+function Kpi({ label, href, note, children }: { label: string; href?: string; note?: ReactNode; children: ReactNode }) {
+  const body = (
+    <>
+      <span className="label-caps block truncate">{label}</span>
+      <span className="figures font-display mt-4 block truncate text-[2.125rem] leading-none font-medium tracking-[-0.03em] [&>span]:text-[2.125rem]">{children}</span>
+      {note ? <span className="mt-2.5 block text-xs leading-snug text-muted-foreground">{note}</span> : null}
+    </>
+  );
+  return href
+    ? <Link href={href} className="block min-w-0 rounded-xl border p-5 outline-none transition-colors hover:border-foreground/40 focus-visible:ring-2 focus-visible:ring-ring sm:p-6">{body}</Link>
+    : <div className="min-w-0 rounded-xl border p-5 sm:p-6">{body}</div>;
+}
+
+/** Another figure of the day, as a row: what it is and a line about it on the left, the amount on the right. */
+function Figure({ label, href, note, children }: { label: string; href?: string; note?: ReactNode; children: ReactNode }) {
+  const body = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{label}</span>
+        {note ? <span className="block text-[0.8125rem] text-muted-foreground">{note}</span> : null}
+      </span>
+      <span className="figures shrink-0 font-semibold">{children}</span>
+    </>
+  );
+  return href
+    ? <Link href={href} aria-label={`${label}: the entries behind it`} className="flex min-h-12 items-center gap-3 px-5 py-3 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent">{body}</Link>
+    : <div className="flex min-h-12 items-center gap-3 px-5 py-3">{body}</div>;
+}
+
+const DOT: Record<Tone, string> = { ok: 'bg-success', wait: 'bg-warning', stop: 'bg-destructive', quiet: 'bg-muted-foreground', info: 'bg-primary' };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const sum = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
@@ -114,7 +151,8 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const day = today();
   const policy = await activePolicy(v.outlet.id);
   const dates = await businessDates(who, v.outlet.id);
-  const asked = (await searchParams).date;
+  const sp = await searchParams;
+  const asked = sp.date;
   // Today opens on today; the day switcher, and the "Last night" tile, go back.
   const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : day;
   const isOwner = has(v, 'owner');
@@ -122,7 +160,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const yesterday = new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   // The top of the screen is about now: on today it shows what needs this person and how the day stands.
   const now = date === day;
-  const [es, status, sealed, w, night, closing, lastNight, floorWaits] = await Promise.all([
+  const [es, status, sealed, w, night, closing, lastNight, floorWaits, lockSet] = await Promise.all([
     entries(who, v.outlet.id, { date }),
     dayStatus(who, v.outlet.id, date),
     isOwner ? seal(who, v.outlet.id) : Promise.resolve(null),
@@ -132,6 +170,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     closeState(v.person.id, v.outlet.id, date, floorOn(v) && has(v, 'gm', 'owner', 'accountant')),
     now ? dayNumbers(v.person.id, v.outlet.id, yesterday) : Promise.resolve(null),
     now ? floorApprovals(v) : Promise.resolve([] as FloorApproval[]),
+    dayLock(v.outlet.id),
   ]);
   const week = isOwner && now ? await weekGlance(v.person.id, v.outlet.id) : null;
   const closeDay = date;
@@ -155,134 +194,174 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
 
   const all = [...new Set([...dates, day, date])].sort().reverse();
   const option = (d: string) => ({ date: d, label: longDate(d), isToday: d === day });
-  const { prev, next } = neighbours(all, date);
+
+  // The figure Today leads with, on the cover: the owner's week so far, else last night's net sales, once there is one.
+  const lastNet = lastNight?.report ? reportNetSales({ gross: lastNight.report.gross_kobo, discounts: lastNight.report.discounts_kobo,
+    taxesAndService: lastNight.report.taxes_kobo, service: lastNight.report.service_charge_kobo }) : null;
+  const lead: 'week' | 'night' | null = !now ? null : week?.any ? 'week' : lastNet !== null && lastNight?.close ? 'night' : null;
+  const title = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+    + ', ' + new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+  const dueTotal = sum(due.map((d) => d.outstanding));
+  const late = due.filter((d) => d.when === 'overdue').length;
+
+  // The strip of four: the day's leading figures, each opening the entries behind it. What isn't here is in "The day in figures".
+  const cash = fig.cashDifference !== null ? cashNote(fig.cashDifference, policy) : null;
+  const kpis: { key: string; label: string; short?: string; href?: string; value: ReactNode; note?: ReactNode }[] = [
+    { key: 'sales', label: 'Net sales', href: fig.sales ? dayHref(date, 'sales') : undefined,
+      value: fig.sales ? <Money kobo={fig.sales.net} variant="stat" compact /> : <span className="text-muted-foreground">Not posted</span>,
+      note: fig.sales ? 'Provisional, before taxes and service charge'
+        : now && lastNet !== null ? <>Last night <Money kobo={lastNet} className="font-medium text-foreground" /></> : 'No sales day posted yet' },
+    { key: 'purchases', label: 'Purchases received', short: 'Purchases', href: fig.purchases.count ? dayHref(date, 'purchase') : undefined,
+      value: <Money kobo={fig.purchases.total} variant="stat" compact />,
+      note: fig.purchases.count ? <>{plural(fig.purchases.count, 'bill', 'bills')}. Credit <Money kobo={fig.purchases.credit} />, cash <Money kobo={fig.purchases.cash} /></> : 'No bills posted' },
+    ...(fig.costs !== null ? [{ key: 'costs', label: 'Costs paid', href: dayHref(date, 'cost'), value: <Money kobo={fig.costs} variant="stat" compact />, note: 'Owner and accountant only' }] : []),
+    ...(now ? [{ key: 'due', label: 'Due to suppliers', short: 'To pay', href: '/payments', value: <Money kobo={dueTotal} variant="stat" compact />,
+      note: due.length ? <span className={late ? 'font-medium text-destructive' : 'font-medium text-warning'}>{late ? `${plural(late, 'bill', 'bills')} overdue` : `${plural(due.length, 'bill', 'bills')} due by tomorrow`}</span> : 'Nothing due by tomorrow' }] : []),
+    ...(fig.cashDifference !== null && cash ? [{ key: 'cash', label: 'Cash difference', short: 'Cash diff', href: dayHref(date, 'cash_count'), value: <Money kobo={fig.cashDifference} variant="stat" compact />,
+      note: <Status tone={cash.tone} className="gap-1 [&_svg]:size-3.5">{cash.text}</Status> }] : []),
+    ...(now ? [{ key: 'deliveries', label: 'Deliveries', href: '/orders', value: w.deliveries.length ? `${arrived} of ${w.deliveries.length} in` : 'None',
+      note: w.missed.length ? <span className="font-medium text-destructive">{w.missed.length} didn’t come</span> : w.deliveries.length ? (toCome ? `${toCome} still to come` : 'All received') : 'None expected today' }] : []),
+    { key: 'entries', label: 'Entries posted', short: 'Entries', value: String(es.length), note: es.length ? undefined : 'Nothing in the books yet' },
+    ...(fig.sales ? [{ key: 'discounts', label: 'Discounts', href: entriesHref({ account: '4900', from: date, to: date }), value: <Money kobo={fig.sales.discounts} variant="stat" compact /> }] : []),
+  ].slice(0, 4);
+  const inStrip = new Set(kpis.map((k) => k.key));
+
+  // Every other figure of the day, as rows: what it is, a line about it, the amount.
+  const rows: { key: string; label: string; href?: string; note?: ReactNode; value: ReactNode }[] = [
+    ...(fig.sales ? [{ key: 'card', label: 'Card sales', href: entriesHref({ account: '1010', from: date, to: date }), note: 'Waiting for the card settlement', value: <Money kobo={fig.sales.card} /> }] : []),
+    ...(fig.sales?.upi ? [{ key: 'upi', label: 'UPI sales', href: entriesHref({ account: '1015', from: date, to: date }), note: 'Waiting for the UPI settlement', value: <Money kobo={fig.sales.upi} /> }] : []),
+    ...(fig.sales?.service ? [{ key: 'service', label: 'Service charge', note: 'On top of net sales', value: <Money kobo={fig.sales.service} /> }] : []),
+    ...(fig.sales && !inStrip.has('discounts') ? [{ key: 'discounts', label: 'Discounts', href: entriesHref({ account: '4900', from: date, to: date }), value: <Money kobo={fig.sales.discounts} /> }] : []),
+    ...(fig.cashDifference !== null && cash && !inStrip.has('cash') ? [{ key: 'cash', label: 'Cash difference', href: dayHref(date, 'cash_count'),
+      note: <Status tone={cash.tone} className="gap-1 [&_svg]:size-3.5">{cash.text}</Status>, value: <Money kobo={fig.cashDifference} /> }] : []),
+    ...(isOwner && fig.purchaseToSalesBp !== null ? [{ key: 'p2s', label: 'Purchase-to-sales', note: 'Only the owner sees this. An indicator, not food cost', value: `${(fig.purchaseToSalesBp / 100).toFixed(1)}%` }] : []),
+  ];
+  // A phone's shortcuts: what isn't already a tab at the foot.
+  const quick: QuickAction[] = [
+    ...(now && !v.readOnly ? [{ key: 'record', href: '/record', icon: NAV_ICON.record, label: 'Record', primary: true }] : []),
+    { key: 'close', href: `/close?date=${date}`, icon: NAV_ICON.close, label: tonight.close ? 'The close' : !status.acceptsEntries ? 'Checks' : 'Close day' },
+    ...(now ? [{ key: 'costs', href: '/costs', icon: NAV_ICON.costs, label: 'Costs' }] : []),
+    ...(now ? [isOwner ? { key: 'insights', href: '/insights', icon: NAV_ICON.insights, label: 'Insights' } : { key: 'requests', href: '/requests', icon: NAV_ICON.requests, label: 'Requests' }] : []),
+  ];
+  // A locked day takes no entries, so its close (which posts the day's sales) can't go through until the owner unlocks it.
+  const locked = !status.acceptsEntries && status.state !== 'final';
+  const closable = !tonight.close && !v.readOnly && (now || date === yesterday);
+  const canClose = closable && status.acceptsEntries;
+  const unlock = (cta: string, primary: boolean, className?: string) =>
+    isOwner && !v.readOnly ? <UnlockButton date={date} label={longDate(date)} relock={lockTimeLabel(lockSet.time)} cta={cta} primary={primary} className={className} /> : null;
+  const voidWaits = closing.voids.some((x) => x.status === 'requested');
 
   return (
     <>
-      <PageHeader title={date === day ? 'Today' : 'Day summary'} subtitle={<StatusBadge tone={line.tone} icon={line.icon}>{line.text}</StatusBadge>}
-        action={isOwner && !v.readOnly && status.state !== 'final' && !status.acceptsEntries ? <UnlockButton date={date} label={longDate(date)} /> : undefined} />
+      {/* The head: which day this is and how it stands on the left; the day switcher and the day's two jobs on the right. */}
+      <header data-wide="" className="mb-6 flex flex-col gap-4 md:mb-8 md:flex-row md:items-center md:gap-6">
+        <div className="min-w-0 flex-1">
+          {/* Which day is on screen, said once; when it isn't today, the way back is right here. */}
+          {/* A phone: the day sits in the outlet bar at the top (it opens a calendar), so the heading here is only for screen readers. */}
+          <h1 className="sr-only md:hidden">{title}</h1>
+          <InOutletBar><DayInBar basePath="/today" date={date} today={day} days={all.map(option)} /></InOutletBar>
+          {/* A laptop: the date as the title, the arrows and calendar beside it. */}
+          <div className="hidden grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 md:grid">
+            {now ? <p className="label-caps text-brand">Today</p>
+              : <Link href="/today" className="label-caps justify-self-start text-brand hover:underline">Back to today</Link>}
+            <DayNav basePath="/today" date={date} today={day} days={all.map(option)} className="col-start-2 row-start-2" />
+            <h1 className="font-page row-start-2 min-w-0 text-[2.5rem] leading-[1.1]">{title}</h1>
+          </div>
+          <div className="flex items-center justify-between gap-3 md:mt-2">
+            <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${DOT[line.tone]}`} /><span className="truncate">{line.text}</span>
+            </p>
+            {now ? null : <Link href="/today" className="shrink-0 text-sm font-semibold text-brand md:hidden">Back to today</Link>}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 md:shrink-0">
+          {/* The day's actions follow its state: open, it closes; locked before its close, the owner unlocks it first
+              (a close can't post to a locked day); closed, it can be seen, and locked or unlocked. Never Close on a locked day. */}
+          {v.readOnly || status.state === 'final' ? null
+            : locked ? (closable ? null : unlock('Unlock', false))
+            // A day that is over can be locked now: one already past, or today once it is closed.
+            : date < day || tonight.close?.closed_at ? <LockButton date={date} label={longDate(date)} /> : null}
+          {now && !v.readOnly && status.acceptsEntries ? <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 md:inline-flex"><Link href="/record">Record a bill</Link></Button> : null}
+          {canClose ? <Button asChild size="sm" className="hidden h-10 px-4 md:inline-flex"><Link href={`/close?date=${date}`}>Close the day</Link></Button>
+            : closable && locked ? unlock('Unlock to close', true)
+            : tonight.close ? <Button asChild variant="outline" size="sm" className="hidden h-10 px-4 md:inline-flex"><Link href={`/close?date=${date}`}>See the close</Link></Button> : null}
+        </div>
+      </header>
       {now ? <PaymentsDueSheet items={dueSoon} canPay={isOwner && !v.readOnly} day={day} /> : null}
 
-      <Section title={now ? 'At a glance' : 'The day'} className="mt-6">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {now ? <PaymentsDue items={due} /> : null}
+      {/* A phone leads with one card and its shortcuts; wider screens set the same figures out as four cards. */}
+      <SummaryCard className="mb-5 md:hidden" lead={kpis[0]!} rest={kpis.slice(1)} />
+      <QuickActions className="mb-8 md:hidden" items={quick} />
+      <div className="mb-8 hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4 lg:gap-4">
+        {kpis.map((k) => <Kpi key={k.key} label={k.label} href={k.href} note={k.note}>{k.value}</Kpi>)}
+      </div>
+
+      {/* A phone reads straight down: what waits, then the books. From a laptop up the books run down the left and
+          what waits stays on the right. */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <aside className="grid min-w-0 gap-8 lg:col-start-2 lg:row-start-1">
           {now ? <NeedsYou items={needs} elsewhere={elsewhere} /> : null}
-          {now ? (
-            <GlanceTile href="/orders" icon={Truck} label="Deliveries" value={w.deliveries.length ? `${arrived} of ${w.deliveries.length} in` : 'None'}
-              tone={w.missed.length ? 'stop' : undefined}
-              note={w.missed.length ? `${w.missed.length} didn’t come` : w.deliveries.length ? (toCome ? `${toCome} still to come` : 'All received') : 'None expected today'} />
-          ) : null}
-          {tonight.close ? (
-            <GlanceTile href={`/close?date=${closeDay}`} icon={Lock} label={now ? 'Tonight' : 'The close'} value={tonight.close.settled_at ? 'Final' : 'Closed'}
-              tone={tonight.close.clean ? 'ok' : 'wait'}
-              note={`${tonight.close.clean ? `Clean, ${tonight.cleanStreak} in a row` : 'Cash difference'}${tonight.report?.covers ? `. ${tonight.report.covers} covers` : ''}`} />
-          ) : !v.readOnly && (now || date === yesterday) ? (
-            <GlanceTile href={`/close?date=${closeDay}`} icon={CalendarCheck} label="Close the day" value={`${passing} of ${closeGates.length}`}
-              note={floorOn(v) ? 'checks pass. Tables, report, slip, cash' : 'checks pass. Report, slip, voids, cash'} />
-          ) : (
-            <GlanceTile href={`/close?date=${closeDay}`} icon={Clock} label="The close" value="Not closed" note={line.text} />
-          )}
-          {lastNight?.close && !tonight.close ? (
-            <GlanceTile href={`/today?date=${yesterday}`} icon={Moon} label="Last night"
-              value={lastNight.report ? <Money kobo={lastNight.report.gross_kobo - lastNight.report.discounts_kobo} /> : 'n/a'}
-              tone={lastNight.close.clean ? 'ok' : 'wait'} note={lastNight.close.clean ? `Clean, ${lastNight.cleanStreak} in a row` : 'Cash difference'} />
-          ) : null}
-          {week?.any ? (
-            <Link href="/insights" className="group col-span-2 block rounded-2xl border border-border/70 bg-card px-4 pt-3.5 pb-2 shadow-card transition-[background-color,transform] duration-150 hover:bg-accent/40 active:scale-[0.985] lg:col-span-3">
-              <span className="flex items-center gap-2 text-[0.8125rem] font-medium text-muted-foreground">
-                <ChartLine aria-hidden className="size-4 shrink-0" /><span className="flex-1">This week so far</span>
-                <ChevronRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-              </span>
-              <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <Money kobo={week.thisWeek} variant="stat" />
-                {week.change.changeBp === null ? null : (
-                  <span className={`text-sm font-medium ${week.change.changeBp >= 0 ? 'text-success' : 'text-destructive'}`}>
-                    {week.change.changeBp >= 0 ? 'Up' : 'Down'} {(Math.abs(week.change.changeBp) / 100).toFixed(1)}% on the same days last week
+          {now ? <PaymentsDue items={due} /> : null}
+
+          <Panel title={tonight.close ? 'The close' : 'Close the day'}
+            aside={tonight.close ? <StatusBadge tone="ok">{status.state === 'final' ? 'Final' : 'Closed'}</StatusBadge>
+              : locked ? <StatusBadge tone="quiet" icon={Lock}>Locked</StatusBadge> : `${passing} of ${closeGates.length}`}>
+            <CloseCard href={`/close?date=${closeDay}`} gates={closeGates} locked={locked}
+              unlock={closable ? unlock('Unlock to close', false, 'w-full') : null}
+              closed={tonight.close ? { clean: !!tonight.close.clean, streak: tonight.cleanStreak,
+                note: tonight.report?.covers ? `${tonight.report.covers} covers.` : 'The report, the slip and the cash count are in.' } : null}
+              footer={now && lastNight?.close && lastNet !== null ? (
+                <Link href={`/today?date=${yesterday}`} className="flex min-h-12 items-center gap-3 border-t px-5 py-3 outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">Last night</span>
+                    <span className="block truncate text-[0.8125rem] text-muted-foreground">{lastNight.close.clean ? `Clean, ${lastNight.cleanStreak} in a row` : 'Cash difference'}{lastNight.report?.covers ? `. ${lastNight.report.covers} covers` : ''}</span>
                   </span>
-                )}
-              </span>
-              <span className="block text-sm text-muted-foreground">
-                {week.through ? `Net sales before taxes and service charge, ${longDate(week.monday)} to ${longDate(week.through)}.` : 'No sales in the books yet this week.'}
-              </span>
-              <Sparkline rows={week.spark} />
-            </Link>
-          ) : null}
-        </div>
-      </Section>
+                  <Money kobo={lastNet} className="shrink-0 font-semibold" />
+                </Link>
+              ) : null} />
+          </Panel>
 
-      <Section title="The books" className="mt-8">
-        <DaySwitcher basePath="/today" current={option(date)} prev={prev ? option(prev) : null} next={next ? option(next) : null} days={all.map(option)} />
-      </Section>
-
-      {es.length === 0 ? (
-        <div className="mt-6"><EmptyState icon={CalendarDays} title="Nothing posted for this day">Bills, sales and the cash count show here as they are posted.</EmptyState></div>
-      ) : (
-        <div className="mt-7 space-y-4">
-          <HeroCard label="Net sales" badge={<Badge variant="secondary">Provisional</Badge>}
-            foot={fig.sales ? 'From the posted sales day. Final once the card settlement matches.' : 'No sales day posted yet.'}>
-            {fig.sales ? <Money kobo={fig.sales.net} variant="hero" plain /> : <span className="text-2xl font-semibold">Not posted yet</span>}
-          </HeroCard>
-
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <StatCard label="Purchases received" icon={Truck} className="col-span-2 lg:col-span-3"
-              note={
-                <span className="flex flex-wrap gap-x-4 gap-y-0.5">
-                  <span>{fig.purchases.count} {fig.purchases.count === 1 ? 'bill' : 'bills'}</span>
-                  <span>Credit <Money kobo={fig.purchases.credit} className="font-medium text-foreground" /></span>
-                  <span>Cash <Money kobo={fig.purchases.cash} className="font-medium text-foreground" /></span>
-                </span>
-              }>
-              <Money kobo={fig.purchases.total} variant="stat" />
-            </StatCard>
-            {fig.sales ? (
-              <StatCard label="Card sales" icon={CreditCard} note="Waiting for the card settlement">
-                <Money kobo={fig.sales.card} variant="stat" />
-              </StatCard>
-            ) : null}
-            {fig.sales ? (
-              <StatCard label="Discounts" icon={BadgePercent}>
-                <Money kobo={fig.sales.discounts} variant="stat" />
-              </StatCard>
-            ) : null}
-            {fig.cashDifference !== null ? (() => {
-              const n = cashNote(fig.cashDifference, policy);
-              return (
-                <StatCard label="Cash difference" icon={Banknote} note={<Status tone={n.tone} className="text-[0.8125rem]">{n.text}</Status>}>
-                  <Money kobo={fig.cashDifference} variant="stat" />
-                </StatCard>
-              );
-            })() : null}
-            {isOwner && fig.purchaseToSalesBp !== null ? (
-              <StatCard label="Purchase-to-sales" icon={ChartPie} note="Only the owner sees this. An indicator, not food cost">
-                <span className="figures text-[1.5rem] leading-8 font-semibold tracking-[-0.02em]">{(fig.purchaseToSalesBp / 100).toFixed(1)}%</span>
-              </StatCard>
-            ) : null}
-            {fig.costs !== null ? (
-              <StatCard label="Costs paid" icon={Wallet} className="col-span-2" note="Only the owner and the accountant see this">
-                <Money kobo={fig.costs} variant="stat" />
-              </StatCard>
-            ) : null}
-          </div>
-
-          {sealed ? (
-            <div className="flex items-center gap-3.5 rounded-xl border bg-card px-4 py-3.5">
-              <span className={`grid size-10 shrink-0 place-items-center rounded-full ${sealed.brokenAt === null ? 'bg-success-soft text-success' : 'bg-danger-soft text-destructive'}`}>
-                {sealed.brokenAt === null ? <ShieldCheck aria-hidden className="size-5" /> : <ShieldAlert aria-hidden className="size-5" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{sealed.brokenAt === null ? 'Seal intact' : `Entry ${sealed.brokenAt} was changed after posting`}</div>
-                <div className="figures truncate text-sm tracking-wide text-muted-foreground">{sealDigits(es[0]!.hash)}</div>
+          {lead === 'week' && week ? (
+            <Panel title="Net sales this week" aside={<Link href="/insights" className="font-medium text-brand hover:underline">Insights</Link>}>
+              <div className="px-5 pt-2 pb-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <Money kobo={week.thisWeek} variant="stat" compact />
+                  {week.change.changeBp === null ? null : (
+                    <span className={`text-xs font-medium ${week.change.changeBp >= 0 ? 'text-success' : 'text-destructive'}`}>
+                      {week.change.changeBp >= 0 ? 'Up' : 'Down'} {(Math.abs(week.change.changeBp) / 100).toFixed(1)}% on the same days last week
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3"><Sparkline rows={week.spark} /></div>
+                <p className="mt-2 text-xs text-muted-foreground">{week.through ? `Before taxes and service charge, ${longDate(week.monday)} to ${longDate(week.through)}.` : 'No sales in the books yet this week.'}</p>
               </div>
-            </div>
+            </Panel>
+          ) : null}
+
+        </aside>
+
+        <div className="grid min-w-0 gap-8 lg:col-start-1 lg:row-start-1">
+          <Panel title={now ? 'Transactions today' : 'Transactions'} aside={es.length ? `${es.length} posted` : undefined}>
+            {es.length ? <EntryList bare entries={es} names={names} suppliers={new Map(sups.map((s) => [s.id, s.name]))} />
+              : <EmptyState icon={CalendarDays} title="Nothing posted for this day" className="rounded-none border-0 shadow-none">Bills, sales and the cash count show here as they are posted.</EmptyState>}
+          </Panel>
+
+          {rows.length ? (
+            <Panel title="The day in figures">
+              <ul className="divide-y">
+                {rows.map((r) => <li key={r.key}><Figure label={r.label} href={r.href} note={r.note}>{r.value}</Figure></li>)}
+              </ul>
+            </Panel>
+          ) : null}
+          {sealed && es.length ? (
+            <p className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+              {sealed.brokenAt === null ? <ShieldCheck aria-hidden className="size-3.5 shrink-0 text-success" strokeWidth={1.75} /> : <ShieldAlert aria-hidden className="size-3.5 shrink-0 text-destructive" strokeWidth={1.75} />}
+              <span className={sealed.brokenAt === null ? '' : 'font-medium text-destructive'}>{sealed.brokenAt === null ? 'Seal intact' : `Entry ${sealed.brokenAt} was changed after posting`}</span>
+              <span className="figures truncate">{sealDigits(es[0]!.hash)}</span>
+            </p>
           ) : null}
         </div>
-      )}
-
-      {es.length ? (
-        <Section title={date === day ? 'Transactions today' : 'Transactions'} aside={`${es.length} posted, with who posted each`}>
-          <EntryList entries={es} names={names} suppliers={new Map(sups.map((s) => [s.id, s.name]))} />
-        </Section>
-      ) : null}
+      </div>
     </>
   );
 }

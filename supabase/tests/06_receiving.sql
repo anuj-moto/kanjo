@@ -42,7 +42,7 @@ create or replace function pg_temp.send(p_doc bigint, p_by uuid, p_inv text, p_t
     case when p_ok then '{}'::text[] else '{price}'::text[] end, 'policy-1.0', 'checks-1.1', pg_temp.entry(p_inv, p_total))
 $$;
 
-set ki.test_clock = '2026-11-05 09:00+05:30';
+set kanjo.test_clock = '2026-11-05 09:00+05:30';
 
 -- Who may hand in a bill, and what a photo can stand behind
 select pg_temp.refused($q$select public.record_evidence('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000002', 'rcv:acct', 'bill_photo', 'p', repeat('a', 64), 'image/jpeg', 1)$q$,
@@ -177,11 +177,11 @@ declare d bigint; x bigint; e public.journal_entries%rowtype;
 begin
   perform pg_temp.send(pg_temp.bill('rcv:x-late', 'aaaaaaaa-0000-0000-0000-000000000004', 4400000), 'aaaaaaaa-0000-0000-0000-000000000004', 'T-206', 4400000, false, 'exception');
   select xx.id, dd.id into x, d from public.exceptions xx join public.documents dd on dd.id = xx.document_id where dd.doc_key = 'rcv:x-late';
-  perform set_config('ki.test_clock', '2026-11-06 12:00+05:30', false);
+  perform set_config('kanjo.test_clock', '2026-11-06 12:00+05:30', false);
   perform public.resolve_exception(x, 'aaaaaaaa-0000-0000-0000-000000000003', 'accept', 'Price confirmed with the supplier', pg_temp.entry('T-206', 4400000));
   select * into e from public.journal_entries where id = (select entry_id from public.documents where id = d);
   assert e.business_date = '2026-11-06' and e.linked_business_date = '2026-11-05', format('posted to %s linked %s', e.business_date, e.linked_business_date);
-  perform set_config('ki.test_clock', '2026-11-05 09:00+05:30', false);
+  perform set_config('kanjo.test_clock', '2026-11-05 09:00+05:30', false);
   raise notice 'PASS  approved after the 11:00 lock, a bill posts to today, linked back to its day';
 end $$;
-reset ki.test_clock;
+reset kanjo.test_clock;

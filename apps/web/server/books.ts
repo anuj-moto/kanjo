@@ -1,4 +1,4 @@
-import { basisPoints, lockInstant, type EntryType } from '@ki/core';
+import { DEFAULT_LOCK_TIME, ENTRY_TYPE_NAMES, basisPoints, businessDateFor, ledgerNetSales, lockInstantFor, lockRuleFor, serviceCharge, type EntryType, type LockRule } from '@kanjo/core';
 import { rpc, select, type Who } from './db';
 
 // Every figure here is computed from journal lines the reader is allowed to see. Nothing is stored or estimated.
@@ -10,18 +10,25 @@ export interface Entry {
   hash: string; journal_lines: JournalLine[];
 }
 
-export const ENTRY_LABEL: Record<EntryType, string> = {
-  opening: 'Opening balances', purchase: 'Purchase bill', credit_note: 'Credit note', payment: 'Supplier payment',
-  advance: 'Supplier advance', cost: 'Cost', sales: 'Sales day', settlement: 'Card settlement',
-  cash_count: 'Cash count', banking: 'Cash banked', adjustment: 'Adjustment', reversal: 'Reversal',
-};
+/** What each kind of entry is called: the same names in every export. */
+export const ENTRY_LABEL: Record<EntryType, string> = ENTRY_TYPE_NAMES;
 
 const ENTRY_SELECT = 'id,business_date,entry_type,memo,posted_by,posted_at,linked_business_date,reverses_entry_id,hash,'
   + 'journal_lines(id,account_code,supplier_id,debit_kobo,credit_kobo)';
 
-export function entries(who: Who, outletId: string, opts: { date?: string } = {}) {
-  const q = [`journal_entries?select=${ENTRY_SELECT}`, `outlet_id=eq.${outletId}`, 'order=id.desc', 'journal_lines.order=id'];
+export interface EntryQuery { date?: string; from?: string; to?: string; type?: string; accounts?: string[]; entry?: number; limit?: number }
+
+/** Entries this reader can see, newest first: a day, a period, a kind, those touching some accounts, or one entry. */
+export function entries(who: Who, outletId: string, opts: EntryQuery = {}) {
+  const accounts = (opts.accounts ?? []).filter((a) => /^\d{4}$/.test(a));
+  const q = [`journal_entries?select=${ENTRY_SELECT}${accounts.length ? ',hit:journal_lines!inner(account_code)' : ''}`, `outlet_id=eq.${outletId}`, 'order=id.desc', 'journal_lines.order=id'];
   if (opts.date) q.push(`business_date=eq.${opts.date}`);
+  if (opts.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from)) q.push(`business_date=gte.${opts.from}`);
+  if (opts.to && /^\d{4}-\d{2}-\d{2}$/.test(opts.to)) q.push(`business_date=lte.${opts.to}`);
+  if (opts.type && /^[a-z_]+$/.test(opts.type)) q.push(`entry_type=eq.${opts.type}`);
+  if (accounts.length) q.push(`hit.account_code=in.(${accounts.join(',')})`);
+  if (opts.entry) q.push(`id=eq.${Math.trunc(opts.entry)}`);
+  if (opts.limit) q.push(`limit=${opts.limit}`);
   return select<Entry>(who, q.join('&'));
 }
 
@@ -50,7 +57,8 @@ const total = (ls: JournalLine[], account: (code: string) => boolean, side: 'deb
 
 export interface DayFigures {
   purchases: { total: number; credit: number; cash: number; count: number };
-  sales: { net: number; discounts: number; card: number } | null;
+  /** net: after discounts, before taxes and service charge (the one meaning of net sales); service charge on its own. */
+  sales: { net: number; service: number; discounts: number; card: number; upi: number } | null;
   cashDifference: number | null;   // counted − expected; negative is short
   costs: number | null;            // null when none are visible to this reader
   purchaseToSalesBp: number | null;
@@ -66,10 +74,11 @@ export function dayFigures(es: Entry[]): DayFigures {
   }
   const s = lines(es, 'sales');
   const sales = s.length ? {
-    // Gross less discounts: sales, GST and (a floor outlet's, kept apart) service charge, never the tips owed to staff (2400).
-    net: total(s, (c) => c === '4000' || c === '2300' || c === '4100', 'credit_kobo') - total(s, (c) => c === '4900', 'debit_kobo'),
+    net: ledgerNetSales(s),
+    service: serviceCharge(s),
     discounts: total(s, (c) => c === '4900', 'debit_kobo'),
     card: total(s, (c) => c === '1010', 'debit_kobo'),
+    upi: total(s, (c) => c === '1015', 'debit_kobo'),
   } : null;
   const cc = lines(es, 'cash_count');
   const costs = lines(es, 'cost');
@@ -83,18 +92,32 @@ export function dayFigures(es: Entry[]): DayFigures {
   };
 }
 
-export interface DayStatus { state: 'open' | 'shift_closed' | 'locked' | 'final'; acceptsEntries: boolean; lockAt: Date; unlockedUntil: Date | null }
+/** When the day locks by the clock; null when the outlet's automatic lock is off and a person locks it. */
+export interface DayStatus { state: 'open' | 'shift_closed' | 'locked' | 'final'; acceptsEntries: boolean; lockAt: Date | null; unlockedUntil: Date | null }
 
-/** The database locks a day by the clock at 11:00 IST the next morning; a stored state only ever moves it further on. */
+/** The outlet's day-lock rules, oldest first: each in force from its day on. Read by the server for everyone who sees a day's status. */
+export async function lockRules(outletId: string): Promise<LockRule[]> {
+  const rows = await select<{ from_date: string; auto: boolean; lock_time: string }>('service', `day_lock_rules?select=from_date,auto,lock_time&outlet_id=eq.${outletId}&order=from_date`);
+  return rows.map((r) => ({ fromDate: r.from_date, auto: r.auto, time: r.lock_time.slice(0, 5) }));
+}
+
+/** The lock as it is set for the day running now: by the clock at a time, or by hand (the time is kept for unlocks). */
+export async function dayLock(outletId: string): Promise<{ auto: boolean; time: string }> {
+  const rule = lockRuleFor(businessDateFor(new Date()), await lockRules(outletId));
+  return { auto: rule?.auto ?? true, time: rule?.time ?? DEFAULT_LOCK_TIME };
+}
+
+/** The database locks a day by the outlet's own clock (11:00 IST the next morning unless they set another, or none); a stored state only ever moves it further on. */
 export async function dayStatus(who: Who, outletId: string, date: string): Promise<DayStatus> {
-  const rows = await select<{ state: DayStatus['state']; unlocked_until: string | null }>(
-    who, `business_days?select=state,unlocked_until&outlet_id=eq.${outletId}&business_date=eq.${date}`);
+  const [rows, rules] = await Promise.all([
+    select<{ state: DayStatus['state']; unlocked_until: string | null }>(who, `business_days?select=state,unlocked_until&outlet_id=eq.${outletId}&business_date=eq.${date}`),
+    lockRules(outletId)]);
   const row = rows[0];
   const now = new Date();
-  const lockAt = lockInstant(date);
+  const lockAt = lockInstantFor(date, rules);
   const unlockedUntil = row?.unlocked_until ? new Date(row.unlocked_until) : null;
   const stored = row?.state ?? 'open';
-  const state = stored === 'final' ? 'final' : stored === 'locked' || now >= lockAt ? 'locked' : stored;
+  const state = stored === 'final' ? 'final' : stored === 'locked' || (lockAt !== null && now >= lockAt) ? 'locked' : stored;
   const unlocked = !!unlockedUntil && now < unlockedUntil;
   return { state, acceptsEntries: unlocked || (state !== 'locked' && state !== 'final'), lockAt, unlockedUntil: unlocked ? unlockedUntil : null };
 }

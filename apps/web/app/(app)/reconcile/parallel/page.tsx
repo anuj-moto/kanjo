@@ -3,10 +3,10 @@ import { FileSpreadsheet } from 'lucide-react';
 import { personNames } from '@/server/books';
 import { NEEDED_CLEAN_DAYS, parallelView } from '@/server/parallel';
 import { has, requireViewer, today } from '@/server/session';
-import { dayOf, longDate, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { dayOf, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { EmptyState, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { Progress } from '@/components/ui/progress';
 import { ReconcileTabs } from '../tabs';
 import { ExplainDay, SheetPaste, SignRun } from './forms';
@@ -22,10 +22,10 @@ export default async function Parallel() {
   const month = today().slice(0, 7);
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Reconcile" subtitle="The parallel run: the old purchases sheet beside the app's books, day by day." />
+      <PageHeader title="Reconcile" />
       <ReconcileTabs current="/reconcile/parallel" />
 
-      <div className="rounded-xl border bg-card p-4">
+      <div className="rounded-2xl bg-card p-5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-semibold">{p.streak} clean {p.streak === 1 ? 'day' : 'days'} in a row</span>
           <span className="text-sm text-muted-foreground">{NEEDED_CLEAN_DAYS} needed</span>
@@ -33,7 +33,7 @@ export default async function Parallel() {
         <Progress value={Math.min(100, (p.streak / NEEDED_CLEAN_DAYS) * 100)} aria-label={`${p.streak} of ${NEEDED_CLEAN_DAYS} clean days`} className="mt-2 h-2 bg-primary/15" />
         <p className="mt-2 text-sm text-muted-foreground">A clean day: the sheet’s credit and cash purchases equal the books to the rupee. An explained difference is recorded, but the count starts again.</p>
         {p.signoff ? (
-          <p className="mt-3 rounded-lg bg-success-soft px-3 py-2 text-sm font-medium text-success">
+          <p className="mt-3 rounded-xl bg-success-soft px-4 py-3 text-sm font-medium text-success">
             Signed off by {plainName(names.get(p.signoff.signed_by) ?? 'the accountant')} on {dayOf(new Date(p.signoff.signed_at))}: {p.signoff.clean_days} clean days to {longDate(p.signoff.through_day)}.
           </p>
         ) : has(v, 'accountant') && !v.readOnly ? <SignRun streak={p.streak} needed={NEEDED_CLEAN_DAYS} /> : null}
@@ -45,7 +45,7 @@ export default async function Parallel() {
         {p.rows.length ? (
           <ul className="space-y-2">
             {p.rows.map((r) => (
-              <li key={r.day} className="rounded-xl border bg-card p-3.5">
+              <li key={r.day} className="rounded-2xl bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{longDate(r.day)}</span>
                   {r.clean ? <StatusBadge tone="ok">Clean</StatusBadge> : r.explanation ? <StatusBadge tone="wait">Explained</StatusBadge> : <StatusBadge tone="stop">Differs</StatusBadge>}

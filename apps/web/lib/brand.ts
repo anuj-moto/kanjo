@@ -1,6 +1,6 @@
-import { PRODUCT_NAME } from '@ki/core';
+import { PRODUCT_NAME } from '@kanjo/core';
 
-export { PRODUCT_NAME, ASSISTANT_NAME, ASSISTANT_SHORT } from '@ki/core';
+export { PRODUCT_NAME, ASSISTANT_NAME, ASSISTANT_SHORT } from '@kanjo/core';
 
 /** The product's name as plain ASCII for file names ("Kanjō" → "kanjo"). */
 export const PRODUCT_SLUG = PRODUCT_NAME.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

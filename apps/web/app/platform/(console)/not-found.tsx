@@ -1,7 +1,7 @@
 import { SearchX } from 'lucide-react';
 import Link from 'next/link';
 
-import { EmptyState } from '@/components/ki/primitives';
+import { EmptyState } from '@/components/kanjo/primitives';
 import { Button } from '@/components/ui/button';
 
 /** Inside the console: a business that doesn't exist (an old or mistyped link). Shown in the console's frame. */

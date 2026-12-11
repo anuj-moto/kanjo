@@ -4,22 +4,22 @@ import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { CircleCheck, Info } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { DetailsFields, LinesEditor, kobo, linesTotal, usedLines, lineIssue, type DetailsValue, type LineInput } from '@/components/ki/bill/fields';
-import { ChecksList } from '@/components/ki/checks-list';
-import { Money } from '@/components/ki/money';
-import { Status } from '@/components/ki/status';
+import { DetailsFields, LinesEditor, kobo, linesTotal, usedLines, lineIssue, type DetailsValue, type LineInput } from '@/components/kanjo/bill/fields';
+import { ChecksList } from '@/components/kanjo/checks-list';
+import { Money } from '@/components/kanjo/money';
+import { Status } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { TypedResult } from '@/server/typed-bill';
 import { newKey } from '../receive/_flow/photo';
 import { sendTypedBill } from './actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox } from '@/components/ki/combobox';
+import { Combobox } from '@/components/kanjo/combobox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface ExpectedOption { orderId: number; supplierId: string; label: string }
@@ -74,13 +74,13 @@ export function TypedBillForm({ suppliers, expected, initialKey, billDate, revie
 
   if (result?.kind === 'sent') {
     return (
-      <div className="rounded-xl border bg-card p-5">
-        <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
-        <h2 className="mt-3 text-xl font-bold tracking-tight">Sent to {result.assignedRole === 'owner' ? 'the owner' : 'the GM'}</h2>
+      <div className="rounded-2xl bg-card p-5">
+        <span className="grid size-12 place-items-center rounded-md bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
+        <h2 className="mt-3 font-title text-lg font-semibold">Sent to {result.assignedRole === 'owner' ? 'the owner' : 'the GM'}</h2>
         <p className="mt-1 text-muted-foreground">It goes into the books once {result.assignedRole === 'owner' ? 'the owner checks' : 'the GM checks'} it. Adding the photos makes that quicker.</p>
         <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <Button asChild size="lg" variant="outline" className="bg-card"><Link href="/bills">Add photos in My bills</Link></Button>
+          <Button asChild size="lg" variant="outline" ><Link href="/bills">Add photos in My bills</Link></Button>
           <Button size="lg" onClick={another}>Type another bill</Button>
         </div>
       </div>

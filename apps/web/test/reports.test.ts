@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { extractText, getDocumentProxy } from 'unpdf';
-import { cashFlow, compare, figures, formatRupees, growth, periods, spendSeries, type LedgerDay } from '@ki/core';
+import { cashFlow, compare, figures, formatRupees, growth, periods, spendSeries, type LedgerDay } from '@kanjo/core';
 import type { Insights, TransactionRow } from '@/server/insights';
 import { summaryXlsx, transactionsXlsx, trialXlsx, type ReportMeta } from '@/server/reports/xlsx';
 import { summaryPdf, transactionsPdf, trialPdf } from '@/server/reports/pdf';

@@ -44,7 +44,7 @@ $$;
 -- the same figure the books give once that day closes.
 create or replace function public.till_now(p_outlet uuid) returns bigint
 language sql stable security definer set search_path = public as $$
-  with d as (select public.cash_day(p_outlet, public.business_date_for(public.ki_now())) as day)
+  with d as (select public.cash_day(p_outlet, public.business_date_for(public.kanjo_now())) as day)
   select public.expected_cash(p_outlet, d.day)
        -- each earlier day counted and not closed (nothing of its close is posted yet: the close posts it all at once):
        -- its report's cash, less its banking, plus what the count found over (less what it found short) of the expected
@@ -163,7 +163,7 @@ begin
   if c.counted_kobo is not null then raise exception 'the cash is already counted, so the report can''t change now'; end if;
   s := public.tables_day_summary(p_outlet, p_date);
   if c.report_id is not null and public.tables_report_matches(c.report_id, s) then
-    perform set_config('ki.writer', '', true);
+    perform set_config('kanjo.writer', '', true);
     return c.report_id;
   end if;
   insert into public.pos_reports (outlet_id, business_date, source, gross_kobo, discounts_kobo, taxes_kobo, service_charge_kobo, tips_kobo,
@@ -173,7 +173,7 @@ begin
     p_by, 'with_tax', 0)
   returning id into r;
   update public.day_closes set report_id = r where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return r;
 end $$;
 
@@ -209,7 +209,7 @@ begin
   select r, t.ord, coalesce(nullif(btrim(t.x->>'item'), ''), 'Void'), (t.x->>'amount_kobo')::bigint
   from jsonb_array_elements(coalesce(p_voids, '[]')) with ordinality as t(x, ord);
   update public.day_closes set report_id = r where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return r;
 end $$;
 
@@ -235,9 +235,9 @@ begin
     if cardinality(why) > 0 then raise exception '%', why[1]; end if;
   end if;
   e := public.expected_cash(p_outlet, p_date);
-  update public.day_closes set counted_kobo = p_counted, expected_kobo = e, counted_by = p_by, counted_at = public.ki_now()
+  update public.day_closes set counted_kobo = p_counted, expected_kobo = e, counted_by = p_by, counted_at = public.kanjo_now()
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('expected', e, 'difference', p_counted - e);
 end $$;
 
@@ -330,11 +330,11 @@ begin
   broken := public.verify_chain(p_outlet);
   if broken is not null then raise exception 'the seal is broken at entry %; nothing was closed', broken; end if;
   select hash into v_seal from public.journal_entries where outlet_id = p_outlet order by id desc limit 1;
-  perform set_config('ki.writer', 'fn', true);
-  update public.day_closes set closed_by = p_by, closed_at = public.ki_now(), seal = v_seal, expected_kobo = expected,
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.day_closes set closed_by = p_by, closed_at = public.kanjo_now(), seal = v_seal, expected_kobo = expected,
     clean = abs(diff) <= tol
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.close_day(p_outlet, p_date, p_by);
   perform public.notify(p_outlet, '{owner,accountant}', null, 'day', 'Day closed: ' || public.day_label(p_date),
     'Net sales ' || public.money_text(r.gross_kobo - r.discounts_kobo) || coalesce(', ' || r.covers || ' covers', '')
@@ -359,7 +359,7 @@ declare owed bigint; v_note text := nullif(btrim(regexp_replace(coalesce(p_note,
 begin
   perform public.floor_gate(p_outlet, p_by, array['owner', 'gm']::public.app_role[], null, 'only the GM or the owner pays out tips');
   if p_date is null then raise exception 'pick the day the tips were paid'; end if;
-  if p_date > public.business_date_for(public.ki_now()) then raise exception 'that day hasn''t started'; end if;
+  if p_date > public.business_date_for(public.kanjo_now()) then raise exception 'that day hasn''t started'; end if;
   if p_amount_kobo is null or p_amount_kobo <= 0 then raise exception 'type the tips paid out'; end if;
   if char_length(coalesce(v_note, '')) < 3 then raise exception 'say who the tips were paid to'; end if;
   if char_length(v_note) > 200 then raise exception 'keep the note to 200 characters'; end if;

@@ -1,11 +1,14 @@
 import { type AccountCode, type CostHead, NEEDS_SUPPLIER } from './accounts';
 import { type Kobo, ZERO, kobo, sum } from './money';
+import { splitGst } from './sales';
 
-export const RULE_VERSION = 'posting-1.0';
+export const RULE_VERSION = 'posting-1.1';
 
 export type EntryType =
   | 'opening' | 'purchase' | 'credit_note' | 'payment' | 'advance' | 'cost'
-  | 'sales' | 'settlement' | 'cash_count' | 'banking' | 'adjustment' | 'reversal';
+  | 'sales' | 'settlement' | 'cash_count' | 'banking' | 'adjustment' | 'reversal'
+  // The month's own entries (Phase 4): they post on the month's last day once it has ended.
+  | 'stock_count' | 'input_gst';
 
 export interface Line { account: AccountCode; debit: Kobo; credit: Kobo; supplierId?: string }
 
@@ -80,43 +83,71 @@ export function applyAdvance(i: Base & { supplierId: string; supplierName: strin
   return make(i, 'advance', `Advance applied, ${i.supplierName} ${i.ref}`, [dr('2000', i.amount, i.supplierId), cr('1400', i.amount, i.supplierId)]);
 }
 
-export function cost(i: Base & { head: CostHead; what: string; amount: Kobo; paidBy: 'bank' | 'cash' | 'accrued' }): Entry {
+export function cost(i: Base & { head: CostHead; what: string; amount: Kobo; paidBy: 'bank' | 'cash' | 'accrued' | 'staff' }): Entry {
   positive('A cost', i.amount);
-  const credit: AccountCode = i.paidBy === 'bank' ? '1020' : i.paidBy === 'cash' ? '1000' : '2200';
+  const credit: AccountCode = i.paidBy === 'bank' ? '1020' : i.paidBy === 'cash' ? '1000' : i.paidBy === 'staff' ? '2210' : '2200';
   return make(i, 'cost', i.what, [dr(i.head, i.amount), cr(credit, i.amount)]);
+}
+
+/** A staff member paid back for a spend they made from their own pocket: 2210 down, the cash counter or the bank down. */
+export function staffRepayment(i: Base & { what: string; person: string; amount: Kobo; paidFrom: 'cash' | 'bank' }): Entry {
+  positive('A repayment', i.amount);
+  return make(i, 'payment', `Paid back to ${i.person}: ${i.what}`, [dr('2210', i.amount), cr(i.paidFrom === 'bank' ? '1020' : '1000', i.amount)]);
 }
 
 /**
  * A sales day, from the POS report or (at a floor outlet) from the day's paid bills. Guests paid gross − discounts,
  * plus any tips, split by payment type: gross is in the including-tax form, with any round-off in it (readGross puts a
  * report's gross in that form when it is saved).
- * `taxesAndService` inside gross go to 2300 (GST and VAT payable): for a POS report that is GST and any service charge
- * together, as M1 posted it. A floor outlet's bills keep the service charge apart: `service` goes to 4100 (service
- * charge income), and `tips`, paid on top of the bills, to 2400 (tips owed to staff). Both default to 0, so a POS
- * report's entry is unchanged.
+ *
+ * Since Phase 1 each tax goes to its own account: `cgst`, `sgst` and `vat` (liquor carries state VAT, outside GST) to
+ * 2310, 2320 and 2330, and they must add up to `taxesAndService`, which is then taxes only. The service charge,
+ * `service`, goes to 4100 (service charge income) and `tips`, paid on top of the bills, to 2400. UPI (`upi`, part of
+ * `transfer`) waits in 1015 UPI clearing until it settles; the rest of `transfer` (bank transfers) is in the bank.
+ * A report saved before the split gives none of cgst, sgst, vat or upi: its taxes go to 2300, as M1 posted them, and
+ * its transfers to the bank. The day close refuses that shape; it is kept for reading old days.
  */
 export function salesDay(i: Base & {
   gross: Kobo; discounts: Kobo; taxesAndService: Kobo; card: Kobo; cash: Kobo; transfer: Kobo; guestCredit: Kobo;
-  service?: Kobo; tips?: Kobo;
+  service?: Kobo; tips?: Kobo; cgst?: Kobo; sgst?: Kobo; vat?: Kobo; upi?: Kobo;
+  swiggy?: Kobo; zomato?: Kobo; district?: Kobo;
 }): Entry {
   const service = i.service ?? ZERO;
   const tips = i.tips ?? ZERO;
   if (service < 0) throw new Error('Service charge can\'t be negative');
   if (tips < 0) throw new Error('Tips can\'t be negative');
-  const paid = sum([i.card, i.cash, i.transfer, i.guestCredit]);
+  const swiggy = i.swiggy ?? ZERO, zomato = i.zomato ?? ZERO, district = i.district ?? ZERO;
+  if (swiggy < 0 || zomato < 0 || district < 0) throw new Error('What a platform owes can\'t be negative');
+  const paid = sum([i.card, i.cash, i.transfer, i.guestCredit, swiggy, zomato, district]);
   const net = kobo(i.gross - i.discounts);
   if (tips > 0) {
     if (paid !== net + tips) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net} plus tips ${tips}`);
   } else if (paid !== net) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net}`);
   if (i.taxesAndService < 0 || i.taxesAndService + service > i.gross) throw new Error('Taxes and service charge must be between zero and gross');
+  const split = i.cgst !== undefined || i.sgst !== undefined || i.vat !== undefined;
+  const cgst = i.cgst ?? ZERO, sgst = i.sgst ?? ZERO, vat = i.vat ?? ZERO;
+  if (split && (cgst < 0 || sgst < 0 || vat < 0 || cgst + sgst + vat !== i.taxesAndService)) {
+    throw new Error(`CGST ${cgst}, SGST ${sgst} and VAT ${vat} must add up to the taxes ${i.taxesAndService}`);
+  }
+  const upi = i.upi ?? ZERO;
+  if (upi < 0 || upi > i.transfer) throw new Error(`UPI ${upi} must be between zero and the transfers ${i.transfer}`);
   const lines: Line[] = [];
   if (i.card > 0) lines.push(dr('1010', i.card));
   if (i.cash > 0) lines.push(dr('1000', i.cash));
-  if (i.transfer > 0) lines.push(dr('1020', i.transfer));
+  if (upi > 0) lines.push(dr('1015', upi));
+  if (i.transfer - upi > 0) lines.push(dr('1020', kobo(i.transfer - upi)));
   if (i.guestCredit > 0) lines.push(dr('1100', i.guestCredit));
+  // What each platform collected from its guests, owed until its payout.
+  if (swiggy > 0) lines.push(dr('1110', swiggy));
+  if (zomato > 0) lines.push(dr('1120', zomato));
+  if (district > 0) lines.push(dr('1130', district));
   if (i.discounts > 0) lines.push(dr('4900', i.discounts));
   lines.push(cr('4000', kobo(i.gross - i.taxesAndService - service)));
-  if (i.taxesAndService > 0) lines.push(cr('2300', i.taxesAndService));
+  if (split) {
+    if (cgst > 0) lines.push(cr('2310', cgst));
+    if (sgst > 0) lines.push(cr('2320', sgst));
+    if (vat > 0) lines.push(cr('2330', vat));
+  } else if (i.taxesAndService > 0) lines.push(cr('2300', i.taxesAndService));
   if (service > 0) lines.push(cr('4100', service));
   if (tips > 0) lines.push(cr('2400', tips));
   return make(i, 'sales', `Sales, ${i.businessDate}`, lines);
@@ -130,7 +161,102 @@ export function settlement(i: Base & { cardSales: Kobo; received: Kobo; fees: Ko
   return make(i, 'settlement', `Card settlement, ${i.reference}`, lines);
 }
 
-/** Cash taken from the till to the bank. */
+/**
+ * A day's UPI money arriving in the bank, less any fees: UPI clearing (1015) is emptied for the day. A QR that pays
+ * the bank directly has no fee: received is the whole UPI figure.
+ */
+export function upiSettlement(i: Base & { upiSales: Kobo; received: Kobo; fees: Kobo; reference: string }): Entry {
+  positive('UPI sales to settle', i.upiSales);
+  if (i.received < 0 || i.fees < 0 || i.received + i.fees !== i.upiSales) throw new Error(`UPI settlement ${i.received} + fees ${i.fees} does not equal UPI sales ${i.upiSales}`);
+  const lines: Line[] = [];
+  if (i.received > 0) lines.push(dr('1020', i.received));
+  if (i.fees > 0) lines.push(dr('6700', i.fees));
+  lines.push(cr('1015', i.upiSales));
+  return make(i, 'settlement', `UPI settlement, ${i.reference}`, lines);
+}
+
+/**
+ * A card or UPI settlement as the acquirer or payment gateway paid it, for one day or several, or part of one: the
+ * sales it clears (`gross`) leave the clearing account (1010 card, 1015 UPI); what reached the bank, the fee (6700) and
+ * the GST charged on the fee (1300, input credit) make it up.
+ */
+export function settlementBatch(i: Base & { channel: 'card' | 'upi'; gross: Kobo; fee: Kobo; feeGst: Kobo; reference: string }): Entry {
+  positive('A settlement', i.gross);
+  if (i.fee < 0 || i.feeGst < 0) throw new Error('Fees can\'t be negative');
+  const net = i.gross - i.fee - i.feeGst;
+  if (net < 0) throw new Error(`The fees ${i.fee + i.feeGst} are more than the settlement ${i.gross}`);
+  const lines: Line[] = [];
+  if (net > 0) lines.push(dr('1020', kobo(net)));
+  if (i.fee > 0) lines.push(dr('6700', i.fee));
+  if (i.feeGst > 0) lines.push(dr('1300', i.feeGst));
+  lines.push(cr(i.channel === 'card' ? '1010' : '1015', i.gross));
+  return make(i, 'settlement', `${i.channel === 'card' ? 'Card' : 'UPI'} settlement, ${i.reference}`, lines);
+}
+
+export type PayoutPlatform = 'swiggy' | 'zomato' | 'district';
+export const PLATFORM_ACCOUNT: Record<PayoutPlatform, AccountCode> = { swiggy: '1110', zomato: '1120', district: '1130' };
+const PLATFORM_LABEL: Record<PayoutPlatform, string> = { swiggy: 'Swiggy', zomato: 'Zomato', district: 'District' };
+
+/** A platform payout's figures: the order value it clears and every deduction, and what reached the bank. */
+export interface PayoutFigures {
+  orders: Kobo; commission: Kobo; commissionGst: Kobo; tds: Kobo; tcs: Kobo;
+  /** GST the platform paid on the orders itself (section 9(5)): it isn't the restaurant's to pay. Accountant to confirm. */
+  gstPaid: Kobo;
+  /** Other deductions (positive: refunds, penalties, promotions) or additions (negative). */
+  adjustments: number;
+  net: Kobo;
+}
+
+/**
+ * A platform payout. The platform's receivable is cleared by the order value; commission to 6750 and the GST on it to
+ * 1300 (input credit); TDS (1310) and TCS (1320) are tax credits; GST the platform paid under section 9(5) comes back
+ * out of what the sales entry put in CGST and SGST payable (half each, the odd paisa to CGST); other deductions to 6760
+ * (an addition is a credit there); what reached the bank to 1020.
+ */
+export function platformPayout(i: Base & PayoutFigures & { platform: PayoutPlatform; utr: string }): Entry {
+  positive('A payout\'s order value', i.orders);
+  for (const [what, k] of [['Commission', i.commission], ['GST on commission', i.commissionGst], ['TDS', i.tds], ['TCS', i.tcs], ['GST paid by the platform', i.gstPaid], ['The payout', i.net]] as const) {
+    if (k < 0) throw new Error(`${what} can't be negative`);
+  }
+  if (i.orders - i.commission - i.commissionGst - i.tds - i.tcs - i.gstPaid - i.adjustments !== i.net) {
+    throw new Error(`Order value ${i.orders} less the deductions isn't the payout ${i.net}`);
+  }
+  const gst = splitGst(i.gstPaid);
+  const lines: Line[] = [];
+  if (i.net > 0) lines.push(dr('1020', i.net));
+  if (i.commission > 0) lines.push(dr('6750', i.commission));
+  if (i.commissionGst > 0) lines.push(dr('1300', i.commissionGst));
+  if (i.tds > 0) lines.push(dr('1310', i.tds));
+  if (i.tcs > 0) lines.push(dr('1320', i.tcs));
+  if (gst.cgst > 0) lines.push(dr('2310', gst.cgst));
+  if (gst.sgst > 0) lines.push(dr('2320', gst.sgst));
+  if (i.adjustments > 0) lines.push(dr('6760', kobo(i.adjustments)));
+  if (i.adjustments < 0) lines.push(cr('6760', kobo(-i.adjustments)));
+  lines.push(cr(PLATFORM_ACCOUNT[i.platform], i.orders));
+  return make(i, 'settlement', `${PLATFORM_LABEL[i.platform]} payout, ${i.utr}`, lines);
+}
+
+/** Cash taken from the cash counter to the bank. */
+/**
+ * The month-end stock count: inventory (1200) moves from what the books held to what was counted, against stock change
+ * (5100). More stock than the books held makes the month's food cost smaller. None when nothing moves.
+ */
+export function stockCount(i: Base & { month: string; book: Kobo; counted: Kobo }): Entry | null {
+  if (i.counted < 0) throw new Error('A stock count can\'t be below zero');
+  const delta = i.counted - i.book;
+  if (delta === 0) return null;
+  const label = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${i.month.slice(0, 7)}-01T00:00:00Z`));
+  return make(i, 'stock_count', `Stock count, ${label}`, delta > 0
+    ? [dr('1200', kobo(delta)), cr('5100', kobo(delta))]
+    : [dr('5100', kobo(-delta)), cr('1200', kobo(-delta))]);
+}
+
+/** The GST on a purchase bill, moved from purchases (5000) to input credit (1300) when the outlet claims it. */
+export function billInputGst(i: Base & { supplierName: string; ref: string; gst: Kobo }): Entry {
+  positive('The GST', i.gst);
+  return make(i, 'input_gst', `Input GST, ${i.supplierName} ${i.ref}`.trim(), [dr('1300', i.gst), cr('5000', i.gst)]);
+}
+
 export function banking(i: Base & { amount: Kobo; reference: string }): Entry {
   positive('A deposit', i.amount);
   return make(i, 'banking', `Cash banked, ${i.reference}`, [dr('1020', i.amount), cr('1000', i.amount)]);

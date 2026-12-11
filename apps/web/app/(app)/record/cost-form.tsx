@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { CircleCheck, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { COST_HEADS } from '@ki/core';
+import { COST_HEADS } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,8 +12,8 @@ import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { ActResult } from '@/server/costs';
 import { readCostLine, sendCost } from './actions';
-import { Notice } from '@/components/ki/notice';
-import { TillNote } from '@/components/ki/till-note';
+import { Notice } from '@/components/kanjo/notice';
+import { TillNote } from '@/components/kanjo/till-note';
 import { Spinner } from '@/components/ui/spinner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -43,18 +43,18 @@ export function CostForm({ owner, readOnly }: { owner: boolean; readOnly: boolea
 
   if (result?.ok) {
     return (
-      <div className="rounded-xl border bg-card p-5">
-        <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
-        <h2 className="mt-3 text-xl font-bold tracking-tight">{result.status === 'posted' ? 'Cost posted' : 'Sent to the owner'}</h2>
+      <div className="rounded-2xl bg-card p-5">
+        <span className="grid size-12 place-items-center rounded-md bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
+        <h2 className="mt-3 font-title text-lg font-semibold">{result.status === 'posted' ? 'Cost posted' : 'Sent to the owner'}</h2>
         <p className="mt-1 text-muted-foreground">{result.status === 'posted' ? 'It’s in the books, marked as your own for the accountant.' : 'It goes into the books when the owner approves it.'}</p>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <Button asChild size="lg" variant="outline" className="bg-card"><Link href="/costs">See costs</Link></Button>
+          <Button asChild size="lg" variant="outline" ><Link href="/costs">See costs</Link></Button>
           <Button size="lg" onClick={() => { setLine(''); setWhat(''); setAmount(''); setHead(''); setPaidBy(''); setHint(null); setResult(null); setTillNote(''); }}>Record another</Button>
         </div>
       </div>
     );
   }
-  const pill = 'h-11 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
+  const pill = 'h-11 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground';
   return (
     <div className="space-y-5">
       <div>

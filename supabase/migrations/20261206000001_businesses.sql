@@ -138,9 +138,9 @@ $$;
 -- outlet's business is active: a suspended business's people can do nothing.
 create or replace function public.membership_live(p_outlet uuid, p_from date, p_to date, p_ended timestamptz) returns boolean
 language sql stable as $$
-  select p_from <= public.business_date_for(public.ki_now())
-     and (p_to is null or p_to >= public.business_date_for(public.ki_now()))
-     and (p_ended is null or p_ended > public.ki_now())
+  select p_from <= public.business_date_for(public.kanjo_now())
+     and (p_to is null or p_to >= public.business_date_for(public.kanjo_now()))
+     and (p_ended is null or p_ended > public.kanjo_now())
      and exists (select 1 from public.outlets o join public.businesses b on b.id = o.business_id
                  where o.id = p_outlet and b.status = 'active')
 $$;
@@ -175,7 +175,7 @@ create or replace function public.policy_value(p_outlet uuid, p_key text) return
 language sql stable security definer set search_path = public as $$
   select coalesce(
     (select (p.body->>p_key)::bigint
-     from public.policy_in_force(public.outlet_business(p_outlet), public.business_date_for(public.ki_now())) p),
+     from public.policy_in_force(public.outlet_business(p_outlet), public.business_date_for(public.kanjo_now())) p),
     (public.default_policy_body()->>p_key)::bigint)
 $$;
 

@@ -1,4 +1,4 @@
--- Ki Control, app phase 3: the day. The POS report (kept and fingerprinted), the card slip, a reason for every
+-- Kanjō, app phase 3: the day. The POS report (kept and fingerprinted), the card slip, a reason for every
 -- void, cash banked, the blind cash count, one confirmation of the staff's entries, and a close the database checks
 -- at the moment it happens. A card settlement that clears the day's card sales makes the day final.
 
@@ -84,7 +84,7 @@ create trigger entry_confirmations_insert_only before update or delete on public
 create or replace function public.guard_day_closes() returns trigger
 language plpgsql as $$
 begin
-  if coalesce(current_setting('ki.writer', true), '') <> 'fn' then raise exception 'a day''s close changes only through its database functions'; end if;
+  if coalesce(current_setting('kanjo.writer', true), '') <> 'fn' then raise exception 'a day''s close changes only through its database functions'; end if;
   if tg_op = 'DELETE' then raise exception 'a day''s close is never deleted'; end if;
   if tg_op = 'UPDATE' then
     if old.counted_kobo is not null and new.counted_kobo is distinct from old.counted_kobo then raise exception 'the cash count is set once'; end if;
@@ -103,9 +103,9 @@ language plpgsql security definer set search_path = public as $$
 declare c public.day_closes%rowtype;
 begin
   if not public.member_has_role(p_outlet, p_by, array['gm', 'owner']::public.app_role[]) then raise exception 'only the GM or the owner closes the day'; end if;
-  if p_date > public.business_date_for(public.ki_now()) then raise exception 'that day hasn''t started'; end if;
+  if p_date > public.business_date_for(public.kanjo_now()) then raise exception 'that day hasn''t started'; end if;
   if not public.day_accepts_entries(p_outlet, p_date) then raise exception 'business day % is locked; only the owner can unlock it', p_date; end if;
-  perform set_config('ki.writer', 'fn', true);
+  perform set_config('kanjo.writer', 'fn', true);
   insert into public.day_closes (outlet_id, business_date) values (p_outlet, p_date) on conflict do nothing;
   select * into c from public.day_closes where outlet_id = p_outlet and business_date = p_date for update;
   if c.closed_at is not null then raise exception 'this day is already closed'; end if;
@@ -157,7 +157,7 @@ begin
   select r, t.ord, coalesce(nullif(btrim(t.x->>'item'), ''), 'Void'), (t.x->>'amount_kobo')::bigint
   from jsonb_array_elements(coalesce(p_voids, '[]')) with ordinality as t(x, ord);
   update public.day_closes set report_id = r where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return r;
 end $$;
 
@@ -168,7 +168,7 @@ begin
   select p.* into r from public.pos_reports p join public.day_voids v on v.report_id = p.id where v.id = p_void;
   if not found then raise exception 'no such void'; end if;
   perform public.close_row(r.outlet_id, r.business_date, p_by);
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   if exists (select 1 from public.void_reasons where void_id = p_void) then raise exception 'this void already has its reason'; end if;
   insert into public.void_reasons (void_id, reason, given_by) values (p_void, btrim(coalesce(p_reason, '')), p_by);
 end $$;
@@ -178,8 +178,8 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform public.close_row(p_outlet, p_date, p_by);
   if p_total is null or p_total < 0 then raise exception 'type the total on the card slip'; end if;
-  update public.day_closes set slip_total_kobo = p_total, slip_by = p_by, slip_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  update public.day_closes set slip_total_kobo = p_total, slip_by = p_by, slip_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 create or replace function public.record_banking(p_outlet uuid, p_date date, p_by uuid, p_amount bigint, p_reference text) returns void
@@ -192,7 +192,7 @@ begin
   if p_amount > 0 and length(btrim(coalesce(p_reference, ''))) < 2 then raise exception 'give the deposit slip reference'; end if;
   update public.day_closes set banked_kobo = p_amount, bank_reference = nullif(btrim(coalesce(p_reference, '')), '')
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- The blind count: typed first, then the expected figure is shown. Set once.
@@ -205,9 +205,9 @@ begin
   if c.counted_kobo is not null then raise exception 'the cash was already counted'; end if;
   if p_counted is null or p_counted < 0 then raise exception 'type the cash you counted'; end if;
   e := public.expected_cash(p_outlet, p_date);
-  update public.day_closes set counted_kobo = p_counted, expected_kobo = e, counted_by = p_by, counted_at = public.ki_now()
+  update public.day_closes set counted_kobo = p_counted, expected_kobo = e, counted_by = p_by, counted_at = public.kanjo_now()
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   return jsonb_build_object('expected', e, 'difference', p_counted - e);
 end $$;
 
@@ -219,7 +219,7 @@ begin
   if c.counted_kobo is null then raise exception 'count the cash first'; end if;
   if length(btrim(coalesce(p_note, ''))) < 3 then raise exception 'say what happened to the difference'; end if;
   update public.day_closes set cash_note = btrim(p_note) where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   if abs(c.counted_kobo - c.expected_kobo) > public.policy_value('cashGmLimit') then
     perform public.notify(p_outlet, '{owner}', null, 'cash', 'Cash difference to approve',
       public.naira(abs(c.counted_kobo - c.expected_kobo)) || case when c.counted_kobo < c.expected_kobo then ' short' else ' over' end
@@ -234,8 +234,8 @@ begin
   if not public.member_has_role(p_outlet, p_by, array['owner']::public.app_role[]) then raise exception 'only the owner approves a cash difference this size'; end if;
   c := public.close_row(p_outlet, p_date, p_by);
   if c.counted_kobo is null or c.cash_note is null then raise exception 'the GM counts and explains the difference first'; end if;
-  update public.day_closes set cash_approved_by = p_by, cash_approved_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  update public.day_closes set cash_approved_by = p_by, cash_approved_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
 end $$;
 
 -- The sum an entry puts on one side of one account.
@@ -312,11 +312,11 @@ begin
   broken := public.verify_chain(p_outlet);
   if broken is not null then raise exception 'the seal is broken at entry %; nothing was closed', broken; end if;
   select hash into v_seal from public.journal_entries where outlet_id = p_outlet order by id desc limit 1;
-  perform set_config('ki.writer', 'fn', true);
-  update public.day_closes set closed_by = p_by, closed_at = public.ki_now(), seal = v_seal, expected_kobo = expected,
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.day_closes set closed_by = p_by, closed_at = public.kanjo_now(), seal = v_seal, expected_kobo = expected,
     clean = abs(diff) <= tol
   where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', '', true);
   perform public.close_day(p_outlet, p_date, p_by);
   perform public.notify(p_outlet, '{owner,accountant}', null, 'day', 'Day closed: ' || public.day_label(p_date),
     'Net sales ' || public.naira(r.gross_kobo - r.discounts_kobo) || coalesce(', ' || r.covers || ' covers', '')
@@ -345,13 +345,13 @@ begin
     raise exception 'the entry doesn''t match the settlement';
   end if;
   target := p_date;
-  if not public.day_accepts_entries(p_outlet, p_date) then linked := p_date; target := public.business_date_for(public.ki_now()); end if;
+  if not public.day_accepts_entries(p_outlet, p_date) then linked := p_date; target := public.business_date_for(public.kanjo_now()); end if;
   if r.card_kobo > 0 then
     eid := public.post_entry(p_outlet, target, 'settlement', p_entry->>'memo', 'settle:' || p_outlet || ':' || p_date, l, p_entry->>'rule_version', p_by, null, linked);
   end if;
-  perform set_config('ki.writer', 'fn', true);
-  update public.day_closes set settled_at = public.ki_now() where outlet_id = p_outlet and business_date = p_date;
-  perform set_config('ki.writer', '', true);
+  perform set_config('kanjo.writer', 'fn', true);
+  update public.day_closes set settled_at = public.kanjo_now() where outlet_id = p_outlet and business_date = p_date;
+  perform set_config('kanjo.writer', '', true);
   update public.business_days set state = 'final' where outlet_id = p_outlet and business_date = p_date;
   perform public.notify(p_outlet, '{owner,gm}', null, 'day', 'Day final: ' || public.day_label(p_date),
     'The bank settled ' || public.naira(p_received) || ' (fees ' || public.naira(p_fees) || '). The day''s card sales are cleared.', '/today?date=' || p_date, p_by);

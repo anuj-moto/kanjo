@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { rangeFor } from '@ki/core';
+import { rangeFor } from '@kanjo/core';
 import { as } from '../support/next';
 import { world, type World } from '../support/world';
 import { readerOffInThisFile, receiveBill } from '../support/bills';
@@ -27,7 +27,7 @@ beforeAll(async () => {
   await as(w.people.gm);
   const fd = new FormData();
   fd.set('date', today());
-  fd.set('input', JSON.stringify({ source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', taxes: '7,700', covers: '142', bills: '58', card: '52,200', cash: '31,500', transfer: '78,000', guestCredit: '', voids: [] }));
+  fd.set('input', JSON.stringify({ source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', cgst: '3,850', sgst: '3,850', vat: '', service: '', covers: '142', bills: '58', card: '52,200', cash: '31,500', upi: '78,000', transfer: '', guestCredit: '', voids: [] }));
   await saveSalesReport(fd);
   await saveSlip(today(), '52,200');
   await saveBanking(today(), '20,000', 'HDFC-DEP-7');

@@ -1,11 +1,14 @@
-import { basisPoints, divRoundHalfUp } from './money';
+import { ACCOUNTS } from './accounts';
+import { basisPoints } from './money';
 import { addDays } from './days';
 import { COST_HEADS } from './costs';
+import { ledgerNetSales, perCover, reportNetSales, serviceCharge } from './sales';
 
 // The owner's Insights: the books summed by day (the ledger_by_day view) turned into periods, growth, cash flow and the
 // comparison with the period before. Pure: the screen and every export use the same figures.
 //
-// Net sales is 4000 (+4100) after 4900 discounts, before taxes and service charge, which aren't the restaurant's.
+// Net sales is 4000 after 4900 discounts, before taxes and service charge (sales.ts: the one meaning everywhere). The
+// service charge (4100) is income on its own line and counts in profit; the taxes aren't the restaurant's.
 // Cost of sales is 5000/5100/5200 as posted: purchases count when they arrive, so it isn't a stock-adjusted figure.
 // Cash flow is the movement of cash on hand (1000) and bank (1020) together, sorted by what caused it. Banking moves
 // money between the two and nets to nothing; an opening balance is where the books start, not a flow.
@@ -16,8 +19,11 @@ export interface Range { kind: RangeKind; from: string; to: string; grain: Grain
 
 /** One row of ledger_by_day. */
 export interface LedgerDay { day: string; entry_type: string; account_code: string; debit_kobo: number; credit_kobo: number }
-/** One POS day-end report: what covers and average spend come from. */
-export interface PosDay { business_date: string; gross_kobo: number; discounts_kobo: number; covers: number | null }
+/** One day's sales report: what covers and spend per cover come from. */
+export interface PosDay {
+  business_date: string; gross_kobo: number; discounts_kobo: number; covers: number | null;
+  taxes_kobo: number; service_charge_kobo: number;
+}
 
 /** A period cut short by the range (the week or month still running) is `partial`, so a chart can say so. */
 export interface Period { key: string; from: string; to: string; label: string; short: string; partial: boolean }
@@ -82,31 +88,35 @@ export function previousRange(r: Range): Range {
 const net = (rows: LedgerDay[], codes: (code: string) => boolean, side: 'debit' | 'credit') =>
   rows.filter((r) => codes(r.account_code)).reduce((t, r) => t + (side === 'debit' ? r.debit_kobo - r.credit_kobo : r.credit_kobo - r.debit_kobo), 0);
 
-export const HEAD_CODES = [...COST_HEADS.map((h) => h.code as string), '6900'];
-export const HEAD_NAMES: Record<string, string> = { ...Object.fromEntries(COST_HEADS.map((h) => [h.code, h.name])), '6900': 'Cash over and short' };
+/** Every operating cost account: the heads a cost is typed to, the platforms' commission and deductions, and cash over and short. */
+export const HEAD_CODES = [...COST_HEADS.map((h) => h.code as string), '6750', '6760', '6900'];
+export const HEAD_NAMES: Record<string, string> = {
+  ...Object.fromEntries(COST_HEADS.map((h) => [h.code, h.name])), '6750': ACCOUNTS['6750'].name, '6760': ACCOUNTS['6760'].name, '6900': 'Cash over and short',
+};
 
 export interface Growth {
   key: string; label: string; short: string; partial: boolean;
-  netSales: number; costOfSales: number; heads: Record<string, number>; operating: number; profit: number;
+  netSales: number; serviceCharge: number; costOfSales: number; heads: Record<string, number>; operating: number; profit: number;
   purchaseToSalesBp: number | null; covers: number | null; avgSpend: number | null;
 }
 
 /** Totals for a set of ledger rows and POS days: what one period, or a whole range, comes to. */
 export function figures(rows: LedgerDay[], pos: PosDay[]) {
-  const discounts = net(rows, (c) => c === '4900', 'debit');
-  const netSales = net(rows, (c) => c === '4000' || c === '4100', 'credit') - discounts;
+  const netSales = ledgerNetSales(rows);
+  const service = serviceCharge(rows);
   const costOfSales = net(rows, (c) => c === '5000' || c === '5100' || c === '5200', 'debit');
   const purchases = net(rows, (c) => c === '5000', 'debit');
   const heads = Object.fromEntries(HEAD_CODES.map((h) => [h, net(rows, (c) => c === h, 'debit')]));
   const operating = Object.values(heads).reduce((t, x) => t + x, 0);
   const counted = pos.filter((p) => p.covers);
   const covers = counted.length ? counted.reduce((t, p) => t + (p.covers ?? 0), 0) : null;
-  const spend = counted.reduce((t, p) => t + p.gross_kobo - p.discounts_kobo, 0);
+  // Spend per cover is the reports' own net sales over their covers: only days that counted covers.
+  const spend = counted.reduce((t, p) => t + reportNetSales({ gross: p.gross_kobo, discounts: p.discounts_kobo, taxesAndService: p.taxes_kobo, service: p.service_charge_kobo }), 0);
   return {
-    netSales, costOfSales, heads, operating, profit: netSales - costOfSales - operating,
+    netSales, serviceCharge: service, costOfSales, heads, operating, profit: netSales + service - costOfSales - operating,
     // Purchases to sales is taken on net sales, after discounts: what the restaurant actually took in.
     purchaseToSalesBp: netSales > 0 ? basisPoints(purchases, netSales) : null,
-    covers, avgSpend: covers ? divRoundHalfUp(spend, covers) : null,
+    covers, avgSpend: perCover(spend, covers),
   };
 }
 
@@ -125,7 +135,7 @@ export function growth(rows: LedgerDay[], pos: PosDay[], ps: Period[], grain: Gr
 export type FlowIn = 'sales' | 'cards' | 'otherIn';
 export type FlowOut = 'suppliers' | 'costs' | 'otherOut';
 export const FLOW_LABEL: Record<FlowIn | FlowOut, string> = {
-  sales: 'Cash and transfer sales', cards: 'Card settlements', otherIn: 'Other money in',
+  sales: 'Cash and bank-transfer sales', cards: 'Card and UPI settlements', otherIn: 'Other money in',
   suppliers: 'Suppliers', costs: 'Costs', otherOut: 'Other money out',
 };
 const CASH = (c: string) => c === '1000' || c === '1020';

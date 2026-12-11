@@ -24,7 +24,7 @@ $$;
 drop table if exists t;
 create temp table t (name text primary key, id bigint);
 
-set ki.test_clock = '2026-12-10 10:00+05:30';
+set kanjo.test_clock = '2026-12-10 10:00+05:30';
 
 -- ---------------------------------------------------------------- costs
 select pg_temp.refused($q$select public.submit_cost('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000004', 'diesel 48000', 'Diesel', 4800000, '6100', 'words', 'bank')$q$,
@@ -74,7 +74,7 @@ select pg_temp.is('setting it against the bill pays the bill and leaves the rest
   public.outstanding((select id from t where name = 'bill'))::text || ',' || public.advance_left((select id from t where name = 'advance')), '0,2000000');
 
 -- ---------------------------------------------------------------- unlocking
-set ki.test_clock = '2026-12-12 14:00+05:30';
+set kanjo.test_clock = '2026-12-12 14:00+05:30';
 select pg_temp.refused($q$select public.unlock_business_day('22222222-2222-2222-2222-222222222222', '2026-12-10', 'aaaaaaaa-0000-0000-0000-000000000003', 'Late drinks bill found')$q$, '%only the owner%', 'the GM can''t unlock a day');
 select pg_temp.refused($q$select public.unlock_business_day('22222222-2222-2222-2222-222222222222', '2026-12-10', 'aaaaaaaa-0000-0000-0000-000000000001', 'x')$q$, '%say why%', 'an unlock needs a reason');
 select pg_temp.refused($q$select public.unlock_business_day('22222222-2222-2222-2222-222222222222', '2026-12-12', 'aaaaaaaa-0000-0000-0000-000000000001', 'Late drinks bill found')$q$, '%isn''t locked%', 'an open day doesn''t need unlocking');
@@ -82,7 +82,7 @@ select pg_temp.is('the owner''s unlock lasts until the next 11:00',
   to_char(public.unlock_business_day('22222222-2222-2222-2222-222222222222', '2026-12-10', 'aaaaaaaa-0000-0000-0000-000000000001', 'Late drinks bill found in the office') at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'),
   '2026-12-13 11:00');
 select pg_temp.is('the day takes entries again', public.day_accepts_entries('22222222-2222-2222-2222-222222222222', '2026-12-10')::text, 'true');
-set ki.test_clock = '2026-12-13 11:01+05:30';
+set kanjo.test_clock = '2026-12-13 11:01+05:30';
 select pg_temp.is('and locks again by itself at 11:00', public.day_accepts_entries('22222222-2222-2222-2222-222222222222', '2026-12-10')::text, 'false');
 select pg_temp.refused($q$select public.unlock_business_day('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000001', 'Change the sales')$q$,
   '%final%', 'a final day stays final');
@@ -114,4 +114,4 @@ commit;
 begin; set local role authenticated; set local request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000003';
 select pg_temp.sees('the GM sees only the costs the GM recorded', 1, $q$select count(*) from public.costs where outlet_id = '22222222-2222-2222-2222-222222222222'$q$);
 commit;
-reset ki.test_clock;
+reset kanjo.test_clock;

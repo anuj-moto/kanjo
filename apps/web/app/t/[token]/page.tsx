@@ -2,13 +2,13 @@ import { cache, type CSSProperties } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { notFound, unstable_rethrow } from 'next/navigation';
 import { cn } from 'cn';
-import { DishControl, GuestTable } from '@/components/ki/guest/guest-table';
-import { Money } from '@/components/ki/money';
+import { DishControl, GuestTable } from '@/components/kanjo/guest/guest-table';
+import { Money } from '@/components/kanjo/money';
 import { PRODUCT_NAME } from '@/lib/brand';
 import { NO_DEVICE, isTableCode, knownDevice, menu, menuImage, view, type MenuCategory, type MenuDish } from '@/server/guest';
-import { DietMark } from '@/components/ki/menu/diet-mark';
+import { DietMark } from '@/components/kanjo/menu/diet-mark';
 import { liveConfig } from '@/server/live';
-import { tableName } from '@/components/ki/floor/lines';
+import { tableName } from '@/components/kanjo/floor/lines';
 
 // A table's QR code opens this page on the guest's own phone: the restaurant's menu in its own name and colour, outside
 // the signed-in app (no shell, no sign-in). The menu is rendered here; the cart and the orders' progress are the one
@@ -86,7 +86,7 @@ export default async function GuestPage({ params }: Props) {
           {/* At the top of the page, so not lazy. */}
           {logo ? <img src={logo} alt={`${state.outlet.name} logo`} width={48} height={48} className="size-12 shrink-0 rounded-xl bg-white object-contain p-1" /> : null}
           <div className="min-w-0">
-            <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em] break-words">{state.outlet.name}</h1>
+            <h1 className="font-title text-xl leading-tight font-semibold break-words">{state.outlet.name}</h1>
             <p className="mt-0.5 text-[0.9375rem] font-medium opacity-90">{tableName(state.table.label)}</p>
           </div>
         </div>
@@ -109,14 +109,14 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 function Menu({ categories }: { categories: MenuCategory[] }) {
   return (
     <section id="menu" aria-labelledby="menu-title" className="mt-8 scroll-mt-2">
-      <h2 id="menu-title" className="text-lg font-bold tracking-[-0.015em]">Menu</h2>
+      <h2 id="menu-title" className="font-title text-lg leading-tight font-medium">Menu</h2>
       {categories.length === 0 ? <p className="mt-3 text-muted-foreground">The menu isn’t ready yet. Please ask your waiter.</p> : null}
       {categories.length > 1 ? (
         <nav aria-label="Menu sections" className="sticky top-0 z-20 -mx-4 mt-2 bg-background/95 px-4 py-2 backdrop-blur-md">
           <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
             {categories.map((c) => (
               <li key={c.id} className="shrink-0">
-                <a href={`#c-${c.id}`} className={cn('inline-flex h-11 items-center rounded-full border bg-card px-4 text-sm font-semibold whitespace-nowrap', FOCUS)}>{c.name}</a>
+                <a href={`#c-${c.id}`} className={cn('inline-flex h-11 items-center rounded-md border bg-card px-4 text-sm font-semibold whitespace-nowrap', FOCUS)}>{c.name}</a>
               </li>
             ))}
           </ul>
@@ -124,8 +124,8 @@ function Menu({ categories }: { categories: MenuCategory[] }) {
       ) : null}
       {categories.map((c) => (
         <section key={c.id} id={`c-${c.id}`} aria-labelledby={`h-${c.id}`} className="scroll-mt-16 pt-5">
-          <h3 id={`h-${c.id}`} className="font-bold">{c.name}</h3>
-          <ul className="mt-2 divide-y rounded-2xl border bg-card">
+          <h3 id={`h-${c.id}`} className="font-title text-xl leading-tight font-medium">{c.name}</h3>
+          <ul className="mt-3 divide-y rounded-2xl bg-card">
             {c.dishes.map((d) => <li key={d.id}><Dish dish={d} /></li>)}
           </ul>
         </section>
@@ -139,7 +139,7 @@ function Dish({ dish }: { dish: MenuDish }) {
     <div className="flex gap-3 p-4">
       <div className="min-w-0 flex-1">
         {dish.diet ? <DietMark diet={dish.diet} labelled className="mb-1" /> : null}
-        <h4 className="leading-snug font-semibold">{dish.name}</h4>
+        <h4 className="font-title text-[1.1875rem] leading-snug font-medium">{dish.name}</h4>
         {dish.description ? <p className="mt-1 text-sm text-muted-foreground">{dish.description}</p> : null}
         <p className="mt-2">
           <Money kobo={dish.price_kobo} className="font-semibold" />

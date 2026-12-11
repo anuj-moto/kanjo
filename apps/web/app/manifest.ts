@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#f5f6f7', // the launch screen is the page's own grey, like the start screen
-    theme_color: '#f5f6f7',
+    background_color: '#0a0a0b', // the launch screen is the black canvas
+    theme_color: '#0a0a0b',
     icons: [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       { src: '/app-icon/192', sizes: '192x192', type: 'image/png' },

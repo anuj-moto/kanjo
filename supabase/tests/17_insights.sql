@@ -26,7 +26,7 @@ insert into public.memberships (person_id, outlet_id, role, duties, active_from)
 
 -- 9 March: a sale and a purchase. 10 March, before the 11:00 lock: a bill that belongs to the 9th, and a purchase that
 -- is then reversed.
-set ki.test_clock = '2027-03-10 09:00+05:30';
+set kanjo.test_clock = '2027-03-10 09:00+05:30';
 select public.post_entry('22222222-2222-2222-2222-222222222222', '2027-03-09', 'sales', 'Sales', 'ins:sale',
   jsonb_build_array(jsonb_build_object('account', '1000', 'debit', 500000), jsonb_build_object('account', '4000', 'credit', 500000)), 'posting-1.0');
 select public.post_entry('22222222-2222-2222-2222-222222222222', '2027-03-09', 'purchase', 'Market', 'ins:buy', pg_temp.cash('5000', 100000), 'posting-1.0');
@@ -56,4 +56,4 @@ reset request.jwt.claim.sub;
 begin; set local role anon;
 select pg_temp.refused($q$select * from public.ledger_by_day('22222222-2222-2222-2222-222222222222', '2027-03-10')$q$, '%permission denied%', 'someone signed out can''t call it at all');
 rollback;
-reset ki.test_clock;
+reset kanjo.test_clock;

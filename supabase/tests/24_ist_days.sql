@@ -37,21 +37,21 @@ select pg_temp.is('midnight India time still belongs to the day before', public.
 select pg_temp.is('the day follows India''s clock, not UTC''s: 00:45 UTC is 06:15 in India, a new day',
   public.business_date_for('2026-12-07 00:45+00')::text, '2026-12-07');
 select pg_temp.is('and 00:15 UTC is 05:45 in India, still the day before', public.business_date_for('2026-12-07 00:15+00')::text, '2026-12-06');
-set ki.test_clock = '2026-12-07 05:59+05:30';
-select pg_temp.is('the database clock dates the same way', public.business_date_for(public.ki_now())::text, '2026-12-06');
+set kanjo.test_clock = '2026-12-07 05:59+05:30';
+select pg_temp.is('the database clock dates the same way', public.business_date_for(public.kanjo_now())::text, '2026-12-06');
 
 -- ---------------------------------------------------------------- the lock
 select pg_temp.is('a day locks at 11:00 India time the next morning',
   to_char(public.lock_instant('2026-12-06') at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'), '2026-12-07 11:00');
 select pg_temp.is('which is 05:30 UTC', to_char(public.lock_instant('2026-12-06') at time zone 'UTC', 'YYYY-MM-DD HH24:MI'), '2026-12-07 05:30');
-set ki.test_clock = '2026-12-07 10:59+05:30';
+set kanjo.test_clock = '2026-12-07 10:59+05:30';
 select pg_temp.is('at 10:59 the next morning the day still takes entries',
   public.day_accepts_entries((select outlet from w), '2026-12-06')::text, 'true');
-set ki.test_clock = '2026-12-07 11:00+05:30';
+set kanjo.test_clock = '2026-12-07 11:00+05:30';
 select pg_temp.is('at 11:00 India time it is locked', public.day_accepts_entries((select outlet from w), '2026-12-06')::text, 'false');
 
 -- ---------------------------------------------------------------- an unlock lasts until the next 11:00
-set ki.test_clock = '2026-12-08 14:00+05:30';
+set kanjo.test_clock = '2026-12-08 14:00+05:30';
 select pg_temp.refused($q$select public.unlock_business_day((select outlet from w), '2026-12-06', (select gm from w), 'Late bill found')$q$,
   '%only the owner%', 'the GM can''t unlock a day');
 select pg_temp.is('unlocked in the afternoon, the day stays open until 11:00 India time the next morning',
@@ -64,13 +64,13 @@ select pg_temp.is('the GM is told who reopened it and until when, in India time'
 select pg_temp.is('the unlock is logged against its business and outlet',
   (select string_agg((a.business_id = w.business)::text || ',' || (a.outlet_id = w.outlet)::text, ' ')
      from public.audit_log a, w where a.action = 'unlock_day' and a.actor = w.owner), 'true,true');
-set ki.test_clock = '2026-12-09 10:59+05:30';
+set kanjo.test_clock = '2026-12-09 10:59+05:30';
 select pg_temp.is('still open at 10:59', public.day_accepts_entries((select outlet from w), '2026-12-06')::text, 'true');
-set ki.test_clock = '2026-12-09 11:00+05:30';
+set kanjo.test_clock = '2026-12-09 11:00+05:30';
 select pg_temp.is('and locked again by itself at 11:00', public.day_accepts_entries((select outlet from w), '2026-12-06')::text, 'false');
 
 -- An unlock before 11:00 lasts only until 11:00 that same morning; yesterday is still open then and needs none.
-set ki.test_clock = '2026-12-10 09:30+05:30';
+set kanjo.test_clock = '2026-12-10 09:30+05:30';
 select pg_temp.refused($q$select public.unlock_business_day((select outlet from w), '2026-12-09', (select owner from w), 'Late bill found')$q$,
   '%isn''t locked%', 'at 09:30 yesterday still takes entries, so it needs no unlock');
 select pg_temp.is('unlocked at 09:30, an older day stays open only until 11:00 that morning',
@@ -78,19 +78,19 @@ select pg_temp.is('unlocked at 09:30, an older day stays open only until 11:00 t
           at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'), '2026-12-10 11:00');
 
 -- ---------------------------------------------------------------- a place counts on its India dates
-set ki.test_clock = '2026-12-08 05:59+05:30';
+set kanjo.test_clock = '2026-12-08 05:59+05:30';
 select pg_temp.is('a place starting on the 8th doesn''t count at 05:59 India time',
   public.membership_live((select outlet from w), '2026-12-08', null, null)::text, 'false');
 select pg_temp.is('a place ending on the 7th still counts at 05:59 on the 8th',
   public.membership_live((select outlet from w), '2026-01-01', '2026-12-07', null)::text, 'true');
-set ki.test_clock = '2026-12-08 06:00+05:30';
+set kanjo.test_clock = '2026-12-08 06:00+05:30';
 select pg_temp.is('it counts from 06:00, when the 8th begins',
   public.membership_live((select outlet from w), '2026-12-08', null, null)::text, 'true');
 select pg_temp.is('and the one that ended on the 7th stops then',
   public.membership_live((select outlet from w), '2026-01-01', '2026-12-07', null)::text, 'false');
 select pg_temp.is('a place switched off at 06:30 counts until then',
   public.membership_live((select outlet from w), '2026-01-01', null, '2026-12-08 06:30+05:30')::text, 'true');
-set ki.test_clock = '2026-12-08 06:30+05:30';
+set kanjo.test_clock = '2026-12-08 06:30+05:30';
 select pg_temp.is('and not from that minute',
   public.membership_live((select outlet from w), '2026-01-01', null, '2026-12-08 06:30+05:30')::text, 'false');
 select pg_temp.is('a place at an outlet that doesn''t exist never counts',
@@ -98,9 +98,9 @@ select pg_temp.is('a place at an outlet that doesn''t exist never counts',
 
 -- ---------------------------------------------------------------- a suspended business
 -- At noon on the 10th the 8th is locked (since 11:00 on the 9th), so only the owner could open it.
-set ki.test_clock = '2026-12-10 12:00+05:30';
+set kanjo.test_clock = '2026-12-10 12:00+05:30';
 select pg_temp.is('at noon on the 10th, the 8th is locked', public.day_accepts_entries((select outlet from w), '2026-12-08')::text, 'false');
-update public.businesses set status = 'suspended', suspended_at = public.ki_now(), suspended_reason = 'Unpaid'
+update public.businesses set status = 'suspended', suspended_at = public.kanjo_now(), suspended_reason = 'Unpaid'
 where id = (select business from w);
 select pg_temp.is('while its business is suspended, no place at its outlets counts',
   public.membership_live((select outlet from w), '2026-01-01', null, null)::text, 'false');
@@ -118,5 +118,5 @@ select pg_temp.is('and the owner can unlock the 8th, until 11:00 the next mornin
   to_char(public.unlock_business_day((select outlet from w), '2026-12-08', (select owner from w), 'Another late bill')
           at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'), '2026-12-11 11:00');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

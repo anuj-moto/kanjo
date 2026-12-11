@@ -1,4 +1,4 @@
-import { Wordmark } from '@/components/ki/brand';
+import { Wordmark } from '@/components/kanjo/brand';
 import { PRODUCT_NAME } from '@/lib/brand';
 
 /**

@@ -61,11 +61,22 @@ describe('growth', () => {
   });
   it('leaves taxes and service charge out of sales', () => {
     expect(figures([L('2026-10-26', 'sales', '4000', 0, 1000000), L('2026-10-26', 'sales', '2300', 0, 75000), L('2026-10-26', 'sales', '1000', 1075000, 0)], []).netSales).toBe(1000000);
+    const split = [L('2026-10-26', 'sales', '4000', 0, 1000000), L('2026-10-26', 'sales', '2310', 0, 26250), L('2026-10-26', 'sales', '2320', 0, 26250),
+      L('2026-10-26', 'sales', '4100', 0, 50000), L('2026-10-26', 'sales', '1015', 1102500, 0)];
+    expect(figures(split, [])).toMatchObject({ netSales: 1000000, serviceCharge: 50000 });
   });
-  it('gives covers and average spend from the POS reports, and nothing when no covers were counted', () => {
-    const pos: PosDay[] = [{ business_date: '2026-10-26', gross_kobo: 391200000, discounts_kobo: 9600000, covers: 212 }, { business_date: '2026-10-27', gross_kobo: 100000000, discounts_kobo: 0, covers: null }];
+  it('counts the service charge in profit, on its own line', () => {
+    const f = figures([L('2026-10-26', 'sales', '4000', 0, 1000000), L('2026-10-26', 'sales', '4100', 0, 50000), L('2026-10-26', 'sales', '1000', 1050000, 0),
+      L('2026-10-26', 'purchase', '5000', 300000, 0), L('2026-10-26', 'purchase', '1000', 0, 300000)], []);
+    expect(f).toMatchObject({ netSales: 1000000, serviceCharge: 50000, costOfSales: 300000, profit: 750000 });
+  });
+  it('gives covers and spend per cover from the reports’ net sales (before taxes and service), and nothing without covers', () => {
+    const pos: PosDay[] = [{ business_date: '2026-10-26', gross_kobo: 391200000, discounts_kobo: 9600000, covers: 212, taxes_kobo: 0, service_charge_kobo: 0 },
+      { business_date: '2026-10-27', gross_kobo: 100000000, discounts_kobo: 0, covers: null, taxes_kobo: 0, service_charge_kobo: 0 }];
     expect(figures([], pos)).toMatchObject({ covers: 212, avgSpend: 1800000 });
     expect(figures([], [pos[1]!])).toMatchObject({ covers: null, avgSpend: null });
+    // ₹2,12,000 of taxes and service in the same gross: ₹17,000 a cover, not ₹18,000.
+    expect(figures([], [{ ...pos[0]!, taxes_kobo: 15900000, service_charge_kobo: 5300000 }])).toMatchObject({ avgSpend: 1700000 });
   });
   it('puts each day in its period', () => {
     const g = growth(ALL, [], periods('2026-10-26', '2026-11-08', 'week'), 'week');

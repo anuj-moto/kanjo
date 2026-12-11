@@ -1,4 +1,4 @@
-import { type Replay, cleanStreak, parseOldSheet, replaySheet, totalsByDay } from '@ki/core';
+import { type Replay, cleanStreak, parseOldSheet, replaySheet, totalsByDay } from '@kanjo/core';
 import { knownSuppliers } from './bills';
 import { DbError, rpc, select } from './db';
 import { sha256Of } from './storage';

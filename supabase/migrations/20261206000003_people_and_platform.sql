@@ -295,7 +295,7 @@ begin
   perform public.assert_in_business(p_person, public.outlet_business(p_outlet));
   if length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'say why, for the record'; end if;
   update public.memberships set ended_at = null, ended_by = null, end_reason = null, active_to = null
-  where person_id = p_person and outlet_id = p_outlet and (ended_at is not null or active_to < public.business_date_for(public.ki_now()));
+  where person_id = p_person and outlet_id = p_outlet and (ended_at is not null or active_to < public.business_date_for(public.kanjo_now()));
   if not found then raise exception 'this person already has access'; end if;
   insert into public.audit_log (actor, action, detail) values (p_by, 'switch_on', jsonb_build_object('person', p_person, 'outlet', p_outlet, 'reason', btrim(p_reason)));
 end $$;
@@ -314,10 +314,10 @@ begin
   if p_role <> 'staff' and coalesce(array_length(p_duties, 1), 0) > 0 then raise exception 'duties are for staff'; end if;
   if exists (select 1 from unnest(coalesce(p_duties, '{}')) d where d is null or d <> all (public.known_duties())) then raise exception 'unknown duty'; end if;
   if p_replace then
-    update public.memberships set ended_at = public.ki_now(), ended_by = p_by, end_reason = 'Role changed to ' || p_role
+    update public.memberships set ended_at = public.kanjo_now(), ended_by = p_by, end_reason = 'Role changed to ' || p_role
     where person_id = p_person and outlet_id = p_outlet and role <> p_role and role <> 'owner' and ended_at is null;
   end if;
-  insert into public.memberships (person_id, outlet_id, role, duties, active_from) values (p_person, p_outlet, p_role, coalesce(p_duties, '{}'), public.business_date_for(public.ki_now()))
+  insert into public.memberships (person_id, outlet_id, role, duties, active_from) values (p_person, p_outlet, p_role, coalesce(p_duties, '{}'), public.business_date_for(public.kanjo_now()))
   on conflict (person_id, outlet_id, role) do update set duties = excluded.duties, ended_at = null, ended_by = null, end_reason = null, active_to = null;
   insert into public.audit_log (actor, action, detail)
   values (p_by, 'set_access', jsonb_build_object('person', p_person, 'outlet', p_outlet, 'role', p_role, 'duties', p_duties));
@@ -353,7 +353,7 @@ begin
   v_email := public.clean_email(p_email);
   perform public.assert_contact_free(public.outlet_business(p_outlet), v_phone, v_email);
   insert into public.people (id, display_name, email, phone) values (p, btrim(p_name), v_email, v_phone);
-  insert into public.memberships (person_id, outlet_id, role, duties, active_from) values (p, p_outlet, p_role, coalesce(p_duties, '{}'), public.business_date_for(public.ki_now()));
+  insert into public.memberships (person_id, outlet_id, role, duties, active_from) values (p, p_outlet, p_role, coalesce(p_duties, '{}'), public.business_date_for(public.kanjo_now()));
   insert into public.audit_log (actor, action, detail) values (p_by, 'add_person', jsonb_build_object('person', p, 'outlet', p_outlet, 'role', p_role, 'duties', p_duties));
   return p;
 exception when unique_violation then
@@ -383,7 +383,7 @@ begin
   select name into taken from public.outlets where business_id = b and lower(name) = lower(n);
   if taken is not null then raise exception 'there is already an outlet called %', taken; end if;
   insert into public.outlets (id, name, business_id) values (o, n, b);
-  insert into public.memberships (person_id, outlet_id, role, active_from) values (p_by, o, 'owner', public.business_date_for(public.ki_now()));
+  insert into public.memberships (person_id, outlet_id, role, active_from) values (p_by, o, 'owner', public.business_date_for(public.kanjo_now()));
   insert into public.audit_log (actor, action, detail) values (p_by, 'add_outlet', jsonb_build_object('outlet', o, 'name', n));
   return o;
 exception when unique_violation then
@@ -538,7 +538,7 @@ end $$;
 -- phone takes as long as a wrong PIN and gets the same answer.
 create or replace function public.pin_attempt(p_phone text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare p public.people%rowtype; t timestamptz := public.ki_now(); fails int;
+declare p public.people%rowtype; t timestamptz := public.kanjo_now(); fails int;
 begin
   select * into p from public.people where phone = p_phone for update;
   if not found or p.pin_hash is null then
@@ -583,9 +583,9 @@ begin
     select o.business_id into b
     from public.memberships m join public.outlets o on o.id = m.outlet_id join public.businesses x on x.id = o.business_id
     where m.person_id = p and x.status = 'suspended'
-      and m.active_from <= public.business_date_for(public.ki_now())
-      and (m.active_to is null or m.active_to >= public.business_date_for(public.ki_now()))
-      and (m.ended_at is null or m.ended_at > public.ki_now())
+      and m.active_from <= public.business_date_for(public.kanjo_now())
+      and (m.active_to is null or m.active_to >= public.business_date_for(public.kanjo_now()))
+      and (m.ended_at is null or m.ended_at > public.kanjo_now())
     limit 1;
     if b is not null then return jsonb_build_object('ok', false, 'reason', 'suspended', 'business_id', b); end if;
     return jsonb_build_object('ok', false, 'reason', 'no_access');
@@ -672,7 +672,7 @@ begin
   insert into public.outlets (id, name, business_id, sales_source) values (o, o_name, b, 'pos_report');
   insert into public.people (id, display_name, phone, pin_hash, pin_set_at, pin_temporary)
   values (p, w_name, v_phone, extensions.crypt(p_pin, extensions.gen_salt('bf', 10)), now(), true);
-  insert into public.memberships (person_id, outlet_id, role, active_from) values (p, o, 'owner', public.business_date_for(public.ki_now()));
+  insert into public.memberships (person_id, outlet_id, role, active_from) values (p, o, 'owner', public.business_date_for(public.kanjo_now()));
   insert into public.audit_log (actor, action, business_id, detail)
   values (p_by, 'create_business', b, jsonb_build_object('platform', true, 'business', b, 'outlet', o, 'owner', p, 'name', n));
   return jsonb_build_object('business_id', b, 'outlet_id', o, 'owner_id', p);
@@ -709,7 +709,7 @@ begin
   if char_length(r) > 300 then raise exception 'keep the reason to 300 characters'; end if;
   if p_status = 'suspended' then
     if char_length(coalesce(r, '')) < 3 then raise exception 'say why the business is being suspended'; end if;
-    update public.businesses set status = 'suspended', suspended_at = public.ki_now(), suspended_reason = r where id = p_business;
+    update public.businesses set status = 'suspended', suspended_at = public.kanjo_now(), suspended_reason = r where id = p_business;
   else
     update public.businesses set status = 'active', suspended_at = null, suspended_reason = null where id = p_business;
   end if;
@@ -733,11 +733,11 @@ begin
   if taken is not null then raise exception 'there is already an outlet called %', taken; end if;
   insert into public.outlets (id, name, business_id, sales_source) values (o, n, p_business, src);
   insert into public.memberships (person_id, outlet_id, role, active_from)
-  select distinct m.person_id, o, 'owner'::public.app_role, public.business_date_for(public.ki_now())
+  select distinct m.person_id, o, 'owner'::public.app_role, public.business_date_for(public.kanjo_now())
   from public.memberships m join public.outlets x on x.id = m.outlet_id
   where x.business_id = p_business and m.role = 'owner' and x.id <> o
-    and (m.ended_at is null or m.ended_at > public.ki_now())
-    and (m.active_to is null or m.active_to >= public.business_date_for(public.ki_now()));
+    and (m.ended_at is null or m.ended_at > public.kanjo_now())
+    and (m.active_to is null or m.active_to >= public.business_date_for(public.kanjo_now()));
   insert into public.audit_log (actor, action, business_id, detail)
   values (p_by, 'platform_add_outlet', p_business, jsonb_build_object('platform', true, 'business', p_business, 'outlet', o, 'name', n, 'sales_source', src));
   return o;
@@ -774,9 +774,9 @@ begin
   -- rule; a suspended business still counts, so its owner can be let back in before it is reactivated).
   if not exists (select 1 from public.memberships m
                  where m.person_id = p_person and m.role = 'owner'
-                   and m.active_from <= public.business_date_for(public.ki_now())
-                   and (m.active_to is null or m.active_to >= public.business_date_for(public.ki_now()))
-                   and (m.ended_at is null or m.ended_at > public.ki_now())) then
+                   and m.active_from <= public.business_date_for(public.kanjo_now())
+                   and (m.active_to is null or m.active_to >= public.business_date_for(public.kanjo_now()))
+                   and (m.ended_at is null or m.ended_at > public.kanjo_now())) then
     raise exception 'the platform sets a PIN only for a business''s owner';
   end if;
   if not public.pin_ok(p_pin) then raise exception 'pick a 6-digit PIN that isn''t easy to guess'; end if;

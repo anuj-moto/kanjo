@@ -1,6 +1,6 @@
 // Loads the sample history for the owner's Insights into the LOCAL Supabase database (the Docker container `supabase start`
 // runs), never a live one. It makes the outlet "Juhu (sample data)"; loading it again changes nothing.
-//   npm run demo:insights -w @ki/web
+//   npm run demo:insights -w @kanjo/web
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

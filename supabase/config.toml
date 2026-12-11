@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "kanjo"  # not Ki Control's id: a reset here must never rebuild Ki Control's local database
+project_id = "kanjo"
 
 [api]
 enabled = true

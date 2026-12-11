@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkBill } from '@ki/core';
+import { checkBill } from '@kanjo/core';
 import { BILL_PROMPTS, BILL_SYSTEM, ReaderError, type BillFields, clearValues, prefill, readBill, readerEnabled, toBillRead } from '../src';
 
 // No network: every test hands readBill a fake client that answers the way the API would.

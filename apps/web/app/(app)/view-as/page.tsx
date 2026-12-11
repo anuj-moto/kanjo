@@ -3,10 +3,10 @@ import { viewAs } from '../../actions';
 import { select } from '../../../server/db';
 import { has, requireViewer } from '../../../server/session';
 import { withinDates, type AccessDates } from '../../../server/dates';
-import { Avatar } from '@/components/ki/brand';
-import { initials, plainName } from '@/components/ki/format';
-import { PendingIndicator } from '@/components/ki/pending-button';
-import { PageHeader } from '@/components/ki/primitives';
+import { Avatar } from '@/components/kanjo/brand';
+import { initials, plainName } from '@/components/kanjo/format';
+import { PendingIndicator } from '@/components/kanjo/pending-button';
+import { PageHeader } from '@/components/kanjo/primitives';
 import { Card } from '@/components/ui/card';
 
 export default async function ViewAs() {
@@ -22,7 +22,7 @@ export default async function ViewAs() {
 
   return (
     <div className="max-w-md">
-      <PageHeader title="View as" subtitle="See the app exactly as someone else sees it. Nothing can be posted while you do." />
+      <PageHeader title="View as" />
       {!owner ? <p className="text-muted-foreground">Switch to an outlet you own to see the app as someone who works there.</p> : (
       <Card className="gap-0 overflow-hidden py-0">
         <ul className="divide-y">

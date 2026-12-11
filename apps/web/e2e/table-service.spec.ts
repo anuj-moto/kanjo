@@ -222,6 +222,15 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await shown.getByRole('button', { name: 'Close' }).click();
     await expect(shown).toBeHidden();
 
+    // Printed for the guest to check, on the receipt printer: the same figures, marked not yet paid; back to the table.
+    await waiter.page.getByRole('link', { name: 'Print bill' }).click();
+    const receipt = waiter.page.getByRole('article', { name: 'Printed bill' });
+    await expect(receipt).toContainText('Bill, not yet paid');
+    await expect(receipt).toContainText('Total₹714');
+    await expect(waiter.page.getByRole('button', { name: 'Print' })).toBeEnabled();
+    await waiter.page.getByRole('link', { name: TABLE_NAME }).click();
+    await expect(waiter.page.getByRole('heading', { level: 1, name: TABLE_NAME })).toBeVisible();
+
     // ---------------------------------------------------------------- the waiter takes it in two parts, with a tip
     await waiter.page.getByRole('button', { name: 'Take payment' }).click();
     const pay = waiter.page.getByRole('dialog', { name: `Take payment: ${TABLE_NAME}` });
@@ -307,7 +316,7 @@ test('the floor’s back office opens: the owner’s Menu, Tables and the QR she
     await expect(owner.page.getByText(`${tables} codes, six to an A4 page`)).toBeVisible();
     await expect(owner.page.getByRole('img', { name: /^QR code for / })).toHaveCount(tables);
     await expect(owner.page.getByRole('img', { name: `QR code for ${TABLE_NAME}`, exact: true })).toHaveCount(1);
-    await expect(owner.page.locator('.ki-print-table').filter({ hasText: TABLE_NAME })).toHaveCount(1);
+    await expect(owner.page.locator('.kanjo-print-table').filter({ hasText: TABLE_NAME })).toHaveCount(1);
 
     await accountant.page.goto('/table-bills');
     await expect(accountant.page.getByRole('heading', { level: 1, name: 'Table bills' })).toBeVisible();

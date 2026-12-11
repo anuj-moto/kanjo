@@ -1,4 +1,4 @@
--- Ki Control, app phase 5: the accountant. The bank balance and statement lines against the books (a matched line
+-- Kanjō, app phase 5: the accountant. The bank balance and statement lines against the books (a matched line
 -- clears a supplier payment), supplier statements against their ledgers (a difference waits for the accountant), the
 -- month signed by the accountant and the owner (after which the journal refuses that month), and the frozen export.
 
@@ -49,7 +49,7 @@ create table public.supplier_statements (
   outlet_id uuid not null references public.outlets(id),
   supplier_id uuid not null references public.suppliers(id),
   period_end date not null,
-  balance_kobo bigint not null,                          -- what the supplier says Ki owes
+  balance_kobo bigint not null,                          -- what the supplier says Kanjō owes
   ledger_kobo bigint not null,                           -- what the supplier's ledger said, as of the same day
   note text,
   entered_by uuid not null references public.people(id),
@@ -137,7 +137,7 @@ language plpgsql security definer set search_path = public as $$
 declare book bigint; b bigint;
 begin
   perform public.assert_books_keeper(p_outlet, p_by);
-  if p_as_of > public.business_date_for(public.ki_now()) then raise exception 'the balance can''t be for a day still to come'; end if;
+  if p_as_of > public.business_date_for(public.kanjo_now()) then raise exception 'the balance can''t be for a day still to come'; end if;
   book := public.account_balance(p_outlet, '1020', p_as_of);
   insert into public.bank_balances (outlet_id, as_of, balance_kobo, book_kobo, note, entered_by)
   values (p_outlet, p_as_of, p_balance, book, nullif(btrim(coalesce(p_note, '')), ''), p_by) returning id into b;
@@ -202,7 +202,7 @@ begin
   perform public.assert_books_keeper(p_outlet, p_by);
   select name into sup from public.suppliers where id = p_supplier and outlet_id = p_outlet;
   if sup is null then raise exception 'pick a supplier from this outlet''s list'; end if;
-  if p_period_end > public.business_date_for(public.ki_now()) then raise exception 'the statement can''t end on a day still to come'; end if;
+  if p_period_end > public.business_date_for(public.kanjo_now()) then raise exception 'the statement can''t end on a day still to come'; end if;
   ledger := -public.account_balance(p_outlet, '2000', p_period_end, p_supplier);
   insert into public.supplier_statements (outlet_id, supplier_id, period_end, balance_kobo, ledger_kobo, note, entered_by)
   values (p_outlet, p_supplier, p_period_end, p_balance, ledger, nullif(btrim(coalesce(p_note, '')), ''), p_by) returning id into s;
@@ -223,7 +223,7 @@ begin
   if not found or r.status <> 'open' then raise exception 'this difference is already explained'; end if;
   perform public.assert_books_keeper(r.outlet_id, p_by);
   if length(btrim(coalesce(p_explanation, ''))) < 5 then raise exception 'say what caused the difference'; end if;
-  update public.reconciliation_items set status = 'explained', explanation = btrim(p_explanation), explained_by = p_by, explained_at = public.ki_now() where id = r.id;
+  update public.reconciliation_items set status = 'explained', explanation = btrim(p_explanation), explained_by = p_by, explained_at = public.kanjo_now() where id = r.id;
 end $$;
 
 -- What must be true before a month is signed: it has ended, every day in it is closed, no bill from it waits, and every
@@ -232,7 +232,7 @@ create or replace function public.month_gates(p_outlet uuid, p_month date)
 returns table (key text, ok boolean, detail text)
 language sql stable security definer set search_path = public as $$
   with m as (select p_month as first, (p_month + interval '1 month' - interval '1 day')::date as last)
-  select 'ended', public.business_date_for(public.ki_now()) > m.last, 'The month hasn''t ended' from m
+  select 'ended', public.business_date_for(public.kanjo_now()) > m.last, 'The month hasn''t ended' from m
   union all
   select 'days', not exists (select 1 from public.journal_entries e where e.outlet_id = p_outlet and e.business_date between m.first and m.last
                                 and public.day_accepts_entries(p_outlet, e.business_date)),
@@ -261,7 +261,7 @@ begin
   if owner then
     if c.accountant_signed_at is null then raise exception 'the accountant signs first'; end if;
     if c.owner_signed_at is not null then raise exception 'you have already signed this month'; end if;
-    update public.month_closes set owner_signed_by = p_by, owner_signed_at = public.ki_now() where outlet_id = p_outlet and month = p_month;
+    update public.month_closes set owner_signed_by = p_by, owner_signed_at = public.kanjo_now() where outlet_id = p_outlet and month = p_month;
     perform public.notify(p_outlet, '{accountant,gm}', null, 'month', to_char(p_month, 'FMMonth YYYY') || ' is signed off',
       'The owner signed after the accountant. Only an adjustment in an open month changes it now.', '/reconcile/month?month=' || to_char(p_month, 'YYYY-MM'), p_by);
   else
@@ -269,7 +269,7 @@ begin
     if p_sheet is null or p_sha256 !~ '^[0-9a-f]{64}$' then raise exception 'the month''s sheet is needed to sign'; end if;
     insert into public.report_snapshots (outlet_id, month, kind, content, sha256, created_by)
     values (p_outlet, p_month, 'purchases_sheet', p_sheet, p_sha256, p_by) returning id into snap;
-    update public.month_closes set accountant_signed_by = p_by, accountant_signed_at = public.ki_now(), snapshot_id = snap where outlet_id = p_outlet and month = p_month;
+    update public.month_closes set accountant_signed_by = p_by, accountant_signed_at = public.kanjo_now(), snapshot_id = snap where outlet_id = p_outlet and month = p_month;
     perform public.notify(p_outlet, '{owner}', null, 'month', to_char(p_month, 'FMMonth YYYY') || ' is ready for you to sign',
       'The accountant signed and froze the purchases sheet.', '/reconcile/month?month=' || to_char(p_month, 'YYYY-MM'), p_by);
   end if;

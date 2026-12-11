@@ -1,4 +1,4 @@
-import { type BillLine, type BillRead, type Kobo, matchSupplier, parseBillDate, parseRupees, sum } from '@ki/core';
+import { type BillLine, type BillRead, type Kobo, matchSupplier, parseBillDate, parseRupees, sum } from '@kanjo/core';
 import type { BillFields, ReadField } from './bill';
 
 /** How sure a pre-filled value is: both readings clearly agree, one couldn't read it, it isn't printed, or they differ. */

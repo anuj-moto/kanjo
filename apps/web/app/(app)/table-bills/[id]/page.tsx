@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation';
-import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@ki/core';
+import { PAYMENT_METHOD_LABEL, PAYMENT_METHODS } from '@kanjo/core';
 import { invoice } from '@/server/tables';
 import { canSeeTableBills, requireViewer } from '@/server/session';
-import { clock } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { Notice } from '@/components/ki/notice';
-import { PageHeader, Row } from '@/components/ki/primitives';
-import { tableName } from '@/components/ki/floor/lines';
+import { clock } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { Notice } from '@/components/kanjo/notice';
+import { PageHeader, Row } from '@/components/kanjo/primitives';
+import { tableName } from '@/components/kanjo/floor/lines';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export const metadata = { title: 'GST invoice' };
@@ -48,7 +48,7 @@ export default async function TableBill({ params }: { params: Promise<{ id: stri
       {!biz?.gstin ? <Notice tone="wait" className="mb-4">The business has no GSTIN on file, so this bill can&apos;t serve as a GST invoice until one is added.</Notice> : null}
 
       {/* Without a GSTIN it isn't a tax invoice (as Show bill says): headed "Bill" until the business adds one. */}
-      <article className="rounded-2xl bg-card p-5 shadow-card sm:p-6" aria-label={biz?.gstin ? 'GST invoice' : 'Bill'}>
+      <article className="rounded-2xl bg-card p-5 sm:p-6" aria-label={biz?.gstin ? 'GST invoice' : 'Bill'}>
         <header className="border-b pb-4 text-center">
           <p className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{biz?.gstin ? 'Tax invoice' : 'Bill'}</p>
           <h2 className="mt-1 text-lg font-bold">{biz?.legal_name || biz?.name || ''}</h2>

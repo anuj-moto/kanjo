@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import type { LineStatus, OrderStatus } from '@ki/core';
+import type { LineStatus, OrderStatus } from '@kanjo/core';
 import { env } from '../lib/env';
 import { sign, unsign } from '../lib/signed-cookie';
 import { rpc, select } from './db';
@@ -16,7 +16,7 @@ import { ping } from './live';
 
 // ---------------------------------------------------------------- the phone's device cookie
 
-const GUEST_COOKIE = 'ki_guest';
+const GUEST_COOKIE = 'kanjo_guest';
 // `guest:<device id>`, signed: the prefix keeps it from standing in for the view-as cookie (a bare signed person id).
 const PREFIX = 'guest:';
 const COOKIE = {

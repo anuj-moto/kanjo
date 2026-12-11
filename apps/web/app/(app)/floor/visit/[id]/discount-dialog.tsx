@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { paise } from '@/components/ki/floor/lines';
-import { ReasonDialog } from '@/components/ki/floor/reason-dialog';
-import { MoneyInput } from '@/components/ki/money-input';
+import { paise } from '@/components/kanjo/floor/lines';
+import { ReasonDialog } from '@/components/kanjo/floor/reason-dialog';
+import { MoneyInput } from '@/components/kanjo/money-input';
 import { Label } from '@/components/ui/label';
 import { askDiscount } from '../../actions';
 

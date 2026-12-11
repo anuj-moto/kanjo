@@ -93,7 +93,7 @@ describe('C-A-P checks on a purchase bill', () => {
     const o = checkBill(bill({ mode: 'cash' }), ctx({ cashInTill: inr(5_000) }));
     expect(o.verdict).toBe('owner');
     expect(o.flags).toContain('cash');
-    expect(o.reasons.join(' ')).toMatch(/Paid ₹7,520 in cash, but the till should hold only ₹5,000 before today's cash sales/);
+    expect(o.reasons.join(' ')).toMatch(/Paid ₹7,520 in cash, but the cash counter should hold only ₹5,000 before today's cash sales/);
   });
   it('a cash bill the till can cover, or a credit bill of any size, is not stopped for cash', () => {
     expect(checkBill(bill({ mode: 'cash' }), ctx({ cashInTill: inr(7_520) })).verdict).toBe('post');

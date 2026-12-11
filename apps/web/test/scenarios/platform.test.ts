@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { as, cookieJar, redirectOf, signedOut } from '../support/next';
 import { psql } from '../support/stack';
 import { serviceSelect } from '../support/rest';
@@ -163,7 +163,7 @@ describe('Setting up a business', () => {
 describe('Suspending, reactivating and resetting an owner', () => {
   it('suspending needs a reason; while suspended nobody in the business can sign in or see anything; reactivating lets them back', async () => {
     expect(await ownerSignIn(ownerPhone, ownPin)).toBe('/today');
-    const session = cookieJar().get('ki_session')!;
+    const session = cookieJar().get('kanjo_session')!;
 
     await asPlatform(admin);
     expect(await setStatusAction(businessId, 'suspended', '')).toEqual({ ok: false, message: 'Say why the business is being suspended.' });
@@ -173,7 +173,7 @@ describe('Suspending, reactivating and resetting an owner', () => {
     expect((await businessDetail(businessId))!.business).toMatchObject({ status: 'suspended', suspended_reason: 'Subscription unpaid since October' });
 
     // The session the owner already had sees nothing now, and a new sign-in is refused.
-    signedOut(); cookieJar().set('ki_session', session);
+    signedOut(); cookieJar().set('kanjo_session', session);
     expect(await getViewer()).toMatchObject({ paused: true, outlet: null, outlets: [], roles: [], business: { id: businessId } });
     // Staff ask the owner; the owner is told to contact us (with the support contact when one is set).
     expect(await ownerSignIn(ownerPhone, ownPin)).toEqual({ ok: false, message: `This restaurant’s access is paused. Ask the owner. ${OWNERS_SUPPORT}` });
@@ -184,14 +184,14 @@ describe('Suspending, reactivating and resetting an owner', () => {
 
     await asPlatform(admin);
     expect(await setStatusAction(businessId, 'active', '')).toEqual({ ok: true });
-    signedOut(); cookieJar().set('ki_session', session);
+    signedOut(); cookieJar().set('kanjo_session', session);
     expect(await getViewer()).toMatchObject({ paused: false, business: { id: businessId }, roles: ['owner'] });
     expect(await ownerSignIn(ownerPhone, ownPin)).toBe('/today');
   });
 
   it("a new temporary PIN for the business's owner ends their sessions, and the old PIN no longer works; only that business's owners get one", async () => {
     expect(await ownerSignIn(ownerPhone, ownPin)).toBe('/today');
-    const session = cookieJar().get('ki_session')!;
+    const session = cookieJar().get('kanjo_session')!;
 
     await asPlatform(admin);
     expect(await newOwnerPinAction(businessId, team.people.owner.id)).toEqual({ ok: false, message: 'That person isn’t an owner of this business.' });
@@ -199,7 +199,7 @@ describe('Suspending, reactivating and resetting an owner', () => {
     expect(r).toMatchObject({ ok: true, pin: expect.stringMatching(/^\d{6}$/) });
     if (!r.ok) return;
 
-    signedOut(); cookieJar().set('ki_session', session);
+    signedOut(); cookieJar().set('kanjo_session', session);
     expect(await getViewer()).toBeNull();
     expect(await ownerSignIn(ownerPhone, ownPin)).toEqual({ ok: false, message: 'That phone number or PIN is wrong.' });
     expect(await ownerSignIn(ownerPhone, r.pin)).toBe('/set-pin');
@@ -222,7 +222,7 @@ describe('Who gets into the console', () => {
     expect(await redirectOf(() => setStatusAction(team.business, 'suspended', 'Trying it on'))).toBe('/platform/login');
     expect(await redirectOf(() => newOwnerPinAction(team.business, team.people.owner.id))).toBe('/platform/login');
     // The restaurant session's own signed value, put under the console's cookie name: not a console session.
-    cookieJar().set(PLATFORM_COOKIE, cookieJar().get('ki_session')!);
+    cookieJar().set(PLATFORM_COOKIE, cookieJar().get('kanjo_session')!);
     expect(await currentPlatformAdmin()).toBeNull();
     expect((await serviceSelect<{ status: string }>(`businesses?select=status&id=eq.${team.business}`))[0]!.status).toBe('active');
   });

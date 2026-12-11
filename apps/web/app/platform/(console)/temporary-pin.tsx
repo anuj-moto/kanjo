@@ -22,7 +22,7 @@ export function TemporaryPin({ pin, owner, phone }: { pin: string; owner: string
       </p>
       <p className="mt-4 text-[0.9375rem] text-foreground">Share it with the owner; they choose their own at first sign-in. They sign in with <span className="figures font-semibold whitespace-nowrap">{phone}</span>.</p>
       <p className="mt-1.5 text-sm text-muted-foreground">It’s shown only this once. If it gets lost, give them a new one from the business’s page.</p>
-      <Button type="button" variant="outline" size="sm" className="mt-4 bg-card" onClick={copy}>
+      <Button type="button" variant="outline" size="sm" className="mt-4" onClick={copy}>
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? 'Copied' : 'Copy the PIN'}
       </Button>
     </div>

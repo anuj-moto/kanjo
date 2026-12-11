@@ -8,14 +8,14 @@ inventing a name. Plan: `/Users/anuj/.claude/plans/the-whole-app-seems-cosmic-st
 
 ## Ground rules (every package)
 
-- Work only in `/Users/anuj/Desktop/ki-control/.claude/worktrees/restaurant-operations` (branch `kanjo`), and only in
+- Work only in `/Users/anuj/Desktop/kanjo/.claude/worktrees/restaurant-operations` (branch `kanjo`), and only in
   the files your package owns (table at the end). If you must change a file you do not own, stop and say so in your
   report instead.
 - No `git commit`, `git stash`, branch switches, pushes or `supabase db push`. Leave your changes uncommitted.
 - Do not run the test suites (`npm test`, `npm run test:*`, Playwright, the simulator). Write the tests your package
   owns; they run once at the end of the release. Light checks are allowed and expected:
   - type check: `npx tsc --noEmit -p apps/web/tsconfig.json` (the web app) and/or `npx tsc --noEmit -p packages/core/tsconfig.json`
-  - SQL: `KI_MIGRATIONS_ONLY=1 bash supabase/tests/run-in-docker.sh` (loads every migration into a throwaway Postgres 16)
+  - SQL: `KANJO_MIGRATIONS_ONLY=1 bash supabase/tests/run-in-docker.sh` (loads every migration into a throwaway Postgres 16)
 - Next.js 16 differs from older versions: read the relevant guide in `node_modules/next/dist/docs/` before writing
   Next.js code. Stay Postgres 16 compatible (production is 17).
 - Keep the database wording `the till should` (the app matches it in `apps/web/server/payments.ts`).
@@ -27,12 +27,12 @@ inventing a name. Plan: `/Users/anuj/.claude/plans/the-whole-app-seems-cosmic-st
   `PRODUCT_NAME = 'Kanjō'`, `ASSISTANT_NAME = 'Ask Kanjō'`, `ASSISTANT_SHORT = 'Kanjō'`.
 - `apps/web/lib/brand.ts` (new): re-exports the three, plus
   `UNREACHABLE = 'Could not reach Kanjō. Check the connection and try again.'` (replaces the 28 copies of
-  "Could not reach Ki Control. Check the connection and try again.").
+  "Could not reach Kanjō. Check the connection and try again.").
 - `apps/web/lib/brand.ts` also has the support line (final fix wave): `SUPPORT_LINE` ("contact Kanjō support", plus
   " at <contact>" when `NEXT_PUBLIC_KI_SUPPORT_CONTACT` is set) and `OWNERS_SUPPORT` ("Owners: contact Kanjō
   support…."), used where an owner has to ask the team that runs Kanjō (paused access, Business details, the owner's
   phone or name). `NEXT_PUBLIC_*` values are written into the build, so a change needs a redeploy.
-- Internal identifiers stay: `@ki/*` packages, `ki_*` cookies, `KI_*` env vars, file and folder names.
+- Internal identifiers stay: `@kanjo/*` packages, `kanjo_*` cookies, `KANJO_*` env vars, file and folder names.
 
 ## Money (`packages/core/src/money.ts`)
 
@@ -106,7 +106,7 @@ deleted (A7b).
 
 - `apps/web/server/dates.ts`: `today()` (business date in IST) and `calendarDate()` (IST calendar date);
   the old city-named versions are deleted.
-- `apps/web/components/ki/format.ts`: `clock(d)` (`9:30 pm`: `en-IN`, Asia/Kolkata, 12-hour) and `dayOf(d)`
+- `apps/web/components/kanjo/format.ts`: `clock(d)` (`9:30 pm`: `en-IN`, Asia/Kolkata, 12-hour) and `dayOf(d)`
   (`Mon, 7 Dec`: `en-IN`, Asia/Kolkata); the old city-named versions are deleted.
   `longDate(iso)` formats a business date string the same way (`Mon, 7 Dec`, `en-IN`); use it for dates, `dayOf` for
   instants.
@@ -190,11 +190,9 @@ authenticated; grant execute … to service_role;` unless today they are deliber
 | a label or chip with the previous owner's name | `Owner` |
 | `With` and the previous owner's name | `With the owner` |
 | `Ask` and the previous owner's name | `Ask the owner` |
-| Ask Ki's instructions addressing the previous owner | address the person asking as "you" |
+| Ask Kanjō's instructions addressing the previous owner | address the person asking as "you" |
 | a notice where the owner's real name helps | their display name from the data (e.g. `person_name(p_by)`) |
-| Ki Control | `PRODUCT_NAME` (Kanjō) |
-| Ask Ki | `ASSISTANT_NAME` (Ask Kanjō) |
-| Ki (meaning the app, e.g. "Ki reads the bill") | Kanjō |
+| Ask Kanjō | `ASSISTANT_NAME` (Ask Kanjō) |
 | the previous client's restaurant name | the business's or outlet's own name, or drop it |
 | the previous client's bank (slip, settlement, card clearing) | card (card slip, card settlement, card clearing) |
 | the old currency's name and symbol | rupees, ₹ |
@@ -212,11 +210,11 @@ they are.
 |---|---|
 | A1 India building blocks | `packages/core/src/{money,days,policy,countries,people,brand,index}.ts`, `packages/core/test/{money,days}.test.ts`, `apps/web/lib/{brand,duties}.ts` |
 | A2 Database | `supabase/**` (migrations, seed, tests, demo), `apps/web/test/support/world.ts`, `apps/web/test/sim/week.sim.ts` |
-| A3 App foundation | `apps/web/server/{session,dates,policy,auth,people}.ts`, `apps/web/app/actions.ts`, `apps/web/components/ki/{money.tsx,money-input.tsx,phone-field.tsx,format.ts}` |
+| A3 App foundation | `apps/web/server/{session,dates,policy,auth,people}.ts`, `apps/web/app/actions.ts`, `apps/web/components/kanjo/{money.tsx,money-input.tsx,phone-field.tsx,format.ts}` |
 | A4-S1 | `apps/web/app/(app)/` folders starting a–m |
 | A4-S2 | `apps/web/app/(app)/` folders starting n–z, other files directly in `apps/web/app/(app)/`, and root app files (`apps/web/app/*` except `actions.ts`, `page.tsx`, `login/`, `platform/`, `loading.tsx`, `icon.svg`, `apple-icon.tsx`, `app-icon/`) including `layout.tsx`, `manifest.ts` |
 | A4-S3 | `apps/web/server/**` (except A3's files and `server/platform/`), `apps/web/lib/**` (except `brand.ts`, `duties.ts`, `signed-cookie.ts`) |
-| A4-S4 | `apps/web/components/**` (except A3's files, `components/ki/auth/`, `components/ki/brand.tsx`, `components/ki/wordmark-paths.ts`), `packages/core/src/**` (except A1's files), `packages/reader/src/**` |
-| A5 Platform console and brand | `apps/web/app/platform/**`, `apps/web/server/platform/**`, `apps/web/lib/signed-cookie.ts`, `apps/web/components/ki/auth/**`, `apps/web/components/ki/{brand.tsx,wordmark-paths.ts}`, `apps/web/app/{login/**,page.tsx,loading.tsx,icon.svg,apple-icon.tsx,app-icon/**}`, `apps/web/scripts/bootstrap.mjs` |
+| A4-S4 | `apps/web/components/**` (except A3's files, `components/kanjo/auth/`, `components/kanjo/brand.tsx`, `components/kanjo/wordmark-paths.ts`), `packages/core/src/**` (except A1's files), `packages/reader/src/**` |
+| A5 Platform console and brand | `apps/web/app/platform/**`, `apps/web/server/platform/**`, `apps/web/lib/signed-cookie.ts`, `apps/web/components/kanjo/auth/**`, `apps/web/components/kanjo/{brand.tsx,wordmark-paths.ts}`, `apps/web/app/{login/**,page.tsx,loading.tsx,icon.svg,apple-icon.tsx,app-icon/**}`, `apps/web/scripts/bootstrap.mjs` |
 | A6 Tests | `apps/web/test/**` (except `support/world.ts` and `sim/`), `apps/web/e2e/**`, `packages/core/test/**` (except A1's two files), `packages/reader/test/**` |
 | Me (integration) | this contract, `README.md`, `.github/**`, `package.json` files, and anything unassigned |

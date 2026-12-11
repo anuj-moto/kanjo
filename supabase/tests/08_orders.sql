@@ -36,7 +36,7 @@ create or replace function pg_temp.status(p_order bigint) returns text language 
 create temp table o (name text primary key, id bigint);
 grant all on o to authenticated;
 
-set ki.test_clock = '2026-11-09 20:00+05:30';
+set kanjo.test_clock = '2026-11-09 20:00+05:30';
 
 -- Who may order, and what an order must carry
 select pg_temp.refused($q$select pg_temp.order('aaaaaaaa-0000-0000-0000-000000000004', '2026-11-10')$q$, '%can''t place orders%', 'a receiver without the ordering duty can''t order');
@@ -106,7 +106,7 @@ select pg_temp.is('a standing order is expected on later days',
 select pg_temp.refused($q$select public.set_standing((select id from o where name = 'chef'), 'aaaaaaaa-0000-0000-0000-000000000006', false)$q$,
   '%only the GM or the owner%', 'the chef can''t stop a standing order');
 
-set ki.test_clock = '2026-11-12 09:00+05:30';
+set kanjo.test_clock = '2026-11-12 09:00+05:30';
 select public.set_standing((select id from o where name = 'chef'), 'aaaaaaaa-0000-0000-0000-000000000003', false);
 select pg_temp.is('a stopped standing order is still expected the day it stops, and not after',
   (select public.expected_on(x, '2026-11-12')::text || ',' || public.expected_on(x, '2026-11-13')::text from public.orders x where id = (select id from o where name = 'chef')), 'true,false');
@@ -216,4 +216,4 @@ select pg_temp.sees('the GM sees every order at the outlet', 7,
   $q$select count(*) from public.orders where outlet_id = '22222222-2222-2222-2222-222222222222'$q$);
 commit;
 
-reset ki.test_clock;
+reset kanjo.test_clock;

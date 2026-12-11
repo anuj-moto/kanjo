@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { floorOn, getViewer, has, type Role } from '@/server/session';
 import {
   type ActResult, type CountResult, type FileReading, type ReportInput,
-  approveCash, buildReport, closeDay, countCash, explainCash, explainVoid, payTips, readPosFile, recordBanking, recordSlip, saveReport, settle,
+  approveCash, buildReport, closeDay, countCash, explainCash, explainVoid, payTips, readPosFile, recordBanking, recordSlip, saveReport, settle, settleUpi,
+  splitReport,
 } from '@/server/close';
 
 async function acting(roles: Role[], refused: string): Promise<{ who: { personId: string; outletId: string }; floor: boolean } | { error: string }> {
@@ -37,6 +38,16 @@ export async function buildSalesReport(date: string): Promise<ActResult> {
   return done(await buildReport(r.who, date));
 }
 
+/**
+ * A report saved before the tax split, split before the close: typed (CGST, SGST, VAT, service charge and UPI), or at a
+ * floor outlet taken from the bills (split null).
+ */
+export async function splitSalesReport(date: string, split: { cgst: string; sgst: string; vat: string; service: string; upi: string } | null): Promise<ActResult> {
+  const r = await gm(); if ('error' in r) return { ok: false, message: r.error };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: 'Pick the day again.' };
+  return done(await splitReport(r.who, date, r.floor ? null : split));
+}
+
 export async function readUploadedReport(fd: FormData): Promise<FileReading> {
   const r = await gm(); if ('error' in r) return { ok: false, message: r.error };
   const file = fd.get('file');
@@ -64,7 +75,7 @@ export async function approveCashDifference(date: string): Promise<ActResult> {
 export async function closeTheDay(date: string): Promise<ActResult> {
   const r = await gm(); return 'error' in r ? { ok: false, message: r.error } : done(await closeDay(r.who, date, r.floor));
 }
-/** Tips paid to staff from the till (a floor outlet's GM or owner), with the form's key so a retry is recorded once. */
+/** Tips paid to staff from the cash counter (a floor outlet's GM or owner), with the form's key so a retry is recorded once. */
 export async function payOutTips(amount: string, note: string, key: string): Promise<ActResult> {
   const r = await acting(['gm', 'owner'], 'Only the GM or the owner pays out tips.'); if ('error' in r) return { ok: false, message: r.error };
   if (!r.floor) return { ok: false, message: 'This outlet doesn’t run tables, so it has no tips to pay out.' };
@@ -73,4 +84,9 @@ export async function payOutTips(amount: string, note: string, key: string): Pro
 export async function enterSettlement(date: string, received: string, fees: string, reference: string): Promise<ActResult> {
   const r = await acting(['accountant', 'owner'], 'Only the accountant or the owner enters settlements.');
   return 'error' in r ? { ok: false, message: r.error } : done(await settle(r.who, date, received, fees, reference));
+}
+/** A day's UPI money arriving in the bank, less any fees. */
+export async function enterUpiSettlement(date: string, received: string, fees: string, reference: string): Promise<ActResult> {
+  const r = await acting(['accountant', 'owner'], 'Only the accountant or the owner enters settlements.');
+  return 'error' in r ? { ok: false, message: r.error } : done(await settleUpi(r.who, date, received, fees, reference));
 }

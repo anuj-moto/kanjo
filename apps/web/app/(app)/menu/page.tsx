@@ -1,11 +1,11 @@
 import { ChefHat, CookingPot, UtensilsCrossed } from 'lucide-react';
 import { menuFor, type DishRow } from '@/server/menu';
 import { canManageMenu, requireViewer, today } from '@/server/session';
-import { DietMark } from '@/components/ki/menu/diet-mark';
-import { MoveButtons } from '@/components/ki/menu/move-buttons';
-import { Money } from '@/components/ki/money';
-import { EmptyNote, EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { DietMark } from '@/components/kanjo/menu/diet-mark';
+import { MoveButtons } from '@/components/kanjo/menu/move-buttons';
+import { Money } from '@/components/kanjo/money';
+import { EmptyNote, EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { moveCategoryAction, moveDishAction, moveStationAction } from './actions';
 import { AvailableSwitch, CategoryButton, DishButton, GuestPageForm, StationButton } from './menu-forms';
 
@@ -59,7 +59,7 @@ export default async function MenuPage() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Menu" subtitle="What guests see when they scan the code on their table, and where each dish is prepared." />
+      <PageHeader title="Menu" />
 
       {!m.categories.length ? (
         <EmptyState icon={UtensilsCrossed} title="No dishes yet" action={canEdit ? <CategoryButton /> : undefined}>

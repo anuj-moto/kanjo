@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { hmacSha256Hex } from '../../lib/crypto';
 import { serviceSelect } from './rest';
 import { psql } from './stack';
@@ -61,11 +61,12 @@ const FLOOR_TEAM: typeof TEAM = [
  * `{ salesSource: 'tables' }` makes the outlet run tables, and adds a waiter (the service duty) and a cook (the kitchen
  * duty). Nothing floor-specific is inserted here: the database's own trigger gives a tables outlet its floor settings
  * and its Kitchen and Bar stations. Without the option the outlet takes its sales from another POS, as before.
+ * `{ withoutGm: true }` leaves the GM without a place there (an owner-run outlet): what would wait for the GM waits for the owner.
  */
-export function world(label: string, options?: { salesSource?: 'pos_report' }): World;
+export function world(label: string, options?: { salesSource?: 'pos_report'; withoutGm?: boolean }): World;
 export function world(label: string, options: { salesSource: 'tables' }): FloorWorld;
-export function world(label: string, options?: { salesSource?: SalesSource }): World;
-export function world(label: string, options: { salesSource?: SalesSource } = {}): World {
+export function world(label: string, options?: { salesSource?: SalesSource; withoutGm?: boolean }): World;
+export function world(label: string, options: { salesSource?: SalesSource; withoutGm?: boolean } = {}): World {
   const salesSource: SalesSource = options.salesSource ?? 'pos_report';
   const team = salesSource === 'tables' ? [...TEAM, ...FLOOR_TEAM] : TEAM;
   const outlet = randomUUID();
@@ -81,7 +82,7 @@ export function world(label: string, options: { salesSource?: SalesSource } = {}
     insert into public.people (id, display_name, phone, pin_hash, pin_set_at) values
       ${team.map((t) => `(${q(people[t.key].id)}, ${q(t.name)}, ${q(people[t.key].phone)}, extensions.crypt(${q(people[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
     insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
-      ${team.map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`).join(',\n      ')};
+      ${team.filter((t) => !(options.withoutGm && t.key === 'gm')).map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`).join(',\n      ')};
     insert into public.suppliers (id, outlet_id, name, phone, contact_name, supplies, payment_terms_days) values
       (${q(suppliers.veg)}, ${q(outlet)}, ${q(supplierNames.veg)}, '+919820012301', 'Ramesh', 'Vegetables', 7),
       (${q(suppliers.fish)}, ${q(outlet)}, ${q(supplierNames.fish)}, '+919820012302', 'Sandeep', 'Fish and seafood', 14),
@@ -92,21 +93,21 @@ export function world(label: string, options: { salesSource?: SalesSource } = {}
   return { outlet, business, name, salesSource, people, suppliers, supplierNames };
 }
 
-/** The `ki_session` cookie the app would set for this person, signed the same way as server/session.ts. */
+/** The `kanjo_session` cookie the app would set for this person, signed the same way as server/session.ts. */
 export async function sessionCookie(personId: string): Promise<string> {
   const [p] = await serviceSelect<{ session_version: number }>(`people?select=session_version&id=eq.${personId}`);
   const value = `${personId}:${p?.session_version ?? 1}`;
-  return `${value}.${await hmacSha256Hex(process.env.KI_SESSION_SECRET!, value)}`;
+  return `${value}.${await hmacSha256Hex(process.env.KANJO_SESSION_SECRET!, value)}`;
 }
 
-/** The signed `ki_view_as` cookie the owner's "View as" sets. */
+/** The signed `kanjo_view_as` cookie the owner's "View as" sets. */
 export async function viewAsCookie(personId: string): Promise<string> {
-  return `${personId}.${await hmacSha256Hex(process.env.KI_SESSION_SECRET!, personId)}`;
+  return `${personId}.${await hmacSha256Hex(process.env.KANJO_SESSION_SECRET!, personId)}`;
 }
 
 /** Runs SQL at a fixed moment on the database clock, for setting up a past day; the clock is back to real time after. */
 export function atClock(moment: string, sql: string): string {
-  return psql(`set ki.test_clock = ${q(moment)};\n${sql}\nreset ki.test_clock;`);
+  return psql(`set kanjo.test_clock = ${q(moment)};\n${sql}\nreset kanjo.test_clock;`);
 }
 
 export const sqlText = q;

@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import { History, UserRound } from 'lucide-react';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { PRODUCT_NAME } from '@/lib/brand';
-import { clock, plainName } from '@/components/ki/format';
-import { Notice } from '@/components/ki/notice';
-import { EmptyNote, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { clock, plainName } from '@/components/kanjo/format';
+import { Notice } from '@/components/kanjo/notice';
+import { EmptyNote, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { businessDetail } from '@/server/platform/businesses';
 import { GST_RATES, REQUIRED_NUMBER, SAMPLE_GSTIN, STATES, phoneText } from '@/server/platform/rules';
 import { requirePlatformAdmin } from '@/server/platform/session';
@@ -90,7 +90,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
       </Section>
 
       <Section title="Settings">
-        <div className="rounded-2xl bg-card p-4 shadow-card sm:p-6">
+        <div className="rounded-2xl bg-card p-4 sm:p-6">
           <SettingsForm businessId={b.id} states={states} sampleGstin={SAMPLE_GSTIN} requiredNumbers={REQUIRED_NUMBER}
             rates={GST_RATES.map((r) => ({ value: String(r.bp), label: r.label, note: r.note }))}
             initial={{

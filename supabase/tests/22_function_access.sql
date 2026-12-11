@@ -27,7 +27,11 @@ end $$;
 -- When the app calls a new function, add it here. The floor's (Kanjō M2): the menu, tables and guest page (save_*,
 -- set_dish_available, replace_table_token), the guest's and the staff's night (guest_view to take_payment and reopen_bill,
 -- withdraw_discount, bill_totals, till_counted, floor_approvers for Today), the close from the bills (build_tables_report, tables_day_summary, pay_out_tips) and the
--- console's sales-source switch (platform_set_outlet_setting).
+-- console's sales-source switch (platform_set_outlet_setting). Money out (Phase 2): approvers, submit_staff_spend, forward_cost, repay_staff,
+-- owed_to_staff and complete_request. Money in (Phase 3): record_settlement, record_platform_payout, set_platform_terms,
+-- match_money_in, money_to_arrive and platform_days. Reports (Phase 4): record_stock_count, record_bill_gst,
+-- set_gst_input_credit, set_tally_ledgers, record_daily_summary, summary_emailed, account_balances and account_lines.
+-- The day lock: set_day_lock and lock_business_day.
 do $$
 declare f text; missing text[] := '{}';
 begin
@@ -43,6 +47,7 @@ begin
     'public.add_supplier(uuid, uuid, text, text, text, text, integer)',
     'public.apply_advance(bigint, bigint, uuid, bigint, jsonb)',
     'public.approve_cash(uuid, date, uuid)',
+    'public.approvers(uuid)',
     'public.ask_for_bill(text, uuid)',
     'public.bill_totals(uuid)',
     'public.bootstrap_platform_admin(text, text, text)',
@@ -52,7 +57,9 @@ begin
     'public.change_pin(uuid, text, text)',
     'public.close_business_day(uuid, date, uuid, jsonb, jsonb, jsonb)',
     'public.close_request(bigint, uuid, text)',
+    'public.complete_request(bigint, uuid, bigint, text, text, jsonb, text, jsonb)',
     'public.create_business(uuid, text, jsonb, text, text, text, text)',
+    'public.day_void_list(uuid, date)', 'public.propose_tax_reclass(uuid, uuid, jsonb)',
     'public.decide_adjustment(bigint, uuid, boolean, text)',
     'public.decide_cost(bigint, uuid, boolean, text, text, jsonb)',
     'public.decide_discount(bigint, uuid, boolean, text)',
@@ -67,6 +74,7 @@ begin
     'public.explain_void(bigint, uuid, text)',
     'public.fix_bill(bigint, uuid, jsonb, jsonb, jsonb, text, text[], text, text, jsonb)',
     'public.floor_approvers(uuid)',
+    'public.forward_cost(bigint, uuid, text)',
     'public.guest_view(text, uuid)',
     'public.ledger_by_day(uuid, date, date)',
     'public.log_sign_in(uuid, text)',
@@ -75,6 +83,7 @@ begin
     'public.match_statement_line(bigint, bigint, uuid)',
     'public.month_gates(uuid, date)',
     'public.note_statement_line(bigint, uuid, text)',
+    'public.owed_to_staff(uuid)',
     'public.pay_advance(uuid, uuid, text, uuid, text, text, bigint, jsonb, jsonb, text)',
     'public.pay_bills(uuid, uuid, text, uuid, text, text, jsonb, jsonb, jsonb, text)',
     'public.pay_out_tips(uuid, uuid, date, bigint, text, uuid)',
@@ -101,6 +110,7 @@ begin
     'public.record_supplier_statement(uuid, uuid, uuid, date, bigint, text)',
     'public.remove_alias(bigint, uuid)',
     'public.reopen_bill(uuid, uuid, text)',
+    'public.repay_staff(bigint, uuid, text, jsonb)',
     'public.replace_table_token(uuid, uuid)',
     'public.request_discount(uuid, uuid, bigint, bigint, text)',
     'public.request_void(bigint, uuid, text)',
@@ -136,7 +146,9 @@ begin
     'public.submit_order(uuid, uuid, uuid, date, jsonb, bigint, text)',
     'public.submit_request(uuid, uuid, text, text, text, bigint, date)',
     'public.submit_settlement(uuid, date, uuid, bigint, bigint, text, jsonb)',
+    'public.submit_staff_spend(uuid, uuid, text, bigint, text, text, date, jsonb, text, jsonb)',
     'public.submit_typed_bill(uuid, uuid, text, jsonb, jsonb, jsonb, text, text[], text, text, text[])',
+    'public.submit_upi_settlement(uuid, date, uuid, bigint, bigint, text, jsonb)', 'public.split_pos_report(uuid, date, uuid, jsonb)',
     'public.switch_off(uuid, uuid, uuid, text)',
     'public.switch_on(uuid, uuid, uuid, text)',
     'public.tables_day_summary(uuid, date)',
@@ -144,12 +156,28 @@ begin
     'public.till_counted(uuid, date)',
     'public.till_now(uuid)',
     'public.unlock_business_day(uuid, date, uuid, text)',
+    'public.set_day_lock(uuid, uuid, boolean, time without time zone)',
+    'public.lock_business_day(uuid, date, uuid)',
     'public.update_business_settings(uuid, uuid, jsonb)',
     'public.update_person(uuid, uuid, text, text, text)',
     'public.update_supplier(uuid, uuid, text, text, text, integer)',
     'public.use_pos_email(bigint, uuid)',
     'public.verify_chain(uuid)',
-    'public.withdraw_discount(bigint, uuid)'
+    'public.withdraw_discount(bigint, uuid)',
+    'public.record_settlement(uuid, uuid, text, date, text, bigint, bigint, bigint, jsonb, text, jsonb)',
+    'public.record_platform_payout(uuid, uuid, text, jsonb, jsonb, text, jsonb)',
+    'public.set_platform_terms(uuid, uuid, text, integer, date, text)',
+    'public.match_money_in(bigint, text, bigint, uuid)',
+    'public.money_to_arrive(uuid)',
+    'public.platform_days(uuid, text)',
+    'public.record_stock_count(uuid, uuid, date, boolean, bigint, text, jsonb)',
+    'public.record_bill_gst(uuid, uuid, bigint, text, bigint, bigint, bigint, bigint, jsonb)',
+    'public.set_gst_input_credit(uuid, uuid, boolean)',
+    'public.set_tally_ledgers(uuid, uuid, text, jsonb)',
+    'public.record_daily_summary(uuid, date, text, text, jsonb)',
+    'public.summary_emailed(bigint)',
+    'public.account_balances(uuid, date)',
+    'public.account_lines(uuid, text, date, date)'
   ] loop
     if to_regprocedure(f) is null then
       raise warning 'MISSING  %: the app calls it, but no function has these arguments', f;
@@ -157,5 +185,5 @@ begin
     end if;
   end loop;
   if array_length(missing, 1) > 0 then raise exception 'functions the app calls are missing or changed: %', array_to_string(missing, ', '); end if;
-  raise notice 'PASS  all 118 functions the app calls exist with the arguments it sends';
+  raise notice 'PASS  all 132 functions the app calls exist with the arguments it sends';
 end $$;

@@ -1,12 +1,12 @@
 import { G, Line, Path, Rect, Svg, Text as SvgText } from '@react-pdf/renderer';
-import { compactRupees } from '@ki/core';
+import { compactRupees } from '@kanjo/core';
 
 // The PDF's charts, drawn with react-pdf's own shapes: the same figures and colours as the screen, one axis each,
 // a quiet grid, the scale's top and zero labelled, the first and last periods named.
 
 export const PDF_COLOURS = ['#178a5c', '#2a78d6', '#eda100', '#e87ba4', '#6250d6'] as const; // as on screen, in order
 const W = 495, H = 150, LEFT = 46, BOTTOM = 18, TOP = 8;
-const MUTED = '#5f6168', GRID = '#e6e6e9';
+const MUTED = '#5c5f66', GRID = '#e4e4e7';
 
 const compact = (kobo: number) => compactRupees(kobo);
 

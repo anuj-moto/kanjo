@@ -1,6 +1,6 @@
 import { headers as requestHeaders } from 'next/headers';
 import { encode } from 'uqr';
-import type { PaymentMethod } from '@ki/core';
+import type { PaymentMethod } from '@kanjo/core';
 import { rpc, select } from './db';
 import { ping } from './live';
 import { managing, refusal, reorder } from './menu';
@@ -24,9 +24,9 @@ export async function tableCodes(v: Viewer): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.token]));
 }
 
-/** The app's address: KI_APP_URL when set, else the address this request came to. */
+/** The app's address: KANJO_APP_URL when set, else the address this request came to. */
 export async function appOrigin(): Promise<string> {
-  const set = process.env.KI_APP_URL?.trim().replace(/\/+$/, '');
+  const set = process.env.KANJO_APP_URL?.trim().replace(/\/+$/, '');
   if (set) return set;
   const h = await requestHeaders();
   const host = (h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000').split(',')[0]!.trim();

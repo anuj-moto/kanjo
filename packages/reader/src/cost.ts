@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import * as z from 'zod/v4';
-import { COST_HEADS, type CostHead } from '@ki/core';
+import { COST_HEADS, type CostHead } from '@kanjo/core';
 import { ReaderError, readEffort, readerClient, textModel } from './config';
 
 // cost_classify: which cost head a line like "diesel 4800 bank" belongs to. Claude only proposes the head; code reads

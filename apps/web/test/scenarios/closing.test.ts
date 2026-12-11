@@ -3,7 +3,7 @@ import { as } from '../support/next';
 import { atClock, sqlText, world, type World } from '../support/world';
 import { plusDays, told, today } from '../support/views';
 import { readerOffInThisFile, receiveBill } from '../support/bills';
-import { approveCashDifference, closeTheDay, enterSettlement, giveVoidReason, readUploadedReport, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
+import { approveCashDifference, closeTheDay, enterSettlement, enterUpiSettlement, giveVoidReason, readUploadedReport, saveBanking, saveCashNote, saveCount, saveSalesReport, saveSlip } from '@/app/(app)/close/actions';
 import { unlockTheDay } from '@/app/(app)/today/actions';
 import { placeOrders } from '@/app/(app)/orders/actions';
 import { closeState, type ReportInput } from '@/server/close';
@@ -22,10 +22,11 @@ import { calendarDate } from '@/server/dates';
 readerOffInThisFile();
 
 const day = () => today();
-// A day at an Indian restaurant: gross ₹1,65,000 includes ₹7,700 of GST; guests paid ₹1,61,700 after ₹3,300 of discounts.
+// A day at an Indian restaurant: gross ₹1,65,000 includes ₹7,700 of GST (₹3,850 each of CGST and SGST); guests paid
+// ₹1,61,700 after ₹3,300 of discounts, ₹50,000 of it by UPI and ₹28,000 by bank transfer.
 const REPORT: ReportInput = {
-  source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', taxes: '7,700', covers: '142', bills: '58',
-  card: '52,200', cash: '31,500', transfer: '78,000', guestCredit: '', voids: [{ item: 'Butter chicken', amount: '450' }],
+  source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', cgst: '3,850', sgst: '3,850', vat: '', service: '', covers: '142', bills: '58',
+  card: '52,200', cash: '31,500', upi: '50,000', transfer: '28,000', guestCredit: '', voids: [{ item: 'Butter chicken', amount: '450' }],
 };
 async function enterReport(w: World, input: ReportInput = REPORT, file?: File) {
   await as(w.people.gm);
@@ -40,7 +41,7 @@ const gates = async (w: World) => Object.fromEntries((await closeState(w.people.
 async function readyToCount(w: World) {
   expect(await enterReport(w)).toMatchObject({ ok: true });
   const [v] = (await closeState(w.people.gm.id, w.outlet, day())).voids;
-  expect(await giveVoidReason(v!.id, 'Guest sent it back, cold')).toMatchObject({ ok: true });
+  expect(await giveVoidReason(v!.ref, 'Guest sent it back, cold')).toMatchObject({ ok: true });
   expect(await saveSlip(day(), '52,200')).toMatchObject({ ok: true });
   expect(await saveBanking(day(), '20,000', 'HDFC-DEP-0042')).toMatchObject({ ok: true });
 }
@@ -63,11 +64,16 @@ describe('Closing the day', () => {
     expect(posted.map((e) => e.entry_type)).toEqual(expect.arrayContaining(['sales', 'banking']));
     expect(posted.some((e) => e.entry_type === 'cash_count')).toBe(false); // nothing over or short
     const sales = posted.find((e) => e.entry_type === 'sales')!;
-    // Gross ₹1,65,000 includes ₹7,700 of GST, which isn't the restaurant's income; discounts are shown apart.
+    // Gross ₹1,65,000 includes ₹7,700 of GST, which isn't the restaurant's income: CGST and SGST each to their own
+    // account. Discounts are shown apart. UPI waits in UPI clearing until it settles; bank transfers are in the bank.
     const line = (code: string) => sales.journal_lines.find((l) => l.account_code === code);
     expect(line('4000')?.credit_kobo).toBe(15_730_000);
-    expect(line('2300')?.credit_kobo).toBe(770_000);
+    expect(line('2310')?.credit_kobo).toBe(385_000);
+    expect(line('2320')?.credit_kobo).toBe(385_000);
+    expect(line('2300')).toBeUndefined();
     expect(line('4900')?.debit_kobo).toBe(330_000);
+    expect(line('1015')?.debit_kobo).toBe(5_000_000);
+    expect(line('1020')?.debit_kobo).toBe(2_800_000);
     expect(await told(w, 'owner', /closed/i)).toBe(true);
     expect(await told(w, 'accountant', /closed/i)).toBe(true);
     expect((await closeState(w.people.owner.id, w.outlet, day())).close).toMatchObject({ clean: true });
@@ -78,11 +84,19 @@ describe('Closing the day', () => {
     expect((await saveSlip(day(), '52,000')).ok).toBe(false);
     expect((await closeTheDay(day())).ok).toBe(false);
 
-    // The bank settles the card sales: received plus fees must equal them, then the day is final.
+    // The bank settles the card sales: received plus fees must equal them. The day waits for its UPI, then is final.
     await as(w.people.accountant);
     expect(await enterSettlement(day(), '51,000', '500', 'HDFC-SET-1')).toEqual({ ok: false, message: 'Received plus fees must equal the day’s card sales.' });
     expect(await enterSettlement(day(), '51,678', '522', 'HDFC-SET-1')).toMatchObject({ ok: true });
+    expect((await dayStatus({ personId: w.people.accountant.id }, w.outlet, day())).state).not.toBe('final');
+    expect(await enterUpiSettlement(day(), '50,001', '', 'UPI-1')).toEqual({ ok: false, message: 'Received plus fees must equal the day’s UPI sales.' });
+    expect(await enterUpiSettlement(day(), '50,000', '', 'UPI-1')).toMatchObject({ ok: true });
     expect((await dayStatus({ personId: w.people.accountant.id }, w.outlet, day())).state).toBe('final');
+    expect(await enterUpiSettlement(day(), '50,000', '', 'UPI-1')).toMatchObject({ ok: false });
+    // UPI clearing is empty again: what the day's UPI sales put in, the settlement took out to the bank.
+    const after = await trialBalance({ personId: w.people.accountant.id }, w.outlet);
+    const upiClearing = after.find((r) => r.account_code === '1015');
+    expect((upiClearing?.debit_kobo ?? 0) - (upiClearing?.credit_kobo ?? 0)).toBe(0);
   });
 
   it('a count short by ₹500 or less needs no note: the day closes and the difference is booked', async () => {
@@ -129,8 +143,8 @@ describe('Closing the day', () => {
     await as(w.people.owner);
     const o = await placeOrders({ forDate: day(), requestId: null, note: '', groups: [{ supplierId: w.suppliers.fish, items: [{ item: 'Pomfret (kg)', qty: '4' }] }] });
     expect(o.kind).toBe('sent');
-    // Card, cash and UPI come to ₹1,51,700, not the ₹1,61,700 billed after discounts.
-    expect(await enterReport(w, { ...REPORT, transfer: '68,000', voids: [] })).toMatchObject({ ok: true });
+    // Card, cash, UPI and bank transfers come to ₹1,51,700, not the ₹1,61,700 billed after discounts.
+    expect(await enterReport(w, { ...REPORT, transfer: '18,000', voids: [] })).toMatchObject({ ok: true });
     await saveSlip(day(), '51,700');
     await countShort(w, 0);
     expect(await gates(w)).toMatchObject({ exceptions: false, deliveries: false, split: false, slip: false });
@@ -143,7 +157,7 @@ describe('Closing the day', () => {
     expect(await enterReport(w, { ...REPORT, gross: '1,57,300', cash: '31,501' })).toMatchObject({ ok: true });
     const s = await closeState(w.people.gm.id, w.outlet, day());
     expect(s.report).toMatchObject({ gross_read: 'before_tax', round_off_kobo: 100, gross_kobo: 16_500_100 });
-    expect(await giveVoidReason(s.voids[0]!.id, 'Guest sent it back, cold')).toMatchObject({ ok: true });
+    expect(await giveVoidReason(s.voids[0]!.ref, 'Guest sent it back, cold')).toMatchObject({ ok: true });
     expect(await saveSlip(day(), '52,200')).toMatchObject({ ok: true });
     expect(await countShort(w, 0)).toMatchObject({ ok: true, difference: 0 });
     expect(Object.values(await gates(w)).every(Boolean)).toBe(true);
@@ -151,7 +165,8 @@ describe('Closing the day', () => {
     const sales = (await entries({ personId: w.people.accountant.id }, w.outlet, { date: day() })).find((e) => e.entry_type === 'sales')!;
     const line = (code: string) => sales.journal_lines.find((l) => l.account_code === code);
     expect(line('4000')?.credit_kobo).toBe(15_730_100);
-    expect(line('2300')?.credit_kobo).toBe(770_000);
+    expect(line('2310')?.credit_kobo).toBe(385_000);
+    expect(line('2320')?.credit_kobo).toBe(385_000);
     expect(line('1000')?.debit_kobo).toBe(3_150_100);
   });
 
@@ -194,7 +209,7 @@ describe('Closing the day', () => {
     await as(w.people.gm);
     const fd = new FormData();
     fd.set('date', day()); fd.set('emailId', String(e.id));
-    fd.set('input', JSON.stringify({ ...REPORT, source: 'email', raw: e.raw_text, taxes: '', voids: [] }));
+    fd.set('input', JSON.stringify({ ...REPORT, source: 'email', raw: e.raw_text, cgst: '', sgst: '', voids: [] }));
     expect(await saveSalesReport(fd)).toMatchObject({ ok: true });
     expect((await closeState(w.people.gm.id, w.outlet, day())).report).toMatchObject({ source: 'email', gross_kobo: 16_500_000 });
     expect(await emailedReport(w.people.gm.id, w.outlet, day())).toBeNull();

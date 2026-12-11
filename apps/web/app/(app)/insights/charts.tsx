@@ -1,6 +1,6 @@
 'use client';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
-import { compactRupees, formatRupees } from '@ki/core';
+import { compactRupees, formatRupees } from '@kanjo/core';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 
 // The owner's charts. One axis each, never two; thin lines, rounded bar ends, a quiet grid, a tooltip on every mark.
@@ -166,20 +166,21 @@ export function BalanceChart({ rows }: { rows: { short: string; label: string; c
 }
 
 /** Today's 14-day sparkline: no axes, one line, a tooltip. */
-export function Sparkline({ rows }: { rows: { short: string; netSales: number }[] }) {
-  const config = { netSales: { label: 'Net sales', color: 'var(--chart-1)' } } satisfies ChartConfig;
+export function Sparkline({ rows, gilt }: { rows: { short: string; netSales: number }[]; /** On the cover: the line in the cover's one metal, not a chart colour. */ gilt?: boolean }) {
+  const config = { netSales: { label: 'Net sales', color: gilt ? 'var(--gilt)' : 'var(--chart-1)' } } satisfies ChartConfig;
+  const fill = gilt ? 'fill-spark-gilt' : 'fill-spark';
   const data = rows.map((r) => ({ ...r, label: r.short, netSales: rupees(r.netSales) }));
   return (
     <ChartContainer config={config} className="aspect-auto h-14 w-full">
       <AreaChart data={data} margin={{ left: 2, right: 2, top: 4, bottom: 2 }}>
         <defs>
-          <linearGradient id="fill-spark" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="var(--color-netSales)" stopOpacity={0.25} />
             <stop offset="95%" stopColor="var(--color-netSales)" stopOpacity={0.02} />
           </linearGradient>
         </defs>
         <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator labelFormatter={labelOf} formatter={(v) => <><span className="text-muted-foreground">Net sales</span><span className="figures ml-auto font-semibold">{moneyTip(v)}</span></>} />} />
-        <Area isAnimationActive={false} dataKey="netSales" type="monotone" stroke="var(--color-netSales)" strokeWidth={2} fill="url(#fill-spark)" dot={false} />
+        <Area isAnimationActive={false} dataKey="netSales" type="monotone" stroke="var(--color-netSales)" strokeWidth={gilt ? 1.5 : 2} fill={`url(#${fill})`} dot={false} />
       </AreaChart>
     </ChartContainer>
   );

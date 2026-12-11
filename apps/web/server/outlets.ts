@@ -1,4 +1,4 @@
-import { countryOf, readPhone } from '@ki/core';
+import { countryOf, readPhone } from '@kanjo/core';
 import { DbError, rpc, select } from './db';
 
 // The owner's outlets: adding another restaurant or branch, and each outlet's details (what kind of place, where it is, how

@@ -3,22 +3,23 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, Camera, CircleCheck, Landmark, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { kobo } from '@/components/ki/bill/lines';
+import { kobo } from '@/components/kanjo/bill/lines';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { newKey, shrinkPhoto } from '../receive/_flow/photo';
 import { changeDueDate, paySupplier } from './actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
-import { SuccessMark } from '@/components/ki/success-mark';
-import { Money } from '@/components/ki/money';
-import { TillNote } from '@/components/ki/till-note';
+import { SuccessMark } from '@/components/kanjo/success-mark';
+import { Money } from '@/components/kanjo/money';
+import { TillNote } from '@/components/kanjo/till-note';
+import { DateField } from '@/components/kanjo/date-field';
 
 export interface OpenBill { documentId: number; invoiceNo: string | null; outstanding: number; dueLabel: string }
 const rupees = (k: number) => formatRupees(k).replace('₹', '');
@@ -92,8 +93,8 @@ export function PayButton({ supplierId, supplierName, bills, focus }: { supplier
               <fieldset>
                 <legend className="mb-2 font-semibold">How was it paid?</legend>
                 <ToggleGroup type="single" spacing={2} value={method} onValueChange={(m) => { if (m) { setMethod(m as 'bank' | 'cash'); if (m === 'bank') setTill(null); } }} className="flex w-full">
-                  <ToggleGroupItem value="bank" className="h-12 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"><Landmark aria-hidden />Bank transfer</ToggleGroupItem>
-                  <ToggleGroupItem value="cash" className="h-12 flex-1 rounded-xl border bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"><Wallet aria-hidden />Cash</ToggleGroupItem>
+                  <ToggleGroupItem value="bank" className="h-12 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"><Landmark aria-hidden />Bank transfer</ToggleGroupItem>
+                  <ToggleGroupItem value="cash" className="h-12 flex-1 rounded-2xl bg-card data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"><Wallet aria-hidden />Cash</ToggleGroupItem>
                 </ToggleGroup>
               </fieldset>
               <div>
@@ -102,7 +103,7 @@ export function PayButton({ supplierId, supplierName, bills, focus }: { supplier
               </div>
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed bg-card px-4 py-3.5 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50">
                 <input type="file" accept="image/*" className="sr-only" aria-label="Attach the payment screenshot" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-foreground">{proof ? <CircleCheck aria-hidden className="size-5" /> : <Camera aria-hidden className="size-5" />}</span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">{proof ? <CircleCheck aria-hidden className="size-5" /> : <Camera aria-hidden className="size-5" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{proof ? 'Screenshot attached' : 'Attach the transfer screenshot'}</span>
                   <span className="block truncate text-sm text-muted-foreground">{proof ? proof.name : 'Optional. Without it, the payment is cleared by hand.'}</span>
@@ -134,7 +135,7 @@ function PaidView({ supplierName, paid, onDone }: { supplierName: string; paid: 
     <div className="mx-auto w-full max-w-lg">
       <ResponsiveDialogHeader className="items-center pt-6 text-center">
         <SuccessMark />
-        <ResponsiveDialogTitle className="mt-3 text-[1.5rem] font-bold">Payment sent</ResponsiveDialogTitle>
+        <ResponsiveDialogTitle className="mt-3 text-[1.75rem]">Payment sent</ResponsiveDialogTitle>
         <ResponsiveDialogDescription className="sr-only">{formatRupees(paid.total)} paid to {supplierName}.</ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
@@ -167,7 +168,7 @@ export function DueDateButton({ documentId, current, min, label }: { documentId:
   });
   return (
     <>
-      <Button size="sm" variant="outline" className="bg-card" onClick={() => { setDue(current ?? ''); setNote(''); setProblem(null); setOpen(true); }}><CalendarClock aria-hidden />Due date</Button>
+      <Button size="sm" variant="outline" onClick={() => { setDue(current ?? ''); setNote(''); setProblem(null); setOpen(true); }}><CalendarClock aria-hidden />Due date</Button>
       <ResponsiveDialog open={open} onOpenChange={setOpen} repositionInputs={false}>
         <ResponsiveDialogContent>
           <div className="mx-auto w-full max-w-lg">
@@ -175,7 +176,7 @@ export function DueDateButton({ documentId, current, min, label }: { documentId:
             <div className="space-y-4 px-5">
               <div>
                 <Label htmlFor="due-date" className="font-semibold">Due on</Label>
-                <Input id="due-date" type="date" min={min} className="mt-2" value={due} onChange={(e) => setDue(e.target.value)} />
+                <DateField id="due-date" min={min} className="mt-2" value={due} onChange={setDue} />
               </div>
               <div>
                 <Label htmlFor="due-note" className="font-semibold">Note (optional)</Label>

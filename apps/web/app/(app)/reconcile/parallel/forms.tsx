@@ -3,18 +3,18 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleCheck, FlaskConical, PenLine, Scale, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatRupees } from '@ki/core';
+import { formatRupees } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { Status } from '@/components/ki/status';
+import { Status } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ReplayResult } from '@/server/parallel';
 import { compareSheet, explainParallelDay, replaySheetNow, signParallelRun } from './actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { ConfirmButton } from '@/components/ki/confirm-button';
+import { ConfirmButton } from '@/components/kanjo/confirm-button';
 
 const area = 'mt-2 font-mono';
 const n = (k: number | null) => (k === null ? 'n/a' : formatRupees(k));
@@ -45,7 +45,7 @@ export function SheetPaste({ month }: { month: string }) {
     setReplay(r); setProblems(r.problems);
   });
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="space-y-3 rounded-2xl bg-card p-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
         <div className="sm:w-56"><Label htmlFor="par-month" className="font-semibold">Month</Label><Input id="par-month" type="month" className="mt-2" value={m} onChange={(e) => setM(e.target.value)} /></div>
         <p className="text-sm text-muted-foreground sm:pb-2">The old sheet, as CSV: DAY, DESCRIPTION, AMOUNT, REMARKS.</p>
@@ -54,11 +54,11 @@ export function SheetPaste({ month }: { month: string }) {
         placeholder={'DAY,DESCRIPTION,AMOUNT,REMARKS\n26/10/2026,Fresh Farm Vegetables INV-4471,"86,500",\n...\n,TOTAL CREDIT,"2,74,900",\n,TOTAL CASH,"42,300",\n,TOTAL PURCHASE,"3,17,200",'} />
       <div className="grid gap-2 sm:grid-cols-2">
         <Button disabled={busy || !csv.trim()} onClick={compare}>{busy ? <Spinner aria-hidden /> : <Scale aria-hidden />}Compare with the books</Button>
-        <Button variant="outline" className="bg-card" disabled={busy || !csv.trim()} onClick={run}><FlaskConical aria-hidden />Replay (nothing saved)</Button>
+        <Button variant="outline" disabled={busy || !csv.trim()} onClick={run}><FlaskConical aria-hidden />Replay (nothing saved)</Button>
       </div>
       {error ? <Notice tone="stop">{error}</Notice> : null}
       {problems.length ? (
-        <ul className="space-y-1 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+        <ul className="space-y-1 rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">
           {problems.map((p) => <li key={p} className="flex gap-2"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{p}</li>)}
         </ul>
       ) : null}

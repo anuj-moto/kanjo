@@ -1,10 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { insert, select } from '@/server/db';
-import { askEnabled, askKi, claudeTurn, type AskEvent } from '@/server/ask/run';
+import { askEnabled, askKanjo, claudeTurn, type AskEvent } from '@/server/ask/run';
 import { PROMPT_VERSION } from '@/server/ask/prompt';
 import { getViewer, has, ownedOutlets, today } from '@/server/session';
-import { plainName } from '@/components/ki/format';
+import { plainName } from '@/components/kanjo/format';
 import { ASSISTANT_NAME, PRODUCT_NAME } from '@/lib/brand';
 
 export const runtime = 'nodejs';
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
     async start(c) {
       const emit = (e: AskEvent) => { try { c.enqueue(enc.encode(`${JSON.stringify(e)}\n`)); } catch { /* the reader has gone */ } };
       try {
-        await askKi({
+        await askKanjo({
           ctx: { me: v.signedIn.id, outlet, outlets, today: today(), business: v.business?.name }, name: plainName(v.signedIn.display_name),
           history, question, turn: claudeTurn, emit, signal: stop.signal,
         });

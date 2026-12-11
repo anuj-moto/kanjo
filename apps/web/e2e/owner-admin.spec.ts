@@ -1,6 +1,6 @@
 import { test, expect, signIn, toast } from './fixtures';
 import type { Page } from '@playwright/test';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { world, type World } from '../test/support/world';
 import { plain } from '../test/support/names';
 
@@ -16,9 +16,9 @@ const phone = `9022${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
 
 async function signInWithPin(page: Page, type: string, pin: string) {
   await page.context().clearCookies();
-  await page.context().addCookies([{ name: 'ki_welcomed', value: '1', url: 'http://localhost:3210' }]);
+  await page.context().addCookies([{ name: 'kanjo_welcomed', value: '1', url: 'http://localhost:3210' }]);
   await page.goto('/login');
-  await page.evaluate(() => localStorage.removeItem('ki-last-phone'));
+  await page.evaluate(() => localStorage.removeItem('kanjo-last-phone'));
   await page.reload();
   await page.getByRole('radio', { name: type }).click();
   await page.getByLabel('Phone number').fill(phone);

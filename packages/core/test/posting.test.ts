@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertBalanced, cashCount, cost, inr, opening, payment, purchase, reversal, salesDay, settlement, sum, kobo } from '../src';
+import { assertBalanced, cashCount, cost, inr, opening, overEstimate, payment, purchase, reversal, salesDay, settlement, staffRepayment, sum, kobo, DEFAULT_POLICY } from '../src';
 
 const B = { outletId: 'outlet-1', businessDate: '2026-10-26' };
 const net = (lines: { debit: number; credit: number }[]) => lines.reduce((t, l) => t + l.debit - l.credit, 0);
@@ -91,5 +91,20 @@ describe('posting rules', () => {
     expect(() => assertBalanced({ ...base, lines: [{ account: '1000', debit: inr(1), credit: inr(1) }, { account: '6800', debit: inr(1), credit: 0 as never }] })).toThrow(/not both/);
     expect(() => assertBalanced({ ...base, lines: [{ account: '2000', debit: inr(1), credit: 0 as never }, { account: '1020', debit: 0 as never, credit: inr(1) }] })).toThrow(/needs a supplier/);
     expect(() => cost({ ...B, idempotencyKey: 'k', head: '6100', what: 'Generator diesel', amount: inr(0), paidBy: 'bank' })).toThrow(/more than zero/);
+  });
+  it('a spend from someone\'s own pocket is owed to staff, and paying it back clears what is owed', () => {
+    const spent = cost({ ...B, idempotencyKey: 'cost:9', head: '6800', what: 'Cleaning cloths', amount: inr(640), paidBy: 'staff' });
+    expect(spent.lines).toEqual([{ account: '6800', debit: inr(640), credit: 0 }, { account: '2210', debit: 0, credit: inr(640) }]);
+    const back = staffRepayment({ ...B, idempotencyKey: 'repay:9', what: 'Cleaning cloths', person: 'Ravi', amount: inr(640), paidFrom: 'cash' });
+    expect(back.type).toBe('payment');
+    expect(back.lines).toEqual([{ account: '2210', debit: inr(640), credit: 0 }, { account: '1000', debit: 0, credit: inr(640) }]);
+    expect(staffRepayment({ ...B, idempotencyKey: 'r', what: 'x', person: 'Ravi', amount: inr(1), paidFrom: 'bank' }).lines[1]!.account).toBe('1020');
+    expect(() => staffRepayment({ ...B, idempotencyKey: 'r', what: 'x', person: 'Ravi', amount: inr(0), paidFrom: 'cash' })).toThrow(/more than zero/);
+  });
+  it('the major amount starts at 5,000 rupees, and an actual more than 20% over its estimate goes to the owner', () => {
+    expect(DEFAULT_POLICY.majorAmount).toBe(inr(5_000));
+    expect(overEstimate(inr(1_200), inr(1_000))).toBe(false);
+    expect(overEstimate(kobo(inr(1_200) + 1), inr(1_000))).toBe(true);
+    expect(overEstimate(inr(9_000), null)).toBe(false);
   });
 });

@@ -35,9 +35,9 @@ vi.mock('next/server', async (original) => ({
 /** Acts as this person from now on: their signed session cookie, optionally an outlet picked and someone viewed as. */
 export async function as(person: Person, o: { outlet?: string; viewAs?: Person } = {}) {
   state.jar.clear();
-  state.jar.set('ki_session', await sessionCookie(person.id));
-  if (o.outlet) state.jar.set('ki_outlet', o.outlet);
-  if (o.viewAs) state.jar.set('ki_view_as', await viewAsCookie(o.viewAs.id));
+  state.jar.set('kanjo_session', await sessionCookie(person.id));
+  if (o.outlet) state.jar.set('kanjo_outlet', o.outlet);
+  if (o.viewAs) state.jar.set('kanjo_view_as', await viewAsCookie(o.viewAs.id));
 }
 
 export function signedOut() { state.jar.clear(); }

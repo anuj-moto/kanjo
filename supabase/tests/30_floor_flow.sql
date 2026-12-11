@@ -35,7 +35,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2026-12-20 13:00+05:30';
+set kanjo.test_clock = '2026-12-20 13:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 create temp table ids (k text primary key, id uuid, words text);
 create function pg_temp.id(p_key text) returns uuid language sql stable as $$ select id from ids where k = p_key $$;
@@ -296,14 +296,14 @@ select pg_temp.is('the same phone, its order waiting at Fort Town, orders at Fin
   (select status from public.table_orders where id = pg_temp.oid('o_elsewhere')), 'waiting');
 select public.cancel_guest_order(pg_temp.tok('a_floor2', '1'), pg_temp.id('phone1'), pg_temp.oid('o_elsewhere'));
 savepoint thirteen_hours_on;
-set ki.test_clock = '2026-12-21 02:00+05:30';
+set kanjo.test_clock = '2026-12-21 02:00+05:30';
 insert into answers values ('o_later', public.place_guest_order(pg_temp.tok('a_floor', '5'), pg_temp.id('phone1'), null,
   jsonb_build_array(pg_temp.item('soda', 1)), null, null));
 select pg_temp.is('and 13 hours on, with that first order still waiting, it orders at Fort Town again',
   (select status from public.table_orders where id = pg_temp.oid('o_later')) || ' ' || (select status from public.table_orders where id = pg_temp.oid('o1')),
   'waiting waiting');
 rollback to savepoint thirteen_hours_on;
-set ki.test_clock = '2026-12-20 13:00+05:30';
+set kanjo.test_clock = '2026-12-20 13:00+05:30';
 select public.place_guest_order(pg_temp.tok('a_floor', '2'), pg_temp.id('phone' || n), null, jsonb_build_array(pg_temp.item('soda', 1)), null, null) from generate_series(3, 5) n;
 select pg_temp.refused($q$select public.place_guest_order(pg_temp.tok('a_floor', '2'), pg_temp.id('phone6'), null, jsonb_build_array(pg_temp.item('soda', 1)), null, null)$q$,
   'orders from this table are already waiting for the waiter: please wait a moment', 'three orders not yet on a visit wait at a table at most');
@@ -327,7 +327,7 @@ insert into answers values ('o_net', public.place_guest_order(pg_temp.tok('a_flo
 select pg_temp.is('the same connection still orders at another outlet (a carrier''s shared address is many people)',
   (select status || ' ' || host(ip) from public.table_orders where id = pg_temp.oid('o_net')), 'waiting 198.51.100.9');
 select public.cancel_guest_order(pg_temp.tok('a_floor2', '1'), pg_temp.id('net11'), pg_temp.oid('o_net'));
-set ki.test_clock = '2026-12-20 14:05+05:30';
+set kanjo.test_clock = '2026-12-20 14:05+05:30';
 select pg_temp.churn('3', 'phone7', null, 1);
 select pg_temp.churn('4', 'phone14', '198.51.100.9', 1);
 select pg_temp.is('an hour later, the phone and the connection order again',
@@ -458,7 +458,7 @@ select pg_temp.is('a joined phone asks for the bill: the visit says so and the s
   ((select words from ids where k = 'asked_at') is not null)::text || ' '
   || (pg_temp.r('bill1')->'pings' = jsonb_build_array(pg_temp.floor_ch('a_floor'), pg_temp.visit_ch(pg_temp.id('v1'))))::text || ' '
   || (pg_temp.view('phone2', 'a_floor', '1')->>'bill_asked'), 'true true true');
-set ki.test_clock = '2026-12-20 14:06+05:30';
+set kanjo.test_clock = '2026-12-20 14:06+05:30';
 select pg_temp.is('asking again keeps the first time and answers the same pings',
   (public.ask_for_bill(pg_temp.tok('a_floor', '1'), pg_temp.id('phone2')) = pg_temp.r('bill1'))::text || ' '
   || ((select bill_asked_at::text from public.visits where id = pg_temp.id('v1')) = (select words from ids where k = 'asked_at'))::text, 'true true');
@@ -512,13 +512,13 @@ select pg_temp.is('the guest page shows the countdown: when it started and when 
   (select string_agg(concat_ws(' ', l->>'status', (l->>'started_at')::timestamptz = '2026-12-20 14:06+05:30', (l->>'due_at')::timestamptz = '2026-12-20 14:21+05:30', l->>'prep_minutes'), ',' order by n)
      from jsonb_array_elements(pg_temp.view('phone1', 'a_floor', '1')->'orders'->0->'lines') with ordinality x(l, n)),
   'preparing t t 15,preparing t t 15,ready 0');
-set ki.test_clock = '2026-12-20 14:10+05:30';
+set kanjo.test_clock = '2026-12-20 14:10+05:30';
 select pg_temp.is('starting it again changes nothing',
   (public.start_ticket(pg_temp.tk('tk1'), pg_temp.id('a_gm')) = pg_temp.r('start1'))::text || ' '
   || (select (started_at = '2026-12-20 14:06+05:30' and started_by = pg_temp.id('a_cook'))::text from public.station_tickets where id = pg_temp.tk('tk1')), 'true true');
 select pg_temp.refused_by($q$select public.ready_ticket(pg_temp.tk('tk1'), %L)$q$,
   array['stranger', 'b_owner', 'a_waiter', 'a_acct'], 'only the owner, the GM or the kitchen marks tickets ready', 'ready_ticket refuses');
-set ki.test_clock = '2026-12-20 14:20+05:30';
+set kanjo.test_clock = '2026-12-20 14:20+05:30';
 insert into answers values ('ready1', public.ready_ticket(pg_temp.tk('tk1'), pg_temp.id('a_cook')));
 select pg_temp.is('the cook marks it ready: the ticket and its dishes are ready, and the screens and phones are pinged',
   (select concat_ws(' ', status, ready_by = pg_temp.id('a_cook'), ready_at = '2026-12-20 14:20+05:30') from public.station_tickets where id = pg_temp.tk('tk1')) || ' | '
@@ -615,7 +615,7 @@ select pg_temp.is('the waiter serves what is left of the ticket, the paneer not 
   || (select count(*) filter (where served_by = pg_temp.id('a_waiter') and served_at = '2026-12-20 14:20+05:30') from public.table_order_lines where order_id = pg_temp.oid('o1')) || ' | '
   || (pg_temp.r('serve1')->'pings' = pg_temp.r('start1')->'pings')::text,
   'Paneer Tikka:voided:kitchen/served,Paneer Tikka:served:kitchen/served,Mineral Water:voided:- | 1 | true');
-set ki.test_clock = '2026-12-20 14:25+05:30';
+set kanjo.test_clock = '2026-12-20 14:25+05:30';
 select pg_temp.is('serving it again changes nothing',
   (public.serve_lines(array[pg_temp.line(pg_temp.oid('o1'), 2)], pg_temp.id('a_gm')) = pg_temp.r('serve1'))::text || ' '
   || (select count(*) from public.table_order_lines where order_id = pg_temp.oid('o1') and served_at = '2026-12-20 14:20+05:30'), 'true 1');
@@ -673,14 +673,14 @@ select pg_temp.is('cancelling one of a ticket''s two dishes leaves the ticket ne
 -- is done (else the ticket would vanish from every screen). Made by hand and rolled back.
 savepoint tawa;
 insert into ids values ('tawa', (public.save_station(pg_temp.id('a_floor'), pg_temp.id('a_owner'), null, 'Tawa', 'kitchen', 9, true)->>'id')::uuid, null);
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.station_tickets (outlet_id, order_id, station_id) values (pg_temp.id('a_floor'), pg_temp.oid('s5'), pg_temp.id('tawa'));
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 select pg_temp.refused($q$select public.save_station(pg_temp.id('a_floor'), pg_temp.id('a_owner'), pg_temp.id('tawa'), 'Tawa', 'kitchen', 9, false)$q$,
   'this station still has tickets to finish: finish them first', 'a station with a ticket still to finish can''t be switched off');
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 update public.station_tickets set status = 'served' where station_id = pg_temp.id('tawa');
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 select public.save_station(pg_temp.id('a_floor'), pg_temp.id('a_owner'), pg_temp.id('tawa'), 'Tawa', 'kitchen', 9, false);
 select pg_temp.is('once its tickets are done, it can', (select active::text from public.stations where id = pg_temp.id('tawa')), 'false');
 rollback to savepoint tawa;
@@ -744,7 +744,7 @@ select pg_temp.refused_by($q$select public.withdraw_discount((pg_temp.r('disc_w'
   'withdraw_discount refuses anyone but the person who asked');
 insert into answers values ('wd', public.withdraw_discount((pg_temp.r('disc_w')->>'discount_id')::bigint, pg_temp.id('a_waiter')));
 select pg_temp.is('the waiter withdraws it: kept as refused, by the waiter, when, as withdrawn; the staff screens are pinged; withdrawing again changes nothing',
-  (select concat_ws(' ', status, decided_by = pg_temp.id('a_waiter'), decided_at = public.ki_now(), note) from public.bill_discounts
+  (select concat_ws(' ', status, decided_by = pg_temp.id('a_waiter'), decided_at = public.kanjo_now(), note) from public.bill_discounts
     where id = (pg_temp.r('disc_w')->>'discount_id')::bigint) || ' | '
   || (pg_temp.r('wd')->'pings' = jsonb_build_array(pg_temp.floor_ch('a_floor')))::text || ' '
   || (public.withdraw_discount((pg_temp.r('disc_w')->>'discount_id')::bigint, pg_temp.id('a_waiter')) = pg_temp.r('wd'))::text,
@@ -877,12 +877,12 @@ select pg_temp.refused_by($q$select public.reopen_bill(pg_temp.id('v6'), %L, 'Wr
 select pg_temp.refused($q$select public.reopen_bill(pg_temp.id('v6'), pg_temp.id('a_gm'), 'no')$q$, 'give a reason of 3 to 200 characters', 'a reopen needs a reason');
 select pg_temp.refused($q$select public.reopen_bill(pg_temp.id('v5'), pg_temp.id('a_gm'), 'Wrong split')$q$, 'this bill isn''t paid yet', 'an open bill isn''t reopened');
 savepoint counted;
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.day_closes (outlet_id, business_date, counted_kobo, counted_by, counted_at)
-values (pg_temp.id('a_floor'), '2026-12-20', 0, pg_temp.id('a_gm'), public.ki_now());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('a_floor'), '2026-12-20', 0, pg_temp.id('a_gm'), public.kanjo_now());
+select set_config('kanjo.writer', '', true);
 select pg_temp.refused($q$select public.reopen_bill(pg_temp.id('v6'), pg_temp.id('a_gm'), 'Wrong split')$q$,
-  'that day''s till is counted: the bill can''t be reopened', 'once that day''s till is counted, the bill stays paid');
+  'that day''s cash counter is counted: the bill can''t be reopened', 'once that day''s till is counted, the bill stays paid');
 rollback to savepoint counted;
 insert into answers values ('reopen6', public.reopen_bill(pg_temp.id('v6'), pg_temp.id('a_gm'), ' Wrong  split '));
 select pg_temp.is('the GM reopens it: open again, reopened once, totals and rates cleared, its invoice number kept; the screens and phones are pinged',
@@ -960,10 +960,10 @@ select public.start_ticket(pg_temp.tk('ft_tk'), pg_temp.id('a_owner'));
 select public.ready_ticket(pg_temp.tk('ft_tk'), pg_temp.id('a_owner'));
 select public.serve_lines(array(select id from public.table_order_lines where order_id = pg_temp.oid('ft_s')), pg_temp.id('a_owner'));
 -- A void and a discount that wait, made by hand as a waiter's would be (the owner's own are approved at once), then refused.
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.line_voids (line_id, visit_id, requested_by, reason) values (pg_temp.line(pg_temp.oid('ft_s'), 2), pg_temp.id('vft'), pg_temp.id('a_owner'), 'Waits');
 insert into public.bill_discounts (visit_id, amount_kobo, reason, requested_by) values (pg_temp.id('vft'), 100, 'Waits', pg_temp.id('a_owner'));
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 insert into ids values ('ft_void2', null, (select max(id)::text from public.line_voids where visit_id = pg_temp.id('vft'))),
   ('ft_disc', null, (select max(id)::text from public.bill_discounts where visit_id = pg_temp.id('vft')));
 select public.decide_void(pg_temp.tk('ft_void2'), pg_temp.id('a_owner'), false, null);
@@ -975,18 +975,18 @@ select pg_temp.refused($q$select public.platform_set_outlet_setting(pg_temp.id('
   'this outlet''s day of Sun 20 Dec isn''t closed; close it first', 'an outlet whose day of paid bills isn''t closed can''t change its sales source');
 select pg_temp.is('it still runs tables', (select sales_source from public.outlets where id = pg_temp.id('a_floor2')), 'tables');
 -- Its day closed (as close_business_day leaves it, by hand here), the switch goes through.
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.day_closes (outlet_id, business_date, counted_kobo, counted_by, counted_at, closed_by, closed_at)
-values (pg_temp.id('a_floor2'), '2026-12-20', 0, pg_temp.id('a_owner'), public.ki_now(), pg_temp.id('a_owner'), public.ki_now());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('a_floor2'), '2026-12-20', 0, pg_temp.id('a_owner'), public.kanjo_now(), pg_temp.id('a_owner'), public.kanjo_now());
+select set_config('kanjo.writer', '', true);
 select public.platform_set_outlet_setting(pg_temp.id('admin'), pg_temp.id('a_floor2'), 'sales_source', 'pos_report');
 -- The other way too: on the POS report, a counted day that isn't closed keeps it there; setting what it already is
 -- changes nothing and is never refused.
 savepoint pos_day;
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.day_closes (outlet_id, business_date, counted_kobo, counted_by, counted_at)
-values (pg_temp.id('a_floor2'), '2026-12-21', 0, pg_temp.id('a_owner'), public.ki_now());
-select set_config('ki.writer', '', true);
+values (pg_temp.id('a_floor2'), '2026-12-21', 0, pg_temp.id('a_owner'), public.kanjo_now());
+select set_config('kanjo.writer', '', true);
 select pg_temp.refused($q$select public.platform_set_outlet_setting(pg_temp.id('admin'), pg_temp.id('a_floor2'), 'sales_source', 'tables')$q$,
   'this outlet''s day of Mon 21 Dec isn''t closed; close it first', 'nor can a POS outlet with a counted day not closed start running tables');
 select public.platform_set_outlet_setting(pg_temp.id('admin'), pg_temp.id('a_floor2'), 'sales_source', 'pos_report');
@@ -1041,5 +1041,5 @@ select pg_temp.refused($q$select public.start_ticket(pg_temp.ticket(pg_temp.oid(
   'only the owner, the GM or the kitchen starts tickets', 'nor its cook');
 rollback to savepoint suspended;
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

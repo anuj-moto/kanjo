@@ -5,10 +5,10 @@ import { CircleCheck, PackageX, Repeat, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from 'cn';
 import { UNREACHABLE } from '@/lib/brand';
-import { Money } from '@/components/ki/money';
-import { StatusBadge } from '@/components/ki/status';
+import { Money } from '@/components/kanjo/money';
+import { StatusBadge } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Label } from '@/components/ui/label';
 import { didntCome } from '../../orders/actions';
 import type { ExpectedItem } from './state';
@@ -52,9 +52,9 @@ export function ExpectedToday({ expected, selected, readOnly, onSelect }: {
           const on = selected === e.orderId;
           const done = e.status !== 'expected';
           return (
-            <li key={e.orderId} className={cn('rounded-xl border bg-card p-3.5 transition-colors', on && 'border-primary ring-1 ring-primary', done && 'bg-card/70')}>
+            <li key={e.orderId} className={cn('rounded-2xl bg-card p-3.5 transition-colors', on && 'border-primary ring-1 ring-primary', done && 'bg-card/70')}>
               <div className="flex items-start gap-3">
-                <span className={cn('grid size-10 shrink-0 place-items-center rounded-full', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
+                <span className={cn('grid size-10 shrink-0 place-items-center rounded-md', on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>
                   {on ? <CircleCheck aria-hidden className="size-5" /> : <Truck aria-hidden className="size-5" />}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -71,11 +71,11 @@ export function ExpectedToday({ expected, selected, readOnly, onSelect }: {
               </div>
               {!done ? (
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button type="button" variant={on ? 'outline' : 'default'} className={on ? 'bg-card' : undefined} aria-pressed={on}
+                  <Button type="button" variant={on ? 'outline' : 'default'} aria-pressed={on}
                     onClick={() => onSelect(on ? null : e)}>
                     {on ? 'Not this one' : 'Receive this'}
                   </Button>
-                  <Button type="button" variant="outline" className="bg-card text-destructive hover:bg-danger-soft" disabled={readOnly}
+                  <Button type="button" variant="outline" className="text-destructive hover:bg-danger-soft" disabled={readOnly}
                     onClick={() => { setMissing(e); setNote(''); setProblem(null); }}>
                     <PackageX aria-hidden />Didn&apos;t come
                   </Button>

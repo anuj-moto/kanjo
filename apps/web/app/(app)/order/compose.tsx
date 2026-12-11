@@ -4,18 +4,18 @@ import { unstable_rethrow } from 'next/navigation';
 import { CircleCheck, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { UNREACHABLE } from '@/lib/brand';
-import { ItemsEditor, blankItem, estimate, itemIssue, usedItems, type ItemRow } from '@/components/ki/orders/items-editor';
-import { Money } from '@/components/ki/money';
-import { StatusBadge } from '@/components/ki/status';
+import { ItemsEditor, blankItem, estimate, itemIssue, usedItems, type ItemRow } from '@/components/kanjo/orders/items-editor';
+import { Money } from '@/components/kanjo/money';
+import { StatusBadge } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { SendResult } from '@/server/orders';
 import { placeOrders, splitOrder } from '../orders/actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { Combobox } from '@/components/ki/combobox';
+import { Combobox } from '@/components/kanjo/combobox';
 
 interface Group { id: number; supplierId: string; printed: string; rows: ItemRow[] }
 type Sent = Extract<SendResult, { kind: 'sent' }>['orders'];
@@ -77,9 +77,9 @@ export function Compose({ suppliers, prices, days, readerOn, sendsTo, readOnly }
   if (sent) {
     const where = sent.every((o) => o.status === 'approved') ? 'Approved, marked as your own order.' : sent.every((o) => o.status === 'escalated') ? 'The owner approves it before it goes to the supplier.' : 'The GM approves it before it goes to the supplier.';
     return (
-      <div className="rounded-xl border bg-card p-5">
-        <span className="grid size-12 place-items-center rounded-full bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
-        <h2 className="mt-3 text-xl font-bold tracking-tight">{sent.length === 1 ? 'Order sent' : `${sent.length} orders sent`}</h2>
+      <div className="rounded-2xl bg-card p-5">
+        <span className="grid size-12 place-items-center rounded-md bg-success-soft text-success"><CircleCheck aria-hidden className="size-6" /></span>
+        <h2 className="mt-3 font-title text-lg font-semibold">{sent.length === 1 ? 'Order sent' : `${sent.length} orders sent`}</h2>
         <p className="mt-1 text-muted-foreground">{where}</p>
         <ul className="mt-4 divide-y rounded-xl border">
           {sent.map((o) => (
@@ -97,7 +97,7 @@ export function Compose({ suppliers, prices, days, readerOn, sendsTo, readOnly }
     );
   }
 
-  const dayItem = 'h-auto flex-1 flex-col items-start gap-0.5 rounded-xl border bg-card px-3 py-3 text-left hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary';
+  const dayItem = 'h-auto flex-1 flex-col items-start gap-0.5 rounded-2xl bg-card px-3 py-3 text-left hover:bg-muted/50 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:ring-1 data-[state=on]:ring-primary';
   return (
     <div className="space-y-6">
       <fieldset>
@@ -132,7 +132,7 @@ export function Compose({ suppliers, prices, days, readerOn, sendsTo, readOnly }
           const name = suppliers.find((s) => s.id === g.supplierId)?.name ?? `Supplier ${gi + 1}`;
           const est = estimate(g.rows, prices[g.supplierId] ?? {});
           return (
-            <div key={g.id} className="rounded-xl border bg-card p-4">
+            <div key={g.id} className="rounded-2xl bg-card p-5">
               <div className="flex items-center gap-2">
                 <Combobox aria-label={`Supplier ${gi + 1}`} value={g.supplierId} onValueChange={(supplierId) => patch(g.id, { supplierId })}
                   placeholder="Pick the supplier" title="Supplier" searchPlaceholder="Find a supplier" emptyText="No supplier by that name." options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
@@ -155,7 +155,7 @@ export function Compose({ suppliers, prices, days, readerOn, sendsTo, readOnly }
             </div>
           );
         })}
-        <Button type="button" variant="outline" size="lg" className="w-full bg-card" onClick={() => setGroups((gs) => [...gs, newGroup()])}>
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setGroups((gs) => [...gs, newGroup()])}>
           <Plus aria-hidden />Add another supplier
         </Button>
       </div>

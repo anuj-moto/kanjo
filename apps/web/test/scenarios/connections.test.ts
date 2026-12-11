@@ -96,7 +96,7 @@ describe('The daily check and the check page', () => {
 
   it('the connection-check address needs the admin token, then reports the database and Claude', async () => {
     expect((await check(new Request('http://localhost:3000/api/check?token=wrong'))).status).toBe(401);
-    const r = await check(new Request(`http://localhost:3000/api/check?token=${env.KI_ADMIN_TOKEN}`));
+    const r = await check(new Request(`http://localhost:3000/api/check?token=${env.KANJO_ADMIN_TOKEN}`));
     expect(await r.json()).toEqual({ database: 'ok', claude: CLAUDE_CONNECTED });
   });
 });

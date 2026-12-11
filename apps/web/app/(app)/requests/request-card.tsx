@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { longDate } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { StatusBadge, type Tone } from '@/components/ki/status';
+import { longDate } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { StatusBadge, type Tone } from '@/components/kanjo/status';
 import { KIND_LABEL, type RequestRow } from '@/server/requests';
 
 export const REQUEST_STATUS: Record<RequestRow['status'], { tone: Tone; label: string }> = {
@@ -16,7 +16,7 @@ export const REQUEST_STATUS: Record<RequestRow['status'], { tone: Tone; label: s
 export function RequestCard({ r, by, mine }: { r: RequestRow; by?: string; mine?: boolean }) {
   const s = REQUEST_STATUS[r.status];
   return (
-    <Link href={`/requests/${r.id}`} className="flex gap-3 rounded-xl border bg-card p-3.5 transition-colors hover:border-foreground/20 hover:bg-accent/40">
+    <Link href={`/requests/${r.id}`} className="flex gap-3 rounded-2xl bg-card p-3.5 transition-colors hover:border-foreground/20 hover:bg-accent/40">
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-semibold">{r.title}</span>

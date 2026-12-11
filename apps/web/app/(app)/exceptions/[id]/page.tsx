@@ -1,19 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { formatRupees, moneyParts } from '@ki/core';
-import { toBillRead } from '@ki/reader';
+import { formatRupees, moneyParts } from '@kanjo/core';
+import { toBillRead } from '@kanjo/reader';
 import { personNames } from '@/server/books';
 import { select } from '@/server/db';
 import { exceptionDetail } from '@/server/exceptions';
 import { currentLines, orderTotal, type OrderRow } from '@/server/orders';
 import { canResolve, has, requireViewer } from '@/server/session';
-import { ChecksList } from '@/components/ki/checks-list';
-import { EvidenceImage } from '@/components/ki/evidence-image';
-import { kindLabel } from '@/components/ki/exception-kind';
-import { clock, dayOf, longDate, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { ChecksList } from '@/components/kanjo/checks-list';
+import { EvidenceImage } from '@/components/kanjo/evidence-image';
+import { kindLabel } from '@/components/kanjo/exception-kind';
+import { clock, dayOf, longDate, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { ResolvePanel } from './resolve-panel';
 
 const qtyText = (milli: number) => String(milli / 1000);

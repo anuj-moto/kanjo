@@ -1,10 +1,10 @@
 /** @type {import('next').NextConfig} */
 export default {
-  transpilePackages: ['@ki/core', '@ki/reader'], // the ledger engine and the bill reader ship as TypeScript source
+  transpilePackages: ['@kanjo/core', '@kanjo/reader'], // the ledger engine and the bill reader ship as TypeScript source
   // Run as is on the server: the PDF reader for uploaded POS reports, and the Excel and PDF writers for the owner's
   // exports.
   serverExternalPackages: ['unpdf', 'exceljs', '@react-pdf/renderer'],
-  // The PDF exports are set in Inter, which has the rupee sign (₹) Geist lacks; its files ship with the export route.
+  // The PDF exports are set in Inter, the app's own face; its files ship with the export route.
   outputFileTracingIncludes: { '/insights/export': ['./server/reports/fonts/*.ttf'] },
   devIndicators: false, // the floating badge sat over the tab bar; build and runtime errors still show
   // Safety headers for the live app: never framed by another site, no type guessing, camera only for this app.

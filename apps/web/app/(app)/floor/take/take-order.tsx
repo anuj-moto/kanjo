@@ -6,15 +6,15 @@ import { toast } from 'sonner';
 import { cn } from 'cn';
 import { UNREACHABLE } from '@/lib/brand';
 import type { Take, TakeTable } from '@/server/floor';
-import { FloorAlerts } from '@/components/ki/floor/alerts';
-import { floorAlertItems, newKey, plural, tableName } from '@/components/ki/floor/lines';
-import { DietMark } from '@/components/ki/menu/diet-mark';
-import { Stepper } from '@/components/ki/floor/stepper';
-import { useFeed, type LiveConfig } from '@/components/ki/floor/use-feed';
-import { Money } from '@/components/ki/money';
-import { Notice } from '@/components/ki/notice';
-import { EmptyNote, PageHeader, Section } from '@/components/ki/primitives';
-import { StickyActions } from '@/components/ki/sticky-actions';
+import { FloorAlerts } from '@/components/kanjo/floor/alerts';
+import { floorAlertItems, newKey, plural, tableName } from '@/components/kanjo/floor/lines';
+import { DietMark } from '@/components/kanjo/menu/diet-mark';
+import { Stepper } from '@/components/kanjo/floor/stepper';
+import { useFeed, type LiveConfig } from '@/components/kanjo/floor/use-feed';
+import { Money } from '@/components/kanjo/money';
+import { Notice } from '@/components/kanjo/notice';
+import { EmptyNote, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StickyActions } from '@/components/kanjo/sticky-actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -88,14 +88,14 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
   if (!table) {
     return (
       <div>
-        <PageHeader wide back={{ href: '/floor', label: 'Floor' }} title="Take an order" subtitle="Choose the table." />
+        <PageHeader wide back={{ href: '/floor', label: 'Floor' }} title="Take an order" />
         {bell}
         {data.tables.length ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {data.tables.map((t) => (
               <li key={t.id}>
                 <button type="button" onClick={() => choose(t.id)}
-                  className="flex min-h-24 w-full flex-col items-start justify-between rounded-2xl border bg-card p-4 text-left shadow-card transition-colors hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
+                  className="flex min-h-24 w-full flex-col items-start justify-between rounded-2xl bg-card p-5 text-left transition-colors hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
                   <span className="text-2xl font-bold tracking-[-0.02em]">{t.label}</span>
                   <span className="text-sm text-muted-foreground">{tableNote(t)}</span>
                 </button>
@@ -112,13 +112,13 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
   return (
     <div>
       <PageHeader wide back={{ href: '/floor', label: 'Floor' }} title={tableName(table.label)} subtitle={tableNote(table)}
-        action={<Button variant="outline" className="bg-card" onClick={() => choose(null)}>Change table</Button>} />
+        action={<Button variant="outline" onClick={() => choose(null)}>Change table</Button>} />
       {bell}
 
       {data.readOnly ? <Notice tone="quiet" className="mb-6">You are viewing as someone else, so nothing can be sent.</Notice> : null}
 
       {needsCovers ? (
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4">
           <div>
             <Label htmlFor="take-covers" className="text-base font-semibold">How many guests</Label>
             <p className="text-sm text-muted-foreground">This order opens the table’s bill.</p>
@@ -131,7 +131,7 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
         <nav aria-label="Menu sections" className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
           <div className="inline-flex min-w-max gap-2">
             {shown.map((c) => (
-              <a key={c.id} href={`#cat-${c.id}`} className="inline-flex h-11 items-center rounded-full border bg-card px-4 text-[0.9375rem] font-semibold whitespace-nowrap hover:bg-accent">{c.name}</a>
+              <a key={c.id} href={`#cat-${c.id}`} className="inline-flex h-11 items-center rounded-md border bg-card px-4 text-[0.9375rem] font-semibold whitespace-nowrap hover:bg-accent">{c.name}</a>
             ))}
           </div>
         </nav>
@@ -140,7 +140,7 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
       {shown.length ? shown.map((c) => (
         <Section key={c.id} title={c.name} className="scroll-mt-24">
           <span id={`cat-${c.id}`} className="block scroll-mt-28" aria-hidden />
-          <ul className="divide-y rounded-2xl bg-card shadow-card">
+          <ul className="divide-y rounded-2xl bg-card">
             {c.dishes.map((d) => {
               const p = picks[d.id];
               const qty = p?.qty ?? 0;
@@ -161,7 +161,7 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
                     ) : !d.available ? (
                       <span className="shrink-0 text-sm font-semibold text-destructive">Sold out</span>
                     ) : (
-                      <Button variant="outline" className="shrink-0 bg-card" disabled={data.readOnly} onClick={() => setPick(d.id, { qty: 1, name: d.name })} aria-label={`Add ${d.name}`}>
+                      <Button variant="outline" className="shrink-0" disabled={data.readOnly} onClick={() => setPick(d.id, { qty: 1, name: d.name })} aria-label={`Add ${d.name}`}>
                         <Plus aria-hidden />Add
                       </Button>
                     )}
@@ -197,7 +197,7 @@ export function TakeOrder({ initial, config, channels, initialTable }: { initial
             {blocked.map((b) => (
               <li key={b.id} className="flex items-center justify-between gap-3">
                 <span>{b.name}: {b.why} since you chose it.</span>
-                <Button variant="outline" size="sm" className="shrink-0 bg-card text-foreground" onClick={() => takeOff(b.id)} aria-label={`Take ${b.name} off the order`}>
+                <Button variant="outline" size="sm" className="shrink-0 text-foreground" onClick={() => takeOff(b.id)} aria-label={`Take ${b.name} off the order`}>
                   Take off
                 </Button>
               </li>

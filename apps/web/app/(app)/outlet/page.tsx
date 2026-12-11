@@ -1,22 +1,26 @@
 import { notFound } from 'next/navigation';
 import { ExternalLink } from 'lucide-react';
 import { KIND_LABEL, mapsLink, type OutletKind } from '@/lib/outlets';
-import { prettyPhone } from '@ki/core';
+import { prettyPhone } from '@kanjo/core';
 import { PRODUCT_NAME, SUPPORT_LINE } from '@/lib/brand';
 import { businessDetails, outletDetails } from '@/server/outlets';
 import { has, requireViewer } from '@/server/session';
 import { Card } from '@/components/ui/card';
-import { ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
+import { ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { lockTimeLabel } from '@kanjo/core';
+import { dayLock } from '@/server/books';
 import { OutletDetailsForm } from './details-form';
+import { DayLockForm } from './lock-form';
 
 export const metadata = { title: 'Outlet details' };
 
 /** The outlet on screen: what kind of place, where it is, how to reach it, hours, seats, FSSAI licence number and the name on its POS report. The owner edits it. */
 export default async function OutletDetails() {
   const v = await requireViewer((v) => has(v, 'owner', 'gm', 'accountant'));
-  const [d, business] = await Promise.all([outletDetails(v.person.id, v.outlet.id), businessDetails(v.person.id, v.outlet.businessId)]);
+  const [d, business, lock] = await Promise.all([outletDetails(v.person.id, v.outlet.id), businessDetails(v.person.id, v.outlet.businessId), dayLock(v.outlet.id)]);
   if (!d) notFound();
   const canEdit = has(v, 'owner') && !v.readOnly;
+  const canSetLock = has(v, 'owner', 'gm') && !v.readOnly;
   const map = mapsLink(d.address, d.city);
   const none = <span className="text-muted-foreground">Not given</span>;
   const inbox = process.env.POSTMARK_INBOUND_ADDRESS?.trim() || null;
@@ -28,7 +32,7 @@ export default async function OutletDetails() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title={d.name} subtitle={canEdit ? 'What kind of place it is, where it is and how to reach it. Your team sees these details.' : 'What kind of place it is, where it is and how to reach it. The owner keeps these up to date.'} />
+      <PageHeader title={d.name} />
       {canEdit ? (
         <Card className="p-5 sm:p-6">
           <OutletDetailsForm initial={{
@@ -51,6 +55,15 @@ export default async function OutletDetails() {
           </ListCard>
         </Section>
       )}
+      <Section title="Day lock" className="mt-8" description="When a business day stops taking entries. After that, anything late posts to the day it arrives, linked back.">
+        {canSetLock ? (
+          <Card className="p-5 sm:p-6"><DayLockForm key={`${lock.auto}:${lock.time}`} initial={lock} /></Card>
+        ) : (
+          <ListCard className="px-4">
+            <Row label="Days lock" note="Set by the owner or the GM">{lock.auto ? `By themselves, ${lockTimeLabel(lock.time)} the next day` : 'When the owner or the GM locks them'}</Row>
+          </ListCard>
+        )}
+      </Section>
       {business ? (
         <Section title="Business" className="mt-8" description={`${business.name}, as set up when it joined ${PRODUCT_NAME}. ${has(v, 'owner') ? `To change these, ${SUPPORT_LINE}.` : 'The owner can have them changed.'}`}>
           <ListCard className="px-4">

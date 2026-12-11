@@ -4,12 +4,12 @@ import { select } from '@/server/db';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { devLoginEnabled, getViewer, today } from '@/server/session';
-import { AuthShell } from '@/components/ki/auth/auth-shell';
-import { SignInForm } from '@/components/ki/auth/pin-forms';
-import { Welcome } from '@/components/ki/auth/welcome';
-import { Avatar } from '@/components/ki/brand';
-import { initials, longDate, plainName, roleLabel } from '@/components/ki/format';
-import { PendingIndicator } from '@/components/ki/pending-button';
+import { AuthShell } from '@/components/kanjo/auth/auth-shell';
+import { SignInForm } from '@/components/kanjo/auth/pin-forms';
+import { Welcome } from '@/components/kanjo/auth/welcome';
+import { Avatar } from '@/components/kanjo/brand';
+import { initials, longDate, plainName, roleLabel } from '@/components/kanjo/format';
+import { PendingIndicator } from '@/components/kanjo/pending-button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 
@@ -36,11 +36,11 @@ export default async function Login() {
   const rows = dev ? await select<Membership>('service', 'memberships?select=person_id,role,duties,active_to,ended_at,outlets(name)') : [];
   const day = today();
   // The first visit on a device opens on the welcome slides; after that, straight to signing in.
-  const welcomed = (await cookies()).get('ki_welcomed')?.value === '1';
+  const welcomed = (await cookies()).get('kanjo_welcomed')?.value === '1';
 
   const page = (
     <AuthShell>
-      <h1 className="font-display-soft text-[2.25rem] leading-[1.05] font-semibold text-foreground">Welcome back</h1>
+      <h1 className="font-title text-2xl font-semibold text-foreground">Welcome back</h1>
       <p className="mt-2 mb-8 text-muted-foreground">Pick your account type, then sign in with your phone number and 6-digit PIN.</p>
       <SignInForm />
 
@@ -77,7 +77,7 @@ export default async function Login() {
           </Card>
           <p className="mt-6 flex items-start gap-2 text-sm text-muted-foreground">
             <MonitorSmartphone aria-hidden className="mt-0.5 size-4 shrink-0" />
-            This list appears only while KI_DEV_LOGIN=1 and the database is local. The local PINs are in supabase/seed.sql.
+            This list appears only while KANJO_DEV_LOGIN=1 and the database is local. The local PINs are in supabase/seed.sql.
           </p>
         </section>
       ) : null}

@@ -1,6 +1,7 @@
 {
   "regions": ["bom1"],
   "crons": [
-    { "path": "/api/cron/ping", "schedule": "30 9 * * *" }
+    { "path": "/api/cron/ping", "schedule": "30 9 * * *" },
+    { "path": "/api/cron/summary", "schedule": "35 5 * * *" }
   ]
 }

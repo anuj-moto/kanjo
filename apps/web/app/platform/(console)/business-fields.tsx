@@ -4,8 +4,8 @@ import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Choice, ChoiceItem } from '@/components/ki/choice';
-import { MoneyInput } from '@/components/ki/money-input';
+import { Choice, ChoiceItem } from '@/components/kanjo/choice';
+import { MoneyInput } from '@/components/kanjo/money-input';
 
 /** A business's settings as the form holds them: text as typed, the GST rate as basis points ("500"). */
 export interface BusinessValues {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { makePin } from '@ki/core';
+import { makePin } from '@kanjo/core';
 import { as, cookieJar, redirectOf, signedOut } from '../support/next';
 import { world, type Person, type World } from '../support/world';
 import { told } from '../support/views';
@@ -48,7 +48,7 @@ describe('Signing in', () => {
 
   it("picking an account type the person doesn't hold is refused, and no one is signed in", async () => {
     expect(await signInAs(w.people.receiver, 'owner')).toMatchObject({ ok: false, message: expect.stringMatching(/isn.t set up as Owner/) });
-    expect(cookieJar().has('ki_session')).toBe(false);
+    expect(cookieJar().has('kanjo_session')).toBe(false);
   });
 
   it("a wrong PIN and an unknown number get the same answer, so nobody learns which numbers have accounts", async () => {
@@ -69,12 +69,12 @@ describe('Signing in', () => {
 
   it("a PIN the owner sets is temporary: the GM's old sessions end, and the GM must choose a PIN of their own before anything else", async () => {
     await as(w.people.gm);
-    const gmCookie = cookieJar().get('ki_session');
+    const gmCookie = cookieJar().get('kanjo_session');
     const temporary = makePin();
     await as(w.people.owner);
     expect(await setPinFor(w.people.gm.id, temporary)).toEqual({ ok: true });
     // The old cookie no longer opens anything.
-    signedOut(); cookieJar().set('ki_session', gmCookie!);
+    signedOut(); cookieJar().set('kanjo_session', gmCookie!);
     expect(await getViewer()).toBeNull();
 
     expect(await signInAs(w.people.gm, 'gm', temporary)).toBe('/set-pin');
@@ -87,17 +87,17 @@ describe('Signing in', () => {
 
   it("the owner signs someone out on every device: their open session stops working", async () => {
     expect(await signInAs(w.people.accountant, 'accountant')).toBe('/ledgers');
-    const cookie = cookieJar().get('ki_session')!;
+    const cookie = cookieJar().get('kanjo_session')!;
     await as(w.people.owner);
     expect(await signOutAll(w.people.accountant.id)).toEqual({ ok: true });
-    signedOut(); cookieJar().set('ki_session', cookie);
+    signedOut(); cookieJar().set('kanjo_session', cookie);
     expect(await getViewer()).toBeNull();
   });
 
   it('a forged or tampered session cookie opens nothing', async () => {
     await as(w.people.receiver);
-    const real = cookieJar().get('ki_session')!;
-    cookieJar().set('ki_session', real.replace(w.people.receiver.id, w.people.owner.id));
+    const real = cookieJar().get('kanjo_session')!;
+    cookieJar().set('kanjo_session', real.replace(w.people.receiver.id, w.people.owner.id));
     expect(await getViewer()).toBeNull();
   });
 });

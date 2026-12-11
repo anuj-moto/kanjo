@@ -1,13 +1,13 @@
 import { CircleCheck } from 'lucide-react';
-import { ACCOUNTS, formatRupees } from '@ki/core';
+import { ACCOUNTS, formatRupees } from '@kanjo/core';
 
 import { personNames } from '@/server/books';
 import { listAdjustments, type AdjustmentRow } from '@/server/adjustments';
 import { select } from '@/server/db';
 import { has, requireViewer } from '@/server/session';
-import { dayOf, plainName } from '@/components/ki/format';
-import { EmptyState, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { dayOf, plainName } from '@/components/kanjo/format';
+import { EmptyState, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { DecideAdjustment, ProposeAdjustment } from './forms';
 
 const name = (code: string) => ACCOUNTS[code as keyof typeof ACCOUNTS]?.name ?? code;
@@ -23,7 +23,7 @@ export default async function Adjustments() {
   const names = await personNames(rows.map((r) => r.proposed_by));
   const supplier = (id?: string) => suppliers.find((s) => s.id === id)?.name;
   const card = (r: AdjustmentRow, decide: boolean) => (
-    <li key={r.id} className="rounded-xl border bg-card p-4">
+    <li key={r.id} className="rounded-2xl bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{r.reason}</span>
         {r.status === 'posted' ? <StatusBadge tone="ok">{r.self_approved ? 'Posted, the owner’s own' : 'Posted'}</StatusBadge>
@@ -44,7 +44,7 @@ export default async function Adjustments() {
   const waiting = rows.filter((r) => r.status === 'proposed');
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Adjustments" subtitle="Corrections to the books, as new entries with a reason. The accountant proposes; the owner approves." />
+      <PageHeader title="Adjustments" />
       {!v.readOnly ? <Section title={isOwner ? 'New adjustment' : 'Propose an adjustment'}><ProposeAdjustment suppliers={suppliers} owner={isOwner} /></Section> : null}
       <Section title={isOwner ? 'Waiting for you' : 'Waiting for the owner'} aside={waiting.length ? `${waiting.length}` : undefined}>
         {waiting.length ? <ul className="space-y-2.5">{waiting.map((r) => card(r, isOwner && !v.readOnly))}</ul>

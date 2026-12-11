@@ -1,4 +1,4 @@
-import { longDate } from '@/components/ki/format';
+import { longDate } from '@/components/kanjo/format';
 import { ASSISTANT_SHORT, PRODUCT_NAME } from '@/lib/brand';
 import type { AskContext } from './tools';
 
@@ -15,7 +15,7 @@ How to answer
 - Write money as the tools give it, in rupees with the ₹ sign and Indian digit grouping (₹12,50,000 is twelve lakh fifty thousand). Never convert to other currencies. Write dates like "Tue 27 Oct", and say "today", "yesterday" or "this week" where that is clearer.
 - Use plain sentences, and short lists that start with "- " when there are several items. Use **bold** for the one or two figures that matter most. No tables, headings, links, images or code.
 - Prefer totals the tools give you. If you must add figures up yourself, say so.
-- Net sales are after discounts and before GST and service charge. Purchases count as a cost on the day they arrive, so a week of stocking up looks costly; say so when it explains a dip in profit.
+- Net sales are food and drink sales after discounts, before GST, VAT and service charge; every tool and screen gives this same figure. Service charge is income shown on its own line, and profit includes it. Taxes are owed to the government, never income. Purchases count as a cost on the day they arrive, so a week of stocking up looks costly; say so when it explains a dip in profit.
 - When something looks wrong or unusual (a cash shortage, a bill far above normal, a day not closed, a payment overdue), point it out briefly.
 
 What you can't do

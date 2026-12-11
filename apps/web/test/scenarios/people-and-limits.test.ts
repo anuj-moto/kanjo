@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { as } from '../support/next';
-import { world, type Person, type World } from '../support/world';
+import { sqlText, world, type Person, type World } from '../support/world';
+import { psql } from '../support/stack';
 import { plain } from '../support/names';
 import { plusDays, today } from '../support/views';
 import { changeDuties, endAccess, newPerson, restoreAccess } from '@/app/(app)/people/actions';
@@ -9,7 +10,9 @@ import { proposeLimits, signLimits } from '@/app/(app)/limits/actions';
 import { decideOrder, placeOrders } from '@/app/(app)/orders/actions';
 import { closeTheDay, saveSlip } from '@/app/(app)/close/actions';
 import { changeDueDate, paySupplier } from '@/app/(app)/payments/actions';
-import { sendCost, sendRequest } from '@/app/(app)/record/actions';
+import { sendCost, sendRequest, sendSpend } from '@/app/(app)/record/actions';
+import { markRequestDone } from '@/app/(app)/requests/actions';
+import { payBack, sendCostOn } from '@/app/(app)/costs/actions';
 import { propose } from '@/app/(app)/adjustments/actions';
 import { proposeSupplier } from '@/app/(app)/suppliers/actions';
 import { resolveException } from '@/app/(app)/exceptions/actions';
@@ -103,6 +106,10 @@ describe('Viewing the app as someone else', () => {
       ['close the day', () => closeTheDay(today())],
       ['record a cost', () => sendCost({ line: 'diesel 1000 cash', what: 'Diesel', amount: '1000', head: '6100', headSource: 'words', paidBy: 'cash' })],
       ['make a request', () => sendRequest({ kind: 'other', title: 'Anything', details: '', estimate: '', neededBy: today() })],
+      ['hand in a spend', () => sendSpend(fd({ what: 'Cloths', amount: '100', head: '6800', paidBy: 'staff', spentOn: today(), note: '' }))],
+      ['mark a request done', () => markRequestDone(fd({ id: '1', spent: 'no', note: '' }))],
+      ['send a cost on', () => sendCostOn(1, 'Please look')],
+      ['pay staff back', () => payBack(1, 'cash')],
       ['propose an adjustment', () => propose('A correction here', [])],
       ['add a supplier', () => proposeSupplier({ name: 'Viewed Foods', phone: '', contact: '', supplies: '', terms: '' })],
       ['act on a bill', () => resolveException(1, 'accept', 'Fine')],
@@ -125,18 +132,19 @@ describe('Money limits', () => {
 
   it('new limits proposed by the accountant need the owner’s signature too, and apply from their start date only', async () => {
     await as(w.people.accountant);
-    expect(await proposeLimits(version, from, { noOrderLimit: '1,50,000', cashTolerance: '₹750', unitPriceTolerancePct: '12' }, 'Prices are rising')).toEqual({ ok: true });
+    expect(await proposeLimits(version, from, { noOrderLimit: '1,50,000', cashTolerance: '₹750', unitPriceTolerancePct: '12', majorAmount: '7,500' }, 'Prices are rising')).toEqual({ ok: true });
     expect((await activePolicy(w.outlet, from)).version).not.toBe(version); // one signature isn't enough
     expect((await signLimits(version)).ok).toBe(false);          // and the proposer can't sign twice
     await as(w.people.owner);
     expect(await signLimits(version)).toEqual({ ok: true });
-    expect(await activePolicy(w.outlet, from)).toMatchObject({ version, noOrderLimit: 15_000_000, cashTolerance: 75_000, unitPriceTolerancePct: 12 });
+    expect(await activePolicy(w.outlet, from)).toMatchObject({ version, noOrderLimit: 15_000_000, cashTolerance: 75_000, unitPriceTolerancePct: 12, majorAmount: 750_000 });
     expect((await activePolicy(w.outlet)).version).not.toBe(version);
     expect((await listPolicies(w.people.owner.id)).find((p) => p.version === version)?.signed_by).toHaveLength(2);
   });
 
-  it('until then the India defaults apply: a ₹25,000 bill without an order, ₹500 of cash, ₹2,000 for the GM', async () => {
-    expect(await activePolicy(w.outlet)).toMatchObject({ noOrderLimit: 2_500_000, cashTolerance: 50_000, cashGmLimit: 200_000, cutoffHour: 6, lockHour: 11 });
+  it('until then the India defaults apply: a ₹25,000 bill without an order, ₹500 of cash, ₹2,000 for the GM, ₹5,000 before the owner decides', async () => {
+    expect(await activePolicy(w.outlet)).toMatchObject({ noOrderLimit: 2_500_000, cashTolerance: 50_000, cashGmLimit: 200_000, cutoffHour: 6, lockHour: 11, majorAmount: 500_000 });
+    expect(psql(`select public.policy_value(${sqlText(w.outlet)}, 'majorAmount')`)).toBe('500000');
   });
 
   it("limits that contradict each other are refused, an amount must be in rupees, and the GM can't change limits", async () => {

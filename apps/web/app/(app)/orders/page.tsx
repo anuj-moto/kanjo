@@ -3,11 +3,11 @@ import { CircleCheck, PackageX, Plus, Truck } from 'lucide-react';
 import { personNames } from '@/server/books';
 import { expectedDeliveries, listOrders, type OrderRow } from '@/server/orders';
 import { canOrder, canSeeOrders, has, requireViewer, today } from '@/server/session';
-import { clock, plainName } from '@/components/ki/format';
-import { Money } from '@/components/ki/money';
-import { OrderCard } from '@/components/ki/orders/order-card';
-import { EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { clock, plainName } from '@/components/kanjo/format';
+import { Money } from '@/components/kanjo/money';
+import { OrderCard } from '@/components/kanjo/orders/order-card';
+import { EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { Button } from '@/components/ui/button';
 
 export default async function Orders() {
@@ -34,9 +34,6 @@ export default async function Orders() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Orders"
-        subtitle={isOwner ? 'Orders the GM sent on to you, the day’s deliveries, and what is coming.'
-          : isGm ? 'The chef’s orders wait here for you. Approve, trim, or send one on to the owner.'
-            : 'Every order, and the day’s deliveries. Read only.'}
         action={canOrder(v) && !v.readOnly ? <Button asChild size="sm"><Link href="/order"><Plus aria-hidden />New</Link></Button> : undefined} />
 
       {missed.map((e) => (

@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
 import { ArrowDownRight, ArrowUpRight, CalendarCheck, ChartColumnIncreasing, Minus } from 'lucide-react';
 import { cn } from 'cn';
-import { formatRupees, rangeFor, type RangeKind } from '@ki/core';
+import { formatRupees, rangeFor, type RangeKind } from '@kanjo/core';
 import { insights } from '@/server/insights';
 import { has, requireViewer, today } from '@/server/session';
-import { longDate } from '@/components/ki/format';
-import { LinkCard } from '@/components/ki/link-card';
-import { Money } from '@/components/ki/money';
-import { NavTabs } from '@/components/ki/nav-tabs';
-import { EmptyNote, EmptyState, ListCard, PageHeader, Row, Section } from '@/components/ki/primitives';
-import { StatCard } from '@/components/ki/stat-card';
-import { ChartCard } from '@/components/ki/chart-card';
+import { longDate } from '@/components/kanjo/format';
+import { LinkCard } from '@/components/kanjo/link-card';
+import { Money } from '@/components/kanjo/money';
+import { NavTabs } from '@/components/kanjo/nav-tabs';
+import { EmptyNote, EmptyState, ListCard, PageHeader, Row, Section } from '@/components/kanjo/primitives';
+import { StatCard } from '@/components/kanjo/stat-card';
+import { accountHref, entriesHref } from '@/lib/links';
+import { ChartCard } from '@/components/kanjo/chart-card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AvgSpendChart, BalanceChart, CashFlowChart, CoversChart, ProfitChart, SalesChart, SpendChart } from './charts';
 import { ExportMenu } from './export-menu';
@@ -71,20 +72,21 @@ export default async function Insights({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader wide title="Insights" subtitle={`How ${v.outlet.name} is doing, ${span(range.from, range.to)}. Compared with ${before}.`}
+      <PageHeader wide title="Insights" subtitle={`${span(range.from, range.to)}, compared with ${before}`}
         action={<ExportMenu from={range.from} to={range.to} max={day} />} />
-      <div className="mb-7 flex flex-wrap items-center gap-2">
-        <NavTabs label="Period" className="mx-0 mb-0 px-0" items={KINDS.map((k) => ({ href: `/insights?range=${k.kind}`, label: k.label, current: range.kind === k.kind }))} />
+      {/* One row: the periods scroll if they must; the date picker keeps its place at the end of the same rule. */}
+      <div className="mb-7 flex items-center gap-4 border-b">
+        <NavTabs label="Period" className="mx-0 mb-0 min-w-0 flex-1 px-0 [&>div]:border-b-0" items={KINDS.map((k) => ({ href: `/insights?range=${k.kind}`, label: k.label, current: range.kind === k.kind }))} />
         <RangePicker from={range.from} to={range.to} max={day} current={range.kind === 'custom'} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Net sales" note={<Change bp={d.tiles.netSales.changeBp} />}><Money kobo={t.netSales} variant="stat" className={TILE} /></StatCard>
+        <StatCard label="Net sales" href={entriesHref({ account: '4000,4900', from: range.from, to: range.to })} note={<Change bp={d.tiles.netSales.changeBp} />}><Money kobo={t.netSales} variant="stat" className={TILE} /></StatCard>
         <StatCard label={t.profit < 0 ? 'Loss' : 'Profit'} note={<Change bp={d.tiles.profit.changeBp} />}><Money kobo={t.profit} variant="stat" className={TILE} /></StatCard>
-        <StatCard label="Purchases to sales" note={<Change bp={t.purchaseToSalesBp !== null && d.before.purchaseToSalesBp !== null ? t.purchaseToSalesBp - d.before.purchaseToSalesBp : null} goodWhenUp={false} points />}>
-          <span className="figures text-[1.5rem] leading-8 font-semibold tracking-[-0.02em]">{t.purchaseToSalesBp === null ? '—' : `${(t.purchaseToSalesBp / 100).toFixed(1)}%`}</span>
+        <StatCard label="Purchases to sales" href={accountHref('5000', { from: range.from, to: range.to })} note={<Change bp={t.purchaseToSalesBp !== null && d.before.purchaseToSalesBp !== null ? t.purchaseToSalesBp - d.before.purchaseToSalesBp : null} goodWhenUp={false} points />}>
+          <span className="figures font-display text-xl font-semibold">{t.purchaseToSalesBp === null ? '—' : `${(t.purchaseToSalesBp / 100).toFixed(1)}%`}</span>
         </StatCard>
-        <StatCard label="Spend per cover" note={<Change bp={d.tiles.avgSpend.changeBp} />}>{t.avgSpend === null ? <span className="text-[1.5rem] leading-8 font-semibold text-muted-foreground">—</span> : <Money kobo={t.avgSpend} variant="stat" className={TILE} />}</StatCard>
+        <StatCard label="Spend per cover" note={<Change bp={d.tiles.avgSpend.changeBp} />}>{t.avgSpend === null ? <span className="font-display text-xl font-semibold text-muted-foreground">—</span> : <Money kobo={t.avgSpend} variant="stat" className={TILE} />}</StatCard>
       </div>
 
       {!enough ? (
@@ -101,9 +103,12 @@ export default async function Insights({ searchParams }: { searchParams: Promise
             table={<Tbl head={[cap(unit), 'This period', 'Before']} rows={d.growth.map((g, i) => [g.label, M(g.netSales), M(d.previousGrowth[i]?.netSales ?? null)])} total={['Total', M(t.netSales), M(d.before.netSales)]} />}>
             <SalesChart rows={d.growth.map((g, i) => ({ short: g.short, label: g.label, netSales: g.netSales, previous: d.previousGrowth[i]?.netSales ?? null, partial: g.partial }))} />
           </ChartCard>
-          <ChartCard title="Profit" takeaway={t.profit < 0 ? <>A loss of {formatRupees(-t.profit)} after purchases and costs.</> : <>{formatRupees(t.profit)} left after purchases and costs.</>}
-            table={<Tbl head={[cap(unit), 'Net sales', 'Purchases', 'Costs', 'Profit']} rows={d.growth.map((g) => [g.label, M(g.netSales), M(g.costOfSales), M(g.operating), M(g.profit)])}
-              total={['Total', M(t.netSales), M(t.costOfSales), M(t.operating), M(t.profit)]} />}>
+          <ChartCard title="Profit" takeaway={<>{t.profit < 0 ? <>A loss of {formatRupees(-t.profit)}</> : <>{formatRupees(t.profit)} left</>} after purchases and costs{t.serviceCharge ? <>, with {formatRupees(t.serviceCharge)} of service charge counted in</> : null}.</>}
+            table={t.serviceCharge || d.growth.some((g) => g.serviceCharge)
+              ? <Tbl head={[cap(unit), 'Net sales', 'Service charge', 'Purchases', 'Costs', 'Profit']} rows={d.growth.map((g) => [g.label, M(g.netSales), M(g.serviceCharge), M(g.costOfSales), M(g.operating), M(g.profit)])}
+                  total={['Total', M(t.netSales), M(t.serviceCharge), M(t.costOfSales), M(t.operating), M(t.profit)]} />
+              : <Tbl head={[cap(unit), 'Net sales', 'Purchases', 'Costs', 'Profit']} rows={d.growth.map((g) => [g.label, M(g.netSales), M(g.costOfSales), M(g.operating), M(g.profit)])}
+                  total={['Total', M(t.netSales), M(t.costOfSales), M(t.operating), M(t.profit)]} />}>
             <ProfitChart rows={d.growth.map((g) => ({ short: g.short, label: g.label, profit: g.profit, partial: g.partial }))} />
           </ChartCard>
           <ChartCard title="Where the money goes" className="lg:col-span-2"

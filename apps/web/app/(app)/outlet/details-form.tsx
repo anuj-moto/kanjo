@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { saveOutletAction } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { Notice } from '@/components/ki/notice';
-import { OutletFields, type OutletValues } from '@/components/ki/outlet-fields';
+import { Notice } from '@/components/kanjo/notice';
+import { OutletFields, type OutletValues } from '@/components/kanjo/outlet-fields';
 
 /** The owner's form for the outlet on screen: every detail at once, saved together. */
 export function OutletDetailsForm({ initial }: { initial: OutletValues }) {

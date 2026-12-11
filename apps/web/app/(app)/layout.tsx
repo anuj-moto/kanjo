@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import { AppShell } from '@/components/ki/shell/app-shell';
+import { AppShell } from '@/components/kanjo/shell/app-shell';
 import { canResolve, getViewer, has } from '@/server/session';
 import { waiting } from '@/server/waiting';
 

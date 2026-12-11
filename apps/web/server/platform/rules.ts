@@ -1,4 +1,4 @@
-import { countryOf, normalizePhone, parseRupees, phoneProblem } from '@ki/core';
+import { countryOf, normalizePhone, parseRupees, phoneProblem } from '@kanjo/core';
 
 // What the platform console asks for when it sets up or changes a business, checked here so a mistake gets a plain
 // answer before anything is sent. The database checks the same rules again; these never relax them. Pure functions and

@@ -3,11 +3,11 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleCheck, Pencil, Plus, Power, PowerOff, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEFAULT_COUNTRY, splitPhone } from '@ki/core';
+import { DEFAULT_COUNTRY, splitPhone } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
-import { PhoneField } from '@/components/ki/phone-field';
+import { PhoneField } from '@/components/kanjo/phone-field';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { SupplierInput, SupplierResult } from '@/server/suppliers';
@@ -113,7 +113,7 @@ export function DecideSupplier({ id, name }: { id: string; name: string }) {
       <Button disabled={busy} onClick={() => run(() => judgeSupplier(id, true, ''), () => `${name} approved`, () => {})}>
         {busy && !rejecting ? <Spinner aria-hidden /> : <CircleCheck aria-hidden />}Approve
       </Button>
-      <Button variant="outline" className="bg-card text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => { setRejecting(true); setNote(''); }}><X aria-hidden />Reject</Button>
+      <Button variant="outline" className="text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => { setRejecting(true); setNote(''); }}><X aria-hidden />Reject</Button>
       {problem && !rejecting ? <p role="alert" className="col-span-2 text-sm font-medium text-destructive">{problem}</p> : null}
       <Sheet open={rejecting} onOpenChange={setRejecting} title={`Reject ${name}`} description="Say why, so the GM knows."
         footer={<Button size="lg" disabled={busy || !note.trim()} onClick={() => run(() => judgeSupplier(id, false, note), () => 'Rejected', () => setRejecting(false))}>
@@ -135,16 +135,16 @@ export function SupplierNames({ id, names, owner, active }: { id: string; names:
     <div className="mt-2 space-y-2">
       <div className="flex flex-wrap gap-1.5">
         {names.map((n) => (
-          <span key={n.id} className="inline-flex items-center gap-1 rounded-full bg-muted py-1 pr-1 pl-3 text-sm">
+          <span key={n.id} className="inline-flex items-center gap-1 rounded-md bg-muted py-1 pr-1 pl-3 text-sm">
             {n.alias}
-            <button type="button" aria-label={`Forget the name ${n.alias}`} disabled={busy} className="grid size-6 place-items-center rounded-full hover:bg-card"
+            <button type="button" aria-label={`Forget the name ${n.alias}`} disabled={busy} className="grid size-6 place-items-center hover:bg-accent"
               onClick={() => run(() => forgetName(n.id), () => 'Name removed', () => {})}><X aria-hidden className="size-3.5" /></button>
           </span>
         ))}
       </div>
       <div className="flex gap-2">
         <Input aria-label="Another name the bills print" placeholder="Another name the bills print" value={alias} onChange={(e) => setAlias(e.target.value)} />
-        <Button variant="outline" className="h-11 bg-card" disabled={busy || alias.trim().length < 2} onClick={() => run(() => nameSupplier(id, alias), () => 'Name added', () => setAlias(''))}>Add</Button>
+        <Button variant="outline" className="h-11" disabled={busy || alias.trim().length < 2} onClick={() => run(() => nameSupplier(id, alias), () => 'Name added', () => setAlias(''))}>Add</Button>
       </div>
       {owner ? (
         <Button size="sm" variant="ghost" className={active ? 'text-destructive' : 'text-brand'} disabled={busy}

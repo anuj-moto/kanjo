@@ -2,13 +2,13 @@ import Link from 'next/link';
 import { ChevronRight, Printer, Table2 } from 'lucide-react';
 import { appOrigin, guestLink, qrFigure, tableCodes, tablesAt, type TableRow } from '@/server/tables';
 import { canManageMenu, requireViewer } from '@/server/session';
-import { MoveButtons } from '@/components/ki/menu/move-buttons';
-import { QrCode } from '@/components/ki/menu/qr-code';
-import { EmptyState, ListCard, PageHeader, Section } from '@/components/ki/primitives';
-import { StatusBadge } from '@/components/ki/status';
+import { MoveButtons } from '@/components/kanjo/menu/move-buttons';
+import { QrCode } from '@/components/kanjo/menu/qr-code';
+import { EmptyState, ListCard, PageHeader, Section } from '@/components/kanjo/primitives';
+import { StatusBadge } from '@/components/kanjo/status';
 import { moveTableAction } from './actions';
 import { ReplaceCode, TableButton } from './tables-forms';
-import { tableName } from '@/components/ki/floor/lines';
+import { tableName } from '@/components/kanjo/floor/lines';
 
 export const metadata = { title: 'Tables' };
 
@@ -53,11 +53,11 @@ export default async function Tables() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Tables" subtitle="Each table's QR code opens the menu on a guest's phone. Print the sheet and stick each code on its table."
+      <PageHeader title="Tables"
         action={canEdit ? <TableButton /> : undefined} />
 
       {live.length ? (
-        <Link href="/tables/print" className="mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 py-3 shadow-card transition-colors hover:bg-accent/60">
+        <Link href="/tables/print" className="mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 py-3 transition-colors hover:bg-accent/60">
           <Printer aria-hidden className="size-5 shrink-0 text-brand" />
           <span className="min-w-0 flex-1"><span className="block font-semibold">Print the QR codes</span>
             <span className="block text-sm text-muted-foreground">An A4 sheet, six codes to a page, each with the table&apos;s name.</span></span>

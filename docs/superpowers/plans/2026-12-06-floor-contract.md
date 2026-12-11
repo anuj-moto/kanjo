@@ -280,10 +280,10 @@ orders). A ping carries no data: it only says "changed". The staff screens (Floo
 the outlet's `floor:` and `menu:` channels, so a dish marked sold out or back on shows there too (fix wave).
 
 - `server/live.ts` (stub by B0, built by B4):
-  - `ping(channels: string[]): void` — fire and forget inside `after()`, never throws. `KI_LIVE=off` → nothing;
+  - `ping(channels: string[]): void` — fire and forget inside `after()`, never throws. `KANJO_LIVE=off` → nothing;
     `record` → appends to an exported `livePings: string[]` (tests); `on` (default) → Supabase Realtime REST broadcast.
   - `liveConfig(): { mode: 'on' | 'off' | 'record'; url: string; key: string; pollMs: number }` — what a client needs
-    (Supabase URL, publishable key, `KI_LIVE_POLL_MS`, default 15000), passed to client components as a prop.
+    (Supabase URL, publishable key, `KANJO_LIVE_POLL_MS`, default 15000), passed to client components as a prop.
 - `lib/use-live.ts` (stub by B0, built by B4): `useLive(config, channels: string[], onChange: () => void): { connected:
   boolean }` — lazy-loads the Realtime client, debounces, refetches every 60 s while connected and every `pollMs` when
   not, pauses in hidden tabs.
@@ -303,7 +303,7 @@ the outlet's `floor:` and `menu:` channels, so a dish marked sold out or back on
 | `/table-bills` | B5 | owner, gm, accountant (read only) |
 | `/close` step 1 for floor outlets, Today's net | B3 | as today |
 
-Guest cookie (B6): `ki_guest` = `sign('guest:<device uuid>')` (the `guest:` prefix keeps it from standing in for the
+Guest cookie (B6): `kanjo_guest` = `sign('guest:<device uuid>')` (the `guest:` prefix keeps it from standing in for the
 view-as cookie, a bare signed uuid), HttpOnly, Secure in production, SameSite=Lax, Path=/t, Max-Age 12 h; a new device
 id when missing or invalid. Guest route handlers: Origin check, zod, 8 kB body cap, read through `guest_view` and the
 service key only. Guest pages: `noindex`, `no-referrer`, `no-store` (headers by B0 in `next.config.mjs`).
@@ -322,7 +322,7 @@ or the business's when the outlet has none) and never the product name except a 
   (floorOn and owner or gm), `canSeeTableBills(v)` (floorOn and owner, gm or accountant).
 - `apps/web/lib/duties.ts`: `kitchen` ("Cooks at a station: kitchen or bar") and `service` ("Serves tables and takes
   payment"), each marked floor-only; `app/(app)/people/forms.tsx` shows floor duties only at floor outlets.
-- `apps/web/components/ki/shell/nav.ts`: a `floor` group ("Floor") with Floor, Station, Menu, Tables, Table bills,
+- `apps/web/components/kanjo/shell/nav.ts`: a `floor` group ("Floor") with Floor, Station, Menu, Tables, Table bills,
   each behind its gate; floor screens first in the day order for serve and cook staff.
 - Landing (`apps/web/app/page.tsx`, `lib/account-types.ts` if needed): staff with `service` → `/floor`, with only
   `kitchen` → `/station`; others unchanged.
@@ -331,7 +331,7 @@ or the business's when the outlet has none) and never the product name except a 
   stations through B1's trigger once B1 lands — until then world inserts nothing floor-specific).
 - `apps/web/next.config.mjs`: for `/t/:path*`: `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`,
   `Cache-Control: no-store`.
-- `.env.example`: `KI_LIVE` (`on` / `off` / `record`, default on) and `KI_LIVE_POLL_MS` (default 15000), commented.
+- `.env.example`: `KANJO_LIVE` (`on` / `off` / `record`, default on) and `KANJO_LIVE_POLL_MS` (default 15000), commented.
 - Console: `app/platform/(console)/businesses/[id]/panels.tsx` (enable the floor choice) and the console action that
   sets it (`server/platform/businesses.ts`) accept `tables`.
 - Stubs with the final signatures (§6): `server/live.ts`, `lib/use-live.ts`, `server/feed.ts` (no-op / pass-through
@@ -344,14 +344,14 @@ or the business's when the outlet has none) and never the product name except a 
 
 | Owner | Files |
 |---|---|
-| B0 code | §9's files, plus `components/ki/shell/icons.ts`, `app/platform/actions.ts`, `app/(app)/people/[id]/page.tsx`, `server/auth.ts` (staff landing) |
+| B0 code | §9's files, plus `components/kanjo/shell/icons.ts`, `app/platform/actions.ts`, `app/(app)/people/[id]/page.tsx`, `server/auth.ts` (staff landing) |
 | B1 | migration 1, `supabase/tests/29_floor_schema.sql`, `supabase/seed.sql`, `supabase/tests/23_tenancy.sql` (business B's floor rows only), `supabase/tests/22_function_access.sql` (first block's allowlist only) |
 | B2 | migration 2 (also redefines `platform_set_outlet_setting`: no switching off tables while a visit is open, and, fix wave L-I1, no change of sales source either way while a business day with sales, a cash count or paid bills isn't closed), `supabase/tests/30_floor_flow.sql`, `supabase/tests/31_floor_invoices.sql` |
 | B3 | migration 3, `supabase/tests/32_floor_close.sql`, `packages/core/src/{posting,pos}.ts` and their tests, `apps/web/server/{close,books}.ts`, `apps/web/app/(app)/close/**`, `apps/web/app/(app)/today/page.tsx` |
 | B4 | `apps/web/server/live.ts`, `apps/web/lib/use-live.ts`, `apps/web/lib/live-config.ts` (new: the shared `LiveConfig` type), `apps/web/server/feed.ts`, `package.json`, `apps/web/package.json`, `package-lock.json` |
 | B5 | `apps/web/app/(app)/{menu,tables,table-bills}/**`, `apps/web/server/{menu,tables}.ts`, `apps/web/server/storage.ts` (adding a public `menu` bucket only) |
 | B6 | `apps/web/app/t/**`, `apps/web/server/guest.ts` |
-| B7 | `apps/web/app/(app)/{floor,station}/**`, `apps/web/components/ki/floor/**`, `apps/web/server/floor.ts` |
+| B7 | `apps/web/app/(app)/{floor,station}/**`, `apps/web/components/kanjo/floor/**`, `apps/web/server/floor.ts` |
 | B8 | `supabase/tests/22_function_access.sql` (second block: the floor functions the app calls), `apps/web/test/scenarios/floor.test.ts`, `apps/web/e2e/table-service.spec.ts`, `apps/web/test/sim/week.sim.ts`, `packages/core/test/floor-property.test.ts`, new files under `apps/web/test/support/` |
 
 Anything else a package finds it must touch: it stops and asks in its report.

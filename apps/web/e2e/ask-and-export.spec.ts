@@ -11,7 +11,7 @@ test("the owner asks Kanjō what's waiting and the answer, from their own books,
   await signIn(context, w.people.owner);
   await page.goto('/today');
   await page.getByRole('button', { name: 'Ask Kanjō' }).first().click();
-  await page.locator('#ask-ki').fill('Anything waiting for me?');
+  await page.locator('#ask-kanjo').fill('Anything waiting for me?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(page.getByText(/Here is what the books say/)).toBeVisible({ timeout: 20_000 });
 });

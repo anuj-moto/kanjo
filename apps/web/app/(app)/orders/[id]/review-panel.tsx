@@ -4,18 +4,18 @@ import { useRouter } from 'next/navigation';
 import { CircleCheck, Lock, Pencil, Repeat, Send, Truck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { UNREACHABLE } from '@/lib/brand';
-import { ItemsEditor, estimate, itemIssue, usedItems, type ItemRow } from '@/components/ki/orders/items-editor';
-import { Money } from '@/components/ki/money';
+import { ItemsEditor, estimate, itemIssue, usedItems, type ItemRow } from '@/components/kanjo/orders/items-editor';
+import { Money } from '@/components/kanjo/money';
 import { Button } from '@/components/ui/button';
-import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/ki/responsive-dialog';
-import { Input } from '@/components/ui/input';
+import { ResponsiveDialog, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader, ResponsiveDialogTitle } from '@/components/kanjo/responsive-dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import type { ActResult, Decision } from '@/server/orders';
 import { decideOrder, repeatOrder, sentToSupplier } from '../actions';
-import { Notice } from '@/components/ki/notice';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { DateField } from '@/components/kanjo/date-field';
 
 const COPY: Record<Decision, { title: string; button: string; done: string; hint: string; placeholder: string }> = {
   approve: { title: 'Approve', button: 'Approve the order', done: 'Approved', hint: '', placeholder: '' },
@@ -59,15 +59,15 @@ export function ReviewPanel({ orderId, canEscalate, blocked, self, initial, pric
     <div className="space-y-3">
       {self ? <p className="rounded-xl bg-warning-soft px-4 py-3 text-sm text-warning">This is your own order. Approving it is marked self-approved and listed for the accountant.</p> : null}
       {editing ? (
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-2xl bg-card p-5">
           <p className="mb-3 font-semibold">Trim or change the items</p>
           <ItemsEditor rows={rows} onRows={setRows} prices={prices} label="Order" />
           <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-sm">Now about <Money kobo={est.total} className="font-semibold" />{est.unpriced ? `, plus ${est.unpriced} without a price` : ''}</p>
         </div>
       ) : (
-        <Button size="lg" variant="outline" className="w-full bg-card" onClick={() => setEditing(true)}><Pencil aria-hidden />Trim or change</Button>
+        <Button size="lg" variant="outline" className="w-full" onClick={() => setEditing(true)}><Pencil aria-hidden />Trim or change</Button>
       )}
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
         <span><span className="flex items-center gap-2 font-medium"><Repeat aria-hidden className="size-4" />Repeat every day</span>
           <span className="block text-sm text-muted-foreground">Expected daily until someone stops it</span></span>
         <Switch checked={standing} onCheckedChange={setStanding} />
@@ -81,7 +81,7 @@ export function ReviewPanel({ orderId, canEscalate, blocked, self, initial, pric
           <Send aria-hidden />Send to the owner
         </Button>
       ) : null}
-      <Button size="lg" variant="outline" className="w-full bg-card text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => { setAction('reject'); setNote(''); setProblem(null); }}>
+      <Button size="lg" variant="outline" className="w-full text-destructive hover:bg-danger-soft" disabled={busy} onClick={() => { setAction('reject'); setNote(''); setProblem(null); }}>
         <X aria-hidden />Reject
       </Button>
 
@@ -122,7 +122,7 @@ export function StandingSwitch({ orderId, running, disabled }: { orderId: number
     } catch { toast.error(UNREACHABLE); }
   });
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
       <span><span className="flex items-center gap-2 font-medium"><Repeat aria-hidden className="size-4" />Repeat every day</span>
         <span className="block text-sm text-muted-foreground">{running ? 'Expected daily until someone stops it' : 'Off: expected only on its own day'}</span></span>
       {busy ? <Spinner aria-label="Saving" className="size-5 text-muted-foreground" /> : <Switch checked={running} disabled={disabled} onCheckedChange={flip} />}
@@ -151,7 +151,7 @@ export function SentPanel({ orderId, forDate, today, canMoveDay }: { orderId: nu
   });
   return (
     <>
-      <Button size="lg" variant="outline" className="w-full bg-card" onClick={() => { setDay(forDate); setNote(''); setProblem(null); setOpen(true); }}>
+      <Button size="lg" variant="outline" className="w-full" onClick={() => { setDay(forDate); setNote(''); setProblem(null); setOpen(true); }}>
         <Truck aria-hidden />Mark as sent to the supplier
       </Button>
       <ResponsiveDialog open={open} onOpenChange={setOpen} repositionInputs={false}>
@@ -165,7 +165,7 @@ export function SentPanel({ orderId, forDate, today, canMoveDay }: { orderId: nu
               {canMoveDay ? (
                 <div>
                   <Label htmlFor="sent-day" className="font-semibold">Day the supplier confirmed</Label>
-                  <Input id="sent-day" type="date" min={today} className="mt-2" value={day} onChange={(e) => setDay(e.target.value)} />
+                  <DateField id="sent-day" min={today} className="mt-2" value={day} onChange={setDay} />
                 </div>
               ) : null}
               <div>

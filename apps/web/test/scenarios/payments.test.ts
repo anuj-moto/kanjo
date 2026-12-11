@@ -141,19 +141,19 @@ describe('Payments due and paying suppliers', () => {
   });
 
   it('cash beyond what the till should hold needs a word on where it came from; the word is kept and the GM is told', async () => {
-    // Two drinks bills for orders, ₹1,24,000 between them: more than is left of the ₹1,00,000 the till started with.
+    // Two drinks bills for orders, ₹1,24,000 between them: more than is left of the ₹1,00,000 the cash counter started with.
     const a = await orderedBill(w.suppliers.drinks, 'Beer (case)', 20, 3000);
     const b = await orderedBill(w.suppliers.drinks, 'Whisky (case)', 4, 16000);
     const both = [{ documentId: a, amount: '60,000' }, { documentId: b, amount: '64,000' }];
     await as(w.people.owner);
     const key = randomUUID();
     const first = await pay(w.suppliers.drinks, both, { key, method: 'cash', reference: 'Paid to Farhan at the door' });
-    expect(first).toMatchObject({ ok: false, till: true, message: expect.stringMatching(/^The till should hold only ₹[\d,]+ before today's cash sales/) });
+    expect(first).toMatchObject({ ok: false, till: true, message: expect.stringMatching(/^The cash counter should hold only ₹[\d,]+ before today's cash sales/) });
     expect(await due(a)).toMatchObject({ outstanding: 6_000_000 });
     // With a word on where the cash came from, it posts and the word stays with the payment.
     expect(await pay(w.suppliers.drinks, both, { key, method: 'cash', reference: 'Paid to Farhan at the door', tillNote: "From today's takings" })).toEqual({ ok: true });
     expect(psql(`select till_note from public.documents where doc_key = 'pay:${key}'`)).toBe("From today's takings");
-    expect(await told(w, 'gm', /More than the till held: From today's takings/)).toBe(true);
+    expect(await told(w, 'gm', /More than the cash counter held: From today's takings/)).toBe(true);
   });
 
   it("only the owner pays: the GM can't, and neither can the owner while viewing the app as the GM", async () => {
@@ -184,8 +184,8 @@ describe('Payments due and paying suppliers', () => {
     const fd = new FormData();
     fd.set('key', randomUUID()); fd.set('supplierId', w.suppliers.fish); fd.set('method', 'cash'); fd.set('reference', 'Cash to Sandeep');
     fd.set('amount', '50,000'); fd.set('confirmed', 'yes');
-    // The cash payment before this one emptied the till, and the answer says so plainly.
-    expect(await payAnAdvance(fd)).toMatchObject({ ok: false, till: true, message: expect.stringMatching(/^The till should be empty before today's cash sales/) });
+    // The cash payment before this one emptied the cash counter, and the answer says so plainly.
+    expect(await payAnAdvance(fd)).toMatchObject({ ok: false, till: true, message: expect.stringMatching(/^The cash counter should be empty before today's cash sales/) });
     fd.set('tillNote', 'Two days of takings kept back');
     expect(await payAnAdvance(fd)).toEqual({ ok: true });
   });

@@ -8,9 +8,9 @@ test.beforeAll(() => { w = world('E2E sign-in'); });
 
 async function signInWithPin(page: import('@playwright/test').Page, type: string, person: Person, pin = person.pin) {
   await page.context().clearCookies();
-  await page.context().addCookies([{ name: 'ki_welcomed', value: '1', url: 'http://localhost:3210' }]);
+  await page.context().addCookies([{ name: 'kanjo_welcomed', value: '1', url: 'http://localhost:3210' }]);
   await page.goto('/login');
-  await page.evaluate(() => localStorage.removeItem('ki-last-phone'));
+  await page.evaluate(() => localStorage.removeItem('kanjo-last-phone'));
   await page.reload();
   await page.getByRole('radio', { name: type }).click();
   await page.getByLabel('Phone number').fill(person.phone.slice(3)); // the ten-digit national number, India (+91) picked
@@ -20,7 +20,7 @@ async function signInWithPin(page: import('@playwright/test').Page, type: string
 
 test('each account type signs in with its PIN and opens its own home', async ({ page }) => {
   for (const [type, person, home, heading] of [
-    ['Owner', w.people.owner, '/today', 'Today'],
+    ['Owner', w.people.owner, '/today', /day, \d+ \w+$/],
     ['Accountant', w.people.accountant, '/ledgers', 'Trial balance'],
     ['Staff', w.people.receiver, '/home', null],
   ] as const) {

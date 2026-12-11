@@ -1,4 +1,4 @@
-import { countryOf, readPhone } from '@ki/core';
+import { countryOf, readPhone } from '@kanjo/core';
 import { today, withinDates, type AccessDates } from './dates';
 import { DbError, rpc, select } from './db';
 

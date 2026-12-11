@@ -5,7 +5,7 @@ import { ArrowLeft, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { addBillPhoto, revealBill, submitBill } from '../actions';
 import { UNREACHABLE } from '@/lib/brand';
-import { useHideTabBar } from '@/components/ki/shell/shell-context';
+import { useHideTabBar } from '@/components/kanjo/shell/shell-context';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { newKey } from './photo';
@@ -13,8 +13,8 @@ import { DuplicateResult, MismatchResult, NotPostedResult, PostedResult, Reviewe
 import { ExpectedToday } from './expected';
 import { DetailsStep, LinesStep, PhotosStep, ReviewStep, SupplierStep, TotalStep, type Supplier } from './steps';
 import { canContinue, fixStepFor, initFlow, isStep, reducer, stepsFor, type ExpectedItem, type Photo, type PhotoKind, type Step } from './state';
-import { usedLines } from '@/components/ki/bill/fields';
-import { Notice } from '@/components/ki/notice';
+import { usedLines } from '@/components/kanjo/bill/fields';
+import { Notice } from '@/components/kanjo/notice';
 import { Spinner } from '@/components/ui/spinner';
 
 const COPY: Record<Step, { title: string; hint: string }> = {
@@ -155,7 +155,7 @@ export function ReceiveFlow({ suppliers, expected, initialKey, billDate, busines
           <span className="text-sm font-medium text-muted-foreground">Step {index + 1} of {steps.length}</span>
         </div>
         <Progress value={((index + 1) / steps.length) * 100} aria-label={`Step ${index + 1} of ${steps.length}`} className="h-1.5" />
-        <h1 className="mt-5 text-[1.625rem] leading-8 font-semibold tracking-[-0.02em]">{COPY[step].title}</h1>
+        <h1 className="mt-5 font-title text-xl font-semibold">{COPY[step].title}</h1>
         <p className="mt-1 text-muted-foreground">
           {step === 'photos' ? `Goes into ${businessDayLabel}'s books at ${outletName}. Start with a photo of the bill and one of the goods.`
             : step === 'supplier' ? (draft.reader === 'on' ? 'The printed name didn’t match a supplier on the list.' : 'Pick the supplier from the list.')
@@ -191,7 +191,7 @@ export function ReceiveFlow({ suppliers, expected, initialKey, billDate, busines
       ) : null}
 
       {actionBar ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-background/60 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-2xl backdrop-saturate-150 md:static md:mt-8 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
           <div className="mx-auto max-w-2xl">
             {step === 'review' ? (
               <Button size="lg" className="w-full" disabled={readOnly || busy} onClick={() => send()}>

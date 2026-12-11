@@ -34,7 +34,7 @@ create or replace function pg_temp.typed(p_by text, p_key text, p_inv text, p_to
     '[]', pg_temp.checks(), 'post', '{}', 'policy-1.0', 'checks-1.1', array['Typed in by hand: no photo yet'])
 $$;
 
-set ki.test_clock = '2026-11-20 10:00+05:30';
+set kanjo.test_clock = '2026-11-20 10:00+05:30';
 
 -- ---------------------------------------------------------------- bills typed by hand
 insert into t values ('typed', (pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000004', 'typed:one', 'TYP-1', 2500000)->>'document_id')::bigint);
@@ -192,4 +192,4 @@ do $$ begin
 end $$;
 commit;
 
-reset ki.test_clock;
+reset kanjo.test_clock;

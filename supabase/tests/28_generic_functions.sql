@@ -20,9 +20,11 @@ create or replace function pg_temp.decoded(p_b64 text) returns text language sql
   select convert_from(decode(p_b64, 'base64'), 'UTF8')
 $$;
 
-select pg_temp.is('no function body in public names the old client (its owner, bank, city, district, restaurant or phone code) or Ki Control, writes ₦, or calls naira()',
-  pg_temp.bodies_matching('(' || pg_temp.decoded('cmFodWx8emVuaXRofGxhZ29z') || '|ki control|'
+select pg_temp.is('no function body in public names the old client (its owner, bank, city, district, restaurant or phone code) or the product it was forked from, writes ₦, or calls naira()',
+  pg_temp.bodies_matching('(' || pg_temp.decoded('cmFodWx8emVuaXRofGxhZ29z') || '|' || pg_temp.decoded('a2kgY29udHJvbA==') || '|'
     || pg_temp.decoded('a2kgYmFyfHZpY3RvcmlhIGlzbGFuZHxcKzIzNA==') || '|naira\s*\(|₦)'), 'none');
+select pg_temp.is('no function body uses the fork''s old internal names (its clock and its settings)',
+  pg_temp.bodies_matching(pg_temp.decoded('XG1raVtfLl0=')), 'none');
 select pg_temp.is('the one-business helpers are gone: naira, the three-argument membership_live, policy_value(key), policy_in_force(date)',
   concat_ws(', ', to_regprocedure('public.naira(bigint)')::text, to_regprocedure('public.membership_live(date, date, timestamptz)')::text,
             to_regprocedure('public.policy_value(text)')::text, to_regprocedure('public.policy_in_force(date)')::text), '');

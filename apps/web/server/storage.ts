@@ -17,7 +17,8 @@ const already = (status: number, text: string) => status === 409 || /already exi
 interface Bucket { id: string; limit: number; types: Record<string, string>; what: string; public?: boolean }
 const PHOTOS: Bucket = { id: BUCKET, limit: MAX_PHOTO_BYTES, types: PHOTO_TYPES, what: 'photo' };
 // POS day-end reports as they came: the email's text or CSV, a PDF, or a photo of the printout.
-export const DOCUMENT_TYPES: Record<string, string> = { 'text/plain': 'txt', 'text/csv': 'csv', 'application/pdf': 'pdf', ...PHOTO_TYPES };
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const DOCUMENT_TYPES: Record<string, string> = { 'text/plain': 'txt', 'text/csv': 'csv', 'application/pdf': 'pdf', [XLSX_TYPE]: 'xlsx', ...PHOTO_TYPES };
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const DOCUMENTS: Bucket = { id: 'documents', limit: MAX_DOCUMENT_BYTES, types: DOCUMENT_TYPES, what: 'file' };
 
@@ -27,12 +28,11 @@ function ensureBucket(b: Bucket = PHOTOS): Promise<void> {
   let p = ready.get(b.id);
   if (!p) {
     p = (async () => {
-      const res = await fetch(`${base()}/bucket`, {
-        method: 'POST',
-        headers: { ...(await headers('service')), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: b.id, name: b.id, public: b.public === true, file_size_limit: b.limit, allowed_mime_types: Object.keys(b.types) }),
-      });
+      const body = JSON.stringify({ id: b.id, name: b.id, public: b.public === true, file_size_limit: b.limit, allowed_mime_types: Object.keys(b.types) });
+      const res = await fetch(`${base()}/bucket`, { method: 'POST', headers: { ...(await headers('service')), 'Content-Type': 'application/json' }, body });
       if (!res.ok && !already(res.status, await res.text())) { ready.delete(b.id); throw new Error(`Could not prepare ${b.what} storage (${res.status})`); }
+      // A bucket made before a file type was added (spreadsheets for POS reports) takes the types it accepts now.
+      if (!res.ok) await fetch(`${base()}/bucket/${b.id}`, { method: 'PUT', headers: { ...(await headers('service')), 'Content-Type': 'application/json' }, body });
     })();
     ready.set(b.id, p);
   }

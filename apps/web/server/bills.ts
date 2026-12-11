@@ -1,8 +1,8 @@
 import {
   type BillContext, type BillLine, type Kobo, type Outcome,
   DEFAULT_POLICY, invoiceKey, itemKey, parseRupees, purchase, toQtyMilli,
-} from '@ki/core';
-import { BILL_PROMPTS, type BillFields } from '@ki/reader';
+} from '@kanjo/core';
+import { BILL_PROMPTS, type BillFields } from '@kanjo/reader';
 import { calendarDate } from './dates';
 import { insert, rpc, select } from './db';
 import { orderCheck } from './orders';
@@ -83,7 +83,7 @@ export async function billContext(o: {
       ? select<{ id: number }>('service', `documents?select=id&doc_type=eq.bill&supplier_id=eq.${o.supplierId}&amount_kobo=eq.${o.total}&status=in.(posted,exception)&id=neq.${o.excludeDocId}`
         + `&submitted_at=gte.${enc(new Date(Date.now() - DEFAULT_POLICY.duplicateWindowMinutes * 60_000).toISOString())}`)
       : Promise.resolve([]),
-    // What the books say is in the till right now, for a bill paid in cash (after tonight's close, tomorrow's till).
+    // What the books say is in the cash counter right now, for a bill paid in cash (after tonight's close, tomorrow's cash counter).
     rpc<number>('service', 'till_now', { p_outlet: o.outletId }).catch(() => null),
   ]);
   const priceOf = new Map(prices.map((p) => [p.item_key, p.unit_price_kobo as Kobo]));

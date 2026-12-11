@@ -21,7 +21,7 @@ begin
   if p_got is distinct from p_want then raise exception '% -> expected %, got %', p_label, p_want, p_got; end if;
   raise notice 'PASS  %', p_label;
 end $$;
-set ki.test_clock = '2026-12-20 10:00+05:30';
+set kanjo.test_clock = '2026-12-20 10:00+05:30';
 select set_config('request.jwt.claim.sub', '', true);
 
 -- ---------------------------------------------------------------- the switches only we set are not for signed-in eyes
@@ -90,7 +90,7 @@ select public.post_entry(:'b_outlet', '2026-12-20', 'cost', 'Gas cylinder', 'ten
 select public.post_entry(:'b_outlet', '2026-12-20', 'purchase', 'Vegetables, paid in cash', 'tenancy-b:purchase',
   '[{"account":"5000","debit":80000},{"account":"1000","credit":80000}]', 'posting-1.0', :'b_staff') as b_entry2 \gset
 
-select set_config('ki.writer', 'fn', true);
+select set_config('kanjo.writer', 'fn', true);
 insert into public.suppliers (outlet_id, name, payment_terms_days) values (:'b_outlet', 'Fresh Farm Vegetables', 7) returning id as b_supplier \gset
 insert into public.supplier_aliases (outlet_id, supplier_id, alias, created_by) values (:'b_outlet', :'b_supplier', 'FRESH FARM VEG PVT LTD', :'b_owner');
 insert into public.documents (outlet_id, doc_type, doc_key, status, business_date, supplier_id, invoice_no, bill_date, mode, amount_kobo, created_by, submitted_at)
@@ -127,6 +127,14 @@ insert into public.order_requests (outlet_id, created_by, text, reader) values (
 insert into public.requests (outlet_id, kind, title, created_by) values (:'b_outlet', 'maintenance', 'Fix the cold room door', :'b_staff');
 insert into public.costs (outlet_id, business_date, line, what, amount_kobo, head, head_source, paid_by, proposed_by)
 values (:'b_outlet', '2026-12-20', 'Diesel 1,500', 'Diesel', 150000, '6100', 'person', 'cash', :'b_gm');
+-- A spend a staff member paid from their own pocket, posted, then paid back from the till (the entry is borrowed: only the
+-- row matters here).
+insert into public.costs (outlet_id, business_date, line, what, amount_kobo, head, head_source, paid_by, proposed_by, source, owed_to, status,
+                          decided_by, decided_at)
+values (:'b_outlet', '2026-12-20', 'Cleaning cloths', 'Cleaning cloths', 150000, '6800', 'person', 'staff', :'b_staff', 'staff', :'b_staff', 'posted',
+        :'b_gm', now()) returning id as b_spend \gset
+insert into public.staff_repayments (outlet_id, cost_id, person_id, amount_kobo, paid_from, paid_by, entry_id)
+values (:'b_outlet', :b_spend, :'b_staff', 150000, 'cash', :'b_gm', :b_entry2);
 insert into public.business_days (outlet_id, business_date) values (:'b_outlet', '2026-12-19') on conflict do nothing;
 -- Closed, so the switch to the tables below goes through (an unclosed day with a report would stop it).
 insert into public.day_closes (outlet_id, business_date, closed_at) values (:'b_outlet', '2026-12-19', now());
@@ -135,7 +143,23 @@ returning id as b_report \gset
 insert into public.day_voids (report_id, line_no, item, amount_kobo) values (:b_report, 1, 'Paneer tikka', 30000) returning id as b_void \gset
 insert into public.void_reasons (void_id, reason, given_by) values (:b_void, 'The guest changed the order', :'b_gm');
 insert into public.inbound_emails (sender, subject, sha256, raw) values ('reports@pos.test', 'Report', 'tenancy-b-row', '{}') returning id as b_mail \gset
+-- Money in: a card settlement for the closed day, a Swiggy payout with one order, and the platform's terms (entries are
+-- borrowed: only the rows matter here).
+insert into public.settlements (outlet_id, channel, paid_on, reference, gross_kobo, fee_kobo, fee_gst_kobo, net_kobo, source, created_by)
+values (:'b_outlet', 'card', '2026-12-20', 'TENANCY-B-SETTLE', 100000, 2000, 360, 97640, 'typed', :'b_acct') returning id as b_settlement \gset
+insert into public.settlement_days (settlement_id, business_date, amount_kobo) values (:b_settlement, '2026-12-19', 100000);
+insert into public.platform_terms (outlet_id, platform, commission_bp, effective_from, set_by) values (:'b_outlet', 'swiggy', 2200, '2026-12-01', :'b_owner');
+insert into public.platform_payouts (outlet_id, platform, paid_on, utr, orders_kobo, commission_kobo, net_kobo, source, created_by)
+values (:'b_outlet', 'swiggy', '2026-12-20', 'TENANCY-B-UTR', 50000, 11000, 39000, 'typed', :'b_acct') returning id as b_payout \gset
+insert into public.platform_payout_orders (payout_id, outlet_id, platform, order_ref, order_date, order_kobo)
+values (:b_payout, :'b_outlet', 'swiggy', 'TB-1', '2026-12-19', 50000);
 insert into public.pos_emails (inbound_email_id, outlet_id, business_date, received_at) values (:b_mail, :'b_outlet', '2026-12-19', now());
+-- Reports (Phase 4): a bill's GST, a stock count, the owner's morning summary, and a Tally ledger name.
+insert into public.bill_gst (outlet_id, document_id, taxable_kobo, cgst_kobo, sgst_kobo, claimed, entered_by) values (:'b_outlet', :b_bill, 200000, 5000, 5000, false, :'b_acct');
+insert into public.stock_counts (outlet_id, month, counted, value_kobo, book_kobo, counted_by) values (:'b_outlet', '2026-11-01', true, 500000, 0, :'b_gm');
+insert into public.daily_summaries (outlet_id, business_date, title, body, figures) values (:'b_outlet', '2026-12-19', 'B, Saturday', 'Nothing much', '{}');
+insert into public.tally_ledgers (outlet_id, account_code, ledger_name, set_by) values (:'b_outlet', '5000', 'Purchase A/c', :'b_acct');
+insert into public.day_lock_rules (outlet_id, from_date, auto, lock_time, set_by, set_at) values (:'b_outlet', '2026-11-01', true, '09:30', :'b_gm', public.kanjo_now());
 insert into public.month_closes (outlet_id, month) values (:'b_outlet', '2026-11-01');
 insert into public.parallel_sheets (outlet_id, month, csv, sha256, lines, entered_by)
 values (:'b_outlet', '2026-11-01', 'date,amount', repeat('b', 64), 1, :'b_acct') returning id as b_sheet \gset
@@ -143,7 +167,10 @@ insert into public.parallel_days (outlet_id, day, sheet_id, sheet_credit_kobo, s
 insert into public.parallel_signoffs (outlet_id, clean_days, through_day, signed_by) values (:'b_outlet', 30, '2026-11-30', :'b_owner');
 insert into public.report_snapshots (outlet_id, month, kind, content, sha256, created_by)
 values (:'b_outlet', '2026-11-01', 'purchases_sheet', 'sheet', repeat('c', 64), :'b_acct');
-insert into public.adjustment_requests (outlet_id, proposed_by, reason) values (:'b_outlet', :'b_acct', 'A bill was typed twice');
+insert into public.adjustment_requests (outlet_id, proposed_by, reason) values (:'b_outlet', :'b_acct', 'A bill was typed twice')
+returning id as b_adjustment \gset
+insert into public.legacy_tax_splits (outlet_id, business_date, sales_entry_id, moved_kobo, cgst_kobo, sgst_kobo, vat_kobo, service_kobo, source, adjustment_id, created_by)
+values (:'b_outlet', '2026-12-19', :b_entry, 5000, 2500, 2500, 0, 0, 'typed', :b_adjustment, :'b_acct');
 insert into public.entry_confirmations (entry_id, confirmed_by) values (:b_entry, :'b_acct');
 insert into public.notifications (outlet_id, person_id, kind, title) values (:'b_outlet', :'b_owner', 'account', 'Welcome');
 insert into public.connection_tests (source, note) values ('app', 'tenancy');
@@ -168,7 +195,7 @@ insert into public.line_voids (line_id, visit_id, requested_by, reason) values (
 insert into public.bill_discounts (visit_id, amount_kobo, reason, requested_by) values (:'b_visit', 5000, 'A regular guest', :'b_gm');
 insert into public.bill_payments (visit_id, outlet_id, method, amount_kobo, taken_by, taken_at, payment_key)
 values (:'b_visit', :'b_outlet', 'card', 33600, :'b_gm', now(), gen_random_uuid());
-select set_config('ki.writer', '', true);
+select set_config('kanjo.writer', '', true);
 
 select pg_temp.look('after');
 select pg_temp.count_all('after');
@@ -328,5 +355,5 @@ select pg_temp.is('and so does its accountant', pg_temp.purchases_as('aaaaaaaa-0
 select pg_temp.is('its GM gets zeros', pg_temp.purchases_as('aaaaaaaa-0000-0000-0000-000000000003'), '0/0');
 select pg_temp.is('so does a person from business B', pg_temp.purchases_as(:'b_owner'), '0/0');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 rollback;

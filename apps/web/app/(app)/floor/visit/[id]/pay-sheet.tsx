@@ -2,19 +2,19 @@
 import { useRef, useState, useTransition } from 'react';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, plainRupees, type PaymentMethod } from '@ki/core';
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, plainRupees, type PaymentMethod } from '@kanjo/core';
 import { UNREACHABLE } from '@/lib/brand';
 import type { PaymentPart, VisitDetail } from '@/server/floor';
-import { newKey, paise, tableName } from '@/components/ki/floor/lines';
-import { Choice, ChoiceItem } from '@/components/ki/choice';
-import { Money } from '@/components/ki/money';
-import { MoneyInput } from '@/components/ki/money-input';
-import { Notice } from '@/components/ki/notice';
+import { newKey, paise, tableName } from '@/components/kanjo/floor/lines';
+import { Choice, ChoiceItem } from '@/components/kanjo/choice';
+import { Money } from '@/components/kanjo/money';
+import { MoneyInput } from '@/components/kanjo/money-input';
+import { Notice } from '@/components/kanjo/notice';
 import {
   ResponsiveDialog, ResponsiveDialogBody, ResponsiveDialogContent, ResponsiveDialogDescription, ResponsiveDialogFooter, ResponsiveDialogHeader,
   ResponsiveDialogTitle,
-} from '@/components/ki/responsive-dialog';
-import { SuccessMark } from '@/components/ki/success-mark';
+} from '@/components/kanjo/responsive-dialog';
+import { SuccessMark } from '@/components/kanjo/success-mark';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -107,7 +107,7 @@ export function PaySheet({ open, onOpenChange, d, onStale, onPaid }: {
               {done.invoice_no ? `Bill number ${done.invoice_no}. ` : ''}{table} is free.
             </ResponsiveDialogDescription>
             {done.change_kobo ? (
-              <p className="mt-6 rounded-2xl bg-success-soft px-4 py-4 text-success" role="status">
+              <p className="mt-6 rounded-xl bg-success-soft px-4 py-3 text-success" role="status">
                 <span className="block text-sm font-semibold">Change to give back</span>
                 <Money kobo={done.change_kobo} variant="hero" plain />
               </p>
@@ -124,14 +124,14 @@ export function PaySheet({ open, onOpenChange, d, onStale, onPaid }: {
               {changed ? (
                 <Notice tone="wait" title="The bill changed since it was shown">
                   <span className="block">Show it to the guest again before taking payment.</span>
-                  <Button size="sm" variant="outline" className="mt-2 bg-card" onClick={() => reset()}><RefreshCw aria-hidden />Use the new bill</Button>
+                  <Button size="sm" variant="outline" className="mt-2" onClick={() => reset()}><RefreshCw aria-hidden />Use the new bill</Button>
                 </Notice>
               ) : null}
               {parts.map((p, i) => {
                 const r = read[i]!;
                 const id = `pay-${i}`;
                 return (
-                  <fieldset key={i} className="space-y-3 rounded-2xl border bg-card p-4">
+                  <fieldset key={i} className="space-y-3 rounded-2xl bg-card p-5">
                     <legend className="sr-only">Part {i + 1}</legend>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold">{parts.length > 1 ? `Part ${i + 1}` : 'Paid by'}</span>
@@ -167,7 +167,7 @@ export function PaySheet({ open, onOpenChange, d, onStale, onPaid }: {
                 );
               })}
               <div className="flex items-center justify-between gap-3">
-                <Button variant="outline" className="bg-card" disabled={parts.length >= MAX_PARTS}
+                <Button variant="outline" disabled={parts.length >= MAX_PARTS}
                   onClick={() => setParts((ps) => [...ps, blank(Math.max(0, left))])}>
                   <Plus aria-hidden />Split
                 </Button>

@@ -38,7 +38,7 @@ insert into public.people (id, display_name) values
   ('aaaaaaaa-0000-0000-0000-000000000009', 'Rohit Sawant (waiter)'),
   ('aaaaaaaa-0000-0000-0000-000000000010', 'Meena Pawar (cook)');
 -- Local sign-in: each seeded person's phone and PIN, for development only. The live database never runs this file;
--- its first account, a platform admin, is made by `npm run bootstrap -w @ki/web` (refused here: the seed has one).
+-- its first account, a platform admin, is made by `npm run bootstrap -w @kanjo/web` (refused here: the seed has one).
 --   Vikram +919800000001 / 410261   Priya +919800000002 / 520372   Kavita +919800000003 / 630483
 --   Ravi +919800000004 / 740594   Suresh +919800000005 / 850605   Sanjay +919800000006 / 960716
 --   Neha (Tapri Corner Café) +919800000007 / 170827   Ananya (platform console, /platform) +919800000008 / 280938
@@ -89,7 +89,7 @@ from (values ('bbbbbbbb-0000-0000-0000-000000000001', '+919820012301', 'Ramesh',
 where suppliers.id = v.id::uuid;
 
 -- The walkthrough day at Bandra. Days lock at 11:00 the next morning, so each posting sets the clock to when it happened.
-set ki.test_clock = '2026-10-25 22:00+05:30';
+set kanjo.test_clock = '2026-10-25 22:00+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-25','opening','Balances brought forward, agreed to supplier statements','opening',
   '[{"account":"1000","debit":5000000},{"account":"1020","debit":65000000},
     {"account":"2000","credit":1860000,"supplier":"bbbbbbbb-0000-0000-0000-000000000001"},
@@ -98,41 +98,43 @@ select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-25','op
     {"account":"2000","credit":12845000,"supplier":"bbbbbbbb-0000-0000-0000-000000000004"},
     {"account":"3900","credit":48365000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000002');
 
-set ki.test_clock = '2026-10-26 09:40+05:30';
+set kanjo.test_clock = '2026-10-26 09:40+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','purchase','Purchase bill, Fresh Farm Vegetables INV-4471','bill:veg:INV-4471',
   '[{"account":"5000","debit":752000},{"account":"2000","credit":752000,"supplier":"bbbbbbbb-0000-0000-0000-000000000001"}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000004');
 
-set ki.test_clock = '2026-10-26 10:52+05:30';
+set kanjo.test_clock = '2026-10-26 10:52+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','purchase','Purchase bill, Konkan Coast Seafood KCS-2291','bill:fish:KCS-2291',
   '[{"account":"5000","debit":2800000},{"account":"2000","credit":2800000,"supplier":"bbbbbbbb-0000-0000-0000-000000000002"}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000001');
 
-set ki.test_clock = '2026-10-26 12:30+05:30';
+set kanjo.test_clock = '2026-10-26 12:30+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','purchase','Purchase bill, Bandra supermarket receipt','bill:market:1230',
   '[{"account":"5000","debit":235000},{"account":"1000","credit":235000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000004');
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','cost','Generator diesel, 60 litres','cost:diesel:1026',
   '[{"account":"6100","debit":552000},{"account":"1020","credit":552000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000001');
 
--- The day's sales take the 5% GST out of the takings: card, cash, UPI (with transfers) and one guest on account.
-set ki.test_clock = '2026-10-27 00:40+05:30';
+-- The day's sales take the 5% GST out of the takings: card, cash, UPI (with transfers) and one guest on account. Posted
+-- as the books posted sales before the tax split (every tax in 2300, UPI straight to the bank): the day the one-time
+-- correction on Reconcile moves to CGST and SGST.
+set kanjo.test_clock = '2026-10-27 00:40+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','sales','Sales, 2026-10-26','sales:1026',
   '[{"account":"1010","debit":5220000},{"account":"1000","debit":2650000},{"account":"1020","debit":7800000},
     {"account":"1100","debit":500000},{"account":"4900","debit":330000},{"account":"4000","credit":15730000},{"account":"2300","credit":770000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000003');
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','cash_count','Cash count difference','cash:1026',
   '[{"account":"6900","debit":20000},{"account":"1000","credit":20000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000003');
 
-set ki.test_clock = '2026-10-27 10:20+05:30';
+set kanjo.test_clock = '2026-10-27 10:20+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-26','purchase','Purchase bill, Fresh Farm Vegetables INV-4478','bill:veg:INV-4478',
   '[{"account":"5000","debit":124000},{"account":"2000","credit":124000,"supplier":"bbbbbbbb-0000-0000-0000-000000000001"}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000004');
 
-set ki.test_clock = '2026-10-27 15:00+05:30';
+set kanjo.test_clock = '2026-10-27 15:00+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-10-27','settlement','Card settlement, CS-1026','settle:1026',
   '[{"account":"1020","debit":5167800},{"account":"6700","debit":52200},{"account":"1010","credit":5220000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000002');
 
-set ki.test_clock = '2026-11-02 10:00+05:30';
+set kanjo.test_clock = '2026-11-02 10:00+05:30';
 select public.post_entry('11111111-1111-1111-1111-111111111111','2026-11-02','payment','Payment to Konkan Coast Seafood, NEFT-2','pay:fish:1102',
   '[{"account":"2000","debit":7050000,"supplier":"bbbbbbbb-0000-0000-0000-000000000002"},{"account":"1020","credit":7050000}]','posting-1.0','aaaaaaaa-0000-0000-0000-000000000001');
 
-reset ki.test_clock;
+reset kanjo.test_clock;
 
 -- posted_at comes from the database's real clock, so restamp each entry with the walkthrough time it happened.
 -- Fake data only: the append-only guard is paused for this one statement. The seal does not cover posted_at.
@@ -158,7 +160,7 @@ insert into public.supplier_aliases (outlet_id, supplier_id, alias) values
   ('11111111-1111-1111-1111-111111111111', 'bbbbbbbb-0000-0000-0000-000000000003', 'City Beverages Distributors'),
   ('11111111-1111-1111-1111-111111111111', 'bbbbbbbb-0000-0000-0000-000000000004', 'Vashi Grain Traders and Co');
 
-set ki.writer = 'fn'; -- documents, exceptions and orders are otherwise written only by their database functions
+set kanjo.writer = 'fn'; -- documents, exceptions and orders are otherwise written only by their database functions
 
 -- Orders. The vegetables are a standing order the GM approved on the first night; today's drinks are approved;
 -- the chef's message last night asked for pomfret (waiting for the GM) and rice, which the GM sent on to the owner
@@ -265,7 +267,7 @@ insert into public.costs (outlet_id, business_date, line, what, amount_kobo, hea
   ('11111111-1111-1111-1111-111111111111', public.business_date_for(now()), 'generator diesel top-up 4600 cash', 'Generator diesel top-up', 460000,
    '6100', 'words', 'cash', 'proposed', 'aaaaaaaa-0000-0000-0000-000000000003', now() - interval '1 hour');
 select public.notify('11111111-1111-1111-1111-111111111111', '{owner}', null, 'cost', 'Cost to approve',
-  'Kavita Rao: Generator diesel top-up, ₹4,600 from the till', '/costs', 'aaaaaaaa-0000-0000-0000-000000000003');
+  'Kavita Rao: Generator diesel top-up, ₹4,600 from the cash counter', '/costs', 'aaaaaaaa-0000-0000-0000-000000000003');
 -- The floor at Lower Parel. Its floor settings (invoice code LP) and its two stations, Kitchen and Bar, came with the
 -- outlet. The menu: veg, non-veg and egg dishes, prices in paise, each going to the station that prepares it; bottled
 -- water takes no preparation, so it skips the stations. Then tables 1 to 8.
@@ -297,4 +299,4 @@ left join public.stations s on s.outlet_id = c.outlet_id and s.name = d.station;
 insert into public.dining_tables (outlet_id, label, seats, sort)
 select '44444444-4444-4444-4444-444444444444', t.n::text, t.seats, t.n
 from (values (1, 2), (2, 2), (3, 4), (4, 4), (5, 4), (6, 6), (7, 6), (8, 8)) as t(n, seats);
-reset ki.writer;
+reset kanjo.writer;

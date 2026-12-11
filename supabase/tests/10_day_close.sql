@@ -21,15 +21,17 @@ insert into public.people (id, display_name) values ('aaaaaaaa-0000-0000-0000-00
 insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
   ('aaaaaaaa-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 'staff', '{ordering}', date '2025-10-01') on conflict do nothing;
 
--- ₹10,00,000 gross, ₹50,000 discounts, ₹75,000 taxes and service; guests paid ₹6,00,000 card, ₹2,50,000 cash, ₹1,00,000 transfer.
+-- ₹10,00,000 gross, ₹50,000 discounts, ₹50,000 GST (CGST and SGST ₹25,000 each) and ₹25,000 service charge; guests paid
+-- ₹6,00,000 card, ₹2,50,000 cash, ₹1,00,000 bank transfer (no UPI: test 33 takes UPI to its own clearing account).
 create or replace function pg_temp.fields() returns jsonb language sql as $$
-  select '{"gross":100000000,"discounts":5000000,"taxes":7500000,"covers":40,"bills":18,"card":60000000,"cash":25000000,"transfer":10000000,"guest_credit":0}'::jsonb
+  select '{"gross":100000000,"discounts":5000000,"taxes":5000000,"cgst":2500000,"sgst":2500000,"vat":0,"service":2500000,"covers":40,"bills":18,"card":60000000,"cash":25000000,"transfer":10000000,"upi":0,"guest_credit":0}'::jsonb
 $$;
 create or replace function pg_temp.sales(p_card bigint default 60000000) returns jsonb language sql as $$
   select jsonb_build_object('memo', 'Sales', 'rule_version', 'posting-1.0', 'lines', jsonb_build_array(
     jsonb_build_object('account', '1010', 'debit', p_card), jsonb_build_object('account', '1000', 'debit', 25000000),
     jsonb_build_object('account', '1020', 'debit', 10000000), jsonb_build_object('account', '4900', 'debit', 5000000),
-    jsonb_build_object('account', '4000', 'credit', 92500000 + p_card - 60000000), jsonb_build_object('account', '2300', 'credit', 7500000)))
+    jsonb_build_object('account', '4000', 'credit', 92500000 + p_card - 60000000), jsonb_build_object('account', '2310', 'credit', 2500000),
+    jsonb_build_object('account', '2320', 'credit', 2500000), jsonb_build_object('account', '4100', 'credit', 2500000)))
 $$;
 create or replace function pg_temp.pair(p_dr text, p_cr text, p_amount bigint) returns jsonb language sql as $$
   select jsonb_build_object('memo', 'Entry', 'rule_version', 'posting-1.0', 'lines', jsonb_build_array(
@@ -42,7 +44,7 @@ $$;
 drop table if exists t;
 create temp table t (name text primary key, id bigint);
 
-set ki.test_clock = '2026-12-01 21:00+05:30';
+set kanjo.test_clock = '2026-12-01 21:00+05:30';
 
 -- ---------------------------------------------------------------- the report and the slip
 select pg_temp.refused($q$select public.save_pos_report('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000004', '2026-12-01', 'typed', null, null, null, pg_temp.fields(), '[]')$q$,
@@ -84,7 +86,7 @@ select pg_temp.refused($q$select public.record_cash_count('22222222-2222-2222-22
 select pg_temp.refused($q$select public.record_banking('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000003', 0, null)$q$,
   '%already counted%', 'the banking can''t change after the count');
 select pg_temp.refused($q$select public.save_pos_report('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000003', '2026-12-01', 'typed', null, null, null, pg_temp.fields(), '[]')$q$,
-  '%already counted%', 'the report can''t be replaced after the count');
+  '%say why the report is being replaced%', 'after the count a replacement report must say why');
 
 -- ---------------------------------------------------------------- the gates
 select pg_temp.refused($q$select pg_temp.close('2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000003', pg_temp.sales(), 30000)$q$,
@@ -130,7 +132,7 @@ select pg_temp.refused($q$select public.record_slip('22222222-2222-2222-2222-222
 select pg_temp.is('the owner is told the day closed', (select count(*)::text from public.notifications where person_id = 'aaaaaaaa-0000-0000-0000-000000000001' and title like 'Day closed%' and outlet_id = '22222222-2222-2222-2222-222222222222'), '1');
 
 -- ---------------------------------------------------------------- the settlement makes it final
-set ki.test_clock = '2026-12-02 10:00+05:30';
+set kanjo.test_clock = '2026-12-02 10:00+05:30';
 select pg_temp.refused($q$select public.submit_settlement('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000003', 59250000, 750000, 'CS-1', '{}')$q$,
   '%only the accountant or the owner%', 'the GM doesn''t enter settlements');
 select pg_temp.refused($q$select public.submit_settlement('22222222-2222-2222-2222-222222222222', '2026-12-01', 'aaaaaaaa-0000-0000-0000-000000000001', 59250000, 700000, 'CS-1', '{}')$q$,
@@ -146,7 +148,7 @@ select pg_temp.refused($q$select public.submit_settlement('22222222-2222-2222-22
   '%already settled%', 'a day is settled once');
 
 -- ---------------------------------------------------------------- a big cash difference waits for the owner
-set ki.test_clock = '2026-12-02 22:00+05:30';
+set kanjo.test_clock = '2026-12-02 22:00+05:30';
 select public.save_pos_report('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000003', '2026-12-02', 'typed', null, null, null, pg_temp.fields(), '[]');
 select public.record_slip('22222222-2222-2222-2222-222222222222', '2026-12-02', 'aaaaaaaa-0000-0000-0000-000000000003', 60000000);
 select public.record_banking('22222222-2222-2222-2222-222222222222', '2026-12-02', 'aaaaaaaa-0000-0000-0000-000000000003', 10000000, 'GTB 4412');
@@ -188,4 +190,4 @@ commit;
 select pg_temp.is('the test outlet''s books still balance and its seal holds',
   (select (sum(l.debit_kobo) = sum(l.credit_kobo))::text from public.journal_lines l join public.journal_entries e on e.id = l.entry_id where e.outlet_id = '22222222-2222-2222-2222-222222222222') || ','
   || coalesce(public.verify_chain('22222222-2222-2222-2222-222222222222')::text, 'intact'), 'true,intact');
-reset ki.test_clock;
+reset kanjo.test_clock;
