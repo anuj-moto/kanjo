@@ -21,13 +21,45 @@ let w: World;
 beforeAll(async () => {
   w = world('Insights');
   await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.veg, lines: [['Tomatoes (crate)', 10, 900]] });
-  await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.veg, mode: 'cash', lines: [['Capsicum (kg)', 20, 150]] });
+  await receiveBill({
+    by: w.people.receiver,
+    supplierId: w.suppliers.veg,
+    mode: 'cash',
+    lines: [['Capsicum (kg)', 20, 150]],
+  });
   await as(w.people.owner);
-  await sendCost({ line: 'diesel 4800 bank', what: 'Diesel', amount: '4800', head: '6100', headSource: 'words', paidBy: 'bank' });
+  await sendCost({
+    line: 'diesel 4800 bank',
+    what: 'Diesel',
+    amount: '4800',
+    head: '6100',
+    headSource: 'words',
+    paidBy: 'bank',
+  });
   await as(w.people.gm);
   const fd = new FormData();
   fd.set('date', today());
-  fd.set('input', JSON.stringify({ source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', cgst: '3,850', sgst: '3,850', vat: '', service: '', covers: '142', bills: '58', card: '52,200', cash: '31,500', upi: '78,000', transfer: '', guestCredit: '', voids: [] }));
+  fd.set(
+    'input',
+    JSON.stringify({
+      source: 'typed',
+      raw: '',
+      gross: '1,65,000',
+      discounts: '3,300',
+      cgst: '3,850',
+      sgst: '3,850',
+      vat: '',
+      service: '',
+      covers: '142',
+      bills: '58',
+      card: '52,200',
+      cash: '31,500',
+      upi: '78,000',
+      transfer: '',
+      guestCredit: '',
+      voids: [],
+    }),
+  );
   await saveSalesReport(fd);
   await saveSlip(today(), '52,200');
   await saveBanking(today(), '20,000', 'HDFC-DEP-7');
@@ -42,14 +74,28 @@ const url = (q: string) => new Request(`http://localhost:3000/insights/export?${
 describe('Insights and exports', () => {
   it("Insights' net sales, cost of sales, running costs and profit are the books' own figures", async () => {
     const d = await insights(w.people.owner.id, w.outlet, rangeFor('custom', today(), { from: today(), to: today() }));
-    expect(d.totals).toMatchObject({ netSales: 15_400_000, costOfSales: 1_200_000, operating: 480_000, profit: 13_720_000 });
+    expect(d.totals).toMatchObject({
+      netSales: 15_400_000,
+      costOfSales: 1_200_000,
+      operating: 480_000,
+      profit: 13_720_000,
+    });
     // The same from the trial balance.
     const tb = await trialBalance({ personId: w.people.accountant.id }, w.outlet);
-    const net = (code: string) => { const r = tb.find((x) => x.account_code === code); return (r?.credit_kobo ?? 0) - (r?.debit_kobo ?? 0); };
+    const net = (code: string) => {
+      const r = tb.find((x) => x.account_code === code);
+      return (r?.credit_kobo ?? 0) - (r?.debit_kobo ?? 0);
+    };
     expect(net('4000') + net('4900')).toBe(d.totals.netSales);
     expect(-net('5000')).toBe(d.totals.costOfSales);
     // Cash and bank at the end match the books' balances.
-    const balance = (account: string) => rpc<number>('service', 'account_balance', { p_outlet: w.outlet, p_account: account, p_through: today(), p_supplier: null });
+    const balance = (account: string) =>
+      rpc<number>('service', 'account_balance', {
+        p_outlet: w.outlet,
+        p_account: account,
+        p_through: today(),
+        p_supplier: null,
+      });
     expect(d.closing).toEqual({ cash: Number(await balance('1000')), bank: Number(await balance('1020')) });
   });
 
@@ -59,12 +105,23 @@ describe('Insights and exports', () => {
       const xlsx = await exportReport(url(`report=${report}&format=xlsx&from=${today()}&to=${today()}`));
       expect(xlsx.status, `${report} as Excel`).toBe(200);
       expect(xlsx.headers.get('content-type')).toContain('spreadsheetml');
-      expect(Buffer.from(await xlsx.arrayBuffer()).subarray(0, 2).toString()).toBe('PK');
+      expect(
+        Buffer.from(await xlsx.arrayBuffer())
+          .subarray(0, 2)
+          .toString(),
+      ).toBe('PK');
     }
     const pdf = await exportReport(url(`report=summary&format=pdf&from=${today()}&to=${today()}`));
     expect(pdf.status).toBe(200);
-    expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString()).toBe('%PDF');
-    const logged = await select<{ action: string }>('service', `audit_log?select=action&actor=eq.${w.people.owner.id}&action=eq.export`);
+    expect(
+      Buffer.from(await pdf.arrayBuffer())
+        .subarray(0, 4)
+        .toString(),
+    ).toBe('%PDF');
+    const logged = await select<{ action: string }>(
+      'service',
+      `audit_log?select=action&actor=eq.${w.people.owner.id}&action=eq.export`,
+    );
     expect(logged.length).toBe(5);
   }, 90_000);
 
@@ -79,7 +136,9 @@ describe('Insights and exports', () => {
 
   it("the accountant downloads the month's purchases sheet; the GM can't", async () => {
     await as(w.people.accountant);
-    const res = await exportMonth(new Request(`http://localhost:3000/reconcile/month/export?month=${today().slice(0, 7)}-01`));
+    const res = await exportMonth(
+      new Request(`http://localhost:3000/reconcile/month/export?month=${today().slice(0, 7)}-01`),
+    );
     expect(res.status).toBe(200);
     expect(res.headers.get('content-disposition')).toMatch(/purchases-\d{4}-\d{2}-draft\.csv/);
     expect(await res.text()).toContain(w.supplierNames.veg);

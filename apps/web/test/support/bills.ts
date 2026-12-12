@@ -18,7 +18,7 @@ export interface BillSpec {
   mode?: 'credit' | 'cash';
   orderId?: number | null;
   billDate?: string;
-  typedTotal?: number;                 // what's typed from the paper, when it differs from the lines
+  typedTotal?: number; // what's typed from the paper, when it differs from the lines
   photos?: ('bill_photo' | 'goods_photo')[];
   extra?: Partial<SubmitInput>;
 }
@@ -32,7 +32,9 @@ export async function startBill(s: Pick<BillSpec, 'by' | 'photos' | 'lines' | 't
   let documentId = 0;
   for (const kind of s.photos ?? ['bill_photo', 'goods_photo']) {
     const fd = new FormData();
-    fd.set('photo', photo(`${kind}.png`)); fd.set('kind', kind); fd.set('docKey', key);
+    fd.set('photo', photo(`${kind}.png`));
+    fd.set('kind', kind);
+    fd.set('docKey', key);
     const r = await addBillPhoto(fd);
     if (!r.ok) throw new Error(`photo refused: ${r.message}`);
     documentId = r.documentId;
@@ -49,9 +51,19 @@ export async function receiveBill(s: BillSpec) {
 }
 
 export const detailsFor = (s: BillSpec, documentId: number): SubmitInput => ({
-  documentId, supplierId: s.supplierId, invoiceNo: s.invoice ?? `INV-${randomUUID().slice(0, 8)}`, noInvoiceNo: false,
-  billDate: s.billDate ?? calendarDate(), mode: s.mode ?? 'credit', orderId: s.orderId ?? null,
-  lines: s.lines.map(([item, qty, price]) => ({ item, qty: String(qty), unitPrice: String(price), amount: String(qty * price) })),
+  documentId,
+  supplierId: s.supplierId,
+  invoiceNo: s.invoice ?? `INV-${randomUUID().slice(0, 8)}`,
+  noInvoiceNo: false,
+  billDate: s.billDate ?? calendarDate(),
+  mode: s.mode ?? 'credit',
+  orderId: s.orderId ?? null,
+  lines: s.lines.map(([item, qty, price]) => ({
+    item,
+    qty: String(qty),
+    unitPrice: String(price),
+    amount: String(qty * price),
+  })),
   ...s.extra,
 });
 
@@ -59,12 +71,21 @@ export const detailsFor = (s: BillSpec, documentId: number): SubmitInput => ({
 export async function withoutClaude<T>(run: () => Promise<T>): Promise<T> {
   const key = process.env.ANTHROPIC_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
-  try { return await run(); } finally { process.env.ANTHROPIC_API_KEY = key; }
+  try {
+    return await run();
+  } finally {
+    process.env.ANTHROPIC_API_KEY = key;
+  }
 }
 
 /** For a whole scenario file where people type bills in: the reader is off, as with no Claude key, and back on after. */
 export function readerOffInThisFile() {
   let key: string | undefined;
-  beforeAll(() => { key = process.env.ANTHROPIC_API_KEY; delete process.env.ANTHROPIC_API_KEY; });
-  afterAll(() => { process.env.ANTHROPIC_API_KEY = key; });
+  beforeAll(() => {
+    key = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+  });
+  afterAll(() => {
+    process.env.ANTHROPIC_API_KEY = key;
+  });
 }

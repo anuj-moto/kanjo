@@ -1,7 +1,28 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { useRouter } from 'next/navigation';
-import { BellRing, ChefHat, CircleCheck, CircleX, Clock, Minus, Plus, ReceiptText, X, type LucideIcon } from 'lucide-react';
+import {
+  BellRing,
+  ChefHat,
+  CircleCheck,
+  CircleX,
+  Clock,
+  Minus,
+  Plus,
+  ReceiptText,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from 'cn';
 import type { LineStatus } from '@kanjo/core';
 import { Money } from '@/components/kanjo/money';
@@ -17,7 +38,11 @@ import type { GuestLine, GuestOrder, GuestView } from '@/server/guest';
 type LiveConfig = Parameters<typeof useLive>[0];
 
 /** A dish as the cart shows it: the menu's own name and price. The database prices the order itself. */
-export interface CartDish { id: string; name: string; price_kobo: number }
+export interface CartDish {
+  id: string;
+  name: string;
+  price_kobo: number;
+}
 
 // place_guest_order's limits: 20 of one dish, 40 in all, 30 different dishes.
 const MAX_OF_ONE = 20;
@@ -30,10 +55,19 @@ const GONE = 'This table’s code isn’t working any more. Please ask your wait
 
 // Every control: a 44 px target and a focus ring that shows on the page whatever the restaurant's colour.
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground';
-const SOLID = cn('bg-[var(--g-brand)] font-bold text-[var(--g-on-brand)] transition-transform active:scale-[0.98] disabled:opacity-50', FOCUS);
-const PLAIN = cn('border border-input bg-card font-semibold text-foreground transition-transform active:scale-[0.98] disabled:opacity-50', FOCUS);
+const SOLID = cn(
+  'bg-[var(--g-brand)] font-bold text-[var(--g-on-brand)] transition-transform active:scale-[0.98] disabled:opacity-50',
+  FOCUS,
+);
+const PLAIN = cn(
+  'border border-input bg-card font-semibold text-foreground transition-transform active:scale-[0.98] disabled:opacity-50',
+  FOCUS,
+);
 
-interface CartLine { qty: number; note: string }
+interface CartLine {
+  qty: number;
+  note: string;
+}
 type Cart = Record<string, CartLine>;
 
 interface Shared {
@@ -91,26 +125,37 @@ const TONE: Record<Tone, { icon: LucideIcon; cls: string }> = {
 /** What a guest reads for one unit of a dish. `now` is null until the page is running, so the server and the phone agree. */
 function lineLabel(l: GuestLine, now: number | null): { text: string; tone: Tone } {
   switch (l.status) {
-    case 'waiting': return { text: 'Sent to your waiter', tone: 'wait' };
-    case 'new': return { text: 'Accepted', tone: 'ok' };
+    case 'waiting':
+      return { text: 'Sent to your waiter', tone: 'wait' };
+    case 'new':
+      return { text: 'Accepted', tone: 'ok' };
     case 'preparing': {
-      const due = l.due_at ? Date.parse(l.due_at) : l.started_at ? Date.parse(l.started_at) + l.prep_minutes * 60_000 : NaN;
+      const due = l.due_at
+        ? Date.parse(l.due_at)
+        : l.started_at
+          ? Date.parse(l.started_at) + l.prep_minutes * 60_000
+          : NaN;
       if (now === null || !Number.isFinite(due)) return { text: 'Preparing', tone: 'busy' };
       const left = due - now;
       return left > 0
         ? { text: `Preparing · about ${Math.max(1, Math.ceil(left / 60_000))} min`, tone: 'busy' }
         : { text: 'Taking a little longer', tone: 'busy' };
     }
-    case 'ready': return { text: 'Ready', tone: 'ready' };
-    case 'served': return { text: 'Served', tone: 'done' };
-    case 'cancelled': return { text: 'Cancelled', tone: 'off' };
-    case 'voided': return { text: 'Removed', tone: 'off' };
+    case 'ready':
+      return { text: 'Ready', tone: 'ready' };
+    case 'served':
+      return { text: 'Served', tone: 'done' };
+    case 'cancelled':
+      return { text: 'Cancelled', tone: 'off' };
+    case 'voided':
+      return { text: 'Removed', tone: 'off' };
   }
 }
 
 /** Identical units (same dish, note and progress) as one row: "2 × Paneer tikka". */
 function grouped(lines: GuestLine[], now: number | null) {
-  const out: { key: string; name: string; note: string | null; count: number; label: ReturnType<typeof lineLabel> }[] = [];
+  const out: { key: string; name: string; note: string | null; count: number; label: ReturnType<typeof lineLabel> }[] =
+    [];
   for (const l of lines) {
     const label = lineLabel(l, now);
     const key = `${l.name}\n${l.note ?? ''}\n${label.text}`;
@@ -121,7 +166,8 @@ function grouped(lines: GuestLine[], now: number | null) {
   return out;
 }
 
-const listOf = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+const listOf = (names: string[]) =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** What changed between two states of the page, in words a screen reader says politely. */
 function changes(was: GuestView, now: GuestView): string {
@@ -135,8 +181,13 @@ function changes(was: GuestView, now: GuestView): string {
     if (o.status === 'cancelled') said.push('Your order was cancelled.');
   }
   const lineWas = new Map(was.orders.flatMap((o) => o.lines.map((l) => [l.id, l.status] as const)));
-  const movedTo = (to: LineStatus) => [...new Set(now.orders.flatMap((o) => o.lines
-    .filter((l) => l.status === to && lineWas.has(l.id) && lineWas.get(l.id) !== to).map((l) => l.name)))];
+  const movedTo = (to: LineStatus) => [
+    ...new Set(
+      now.orders.flatMap((o) =>
+        o.lines.filter((l) => l.status === to && lineWas.has(l.id) && lineWas.get(l.id) !== to).map((l) => l.name),
+      ),
+    ),
+  ];
   const cooking = movedTo('preparing');
   const ready = movedTo('ready');
   if (cooking.length) said.push(`Being prepared: ${listOf(cooking)}.`);
@@ -145,7 +196,14 @@ function changes(was: GuestView, now: GuestView): string {
   return said.join(' ');
 }
 
-export function GuestTable({ token, initial, fresh, config, dishes, children }: {
+export function GuestTable({
+  token,
+  initial,
+  fresh,
+  config,
+  dishes,
+  children,
+}: {
   token: string;
   /** The page's state as the server rendered it. */
   initial: GuestView;
@@ -160,7 +218,10 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [rendered, setRendered] = useState(initial);
-  if (rendered !== initial) { setRendered(initial); setView(initial); } // the server rendered the page again (a menu change)
+  if (rendered !== initial) {
+    setRendered(initial);
+    setView(initial);
+  } // the server rendered the page again (a menu change)
   const [gone, setGone] = useState(false);
   const [cart, setCartState] = useState<Cart>({});
   const [placing, setPlacing] = useState(false);
@@ -182,39 +243,54 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
 
   // ------------------------------------------------ reading the table's state again
   const rev = useRef(initial.rev);
-  useEffect(() => { rev.current = view.rev; }, [view.rev]);
+  useEffect(() => {
+    rev.current = view.rev;
+  }, [view.rev]);
   const busy = useRef(false);
   const queued = useRef<boolean | null>(null); // a read asked for while one runs; true: without the ETag
 
-  const refetch = useCallback(async (whole = false): Promise<void> => {
-    if (busy.current) { queued.current = whole || queued.current === true; return; }
-    busy.current = true;
-    try {
-      const res = await fetch(`/t/${token}/feed`, {
-        cache: 'no-store',
-        referrerPolicy: 'strict-origin',
-        headers: whole ? {} : { 'If-None-Match': `"${rev.current}"` },
-      });
-      if (res.status === 404) setGone(true);
-      else if (res.ok) {
-        const next = (await res.json()) as GuestView;
-        rev.current = next.rev;
-        setView(next);
-        // The order just sent has arrived: from now on its own card tells its progress. (Without this, once the bill
-        // is paid and guest_view stops listing it, "Sent to your waiter" would show for it again.)
-        setSent((s) => (s && next.orders.some((o) => o.id === s.id) ? null : s));
+  const refetch = useCallback(
+    async (whole = false): Promise<void> => {
+      if (busy.current) {
+        queued.current = whole || queued.current === true;
+        return;
       }
-    } catch {
-      // Offline for the moment: the next refresh tries again.
-    } finally {
-      busy.current = false;
-      const again = queued.current;
-      if (again !== null) { queued.current = null; void refetch(again); }
-    }
-  }, [token]);
+      busy.current = true;
+      try {
+        const res = await fetch(`/t/${token}/feed`, {
+          cache: 'no-store',
+          referrerPolicy: 'strict-origin',
+          headers: whole ? {} : { 'If-None-Match': `"${rev.current}"` },
+        });
+        if (res.status === 404) setGone(true);
+        else if (res.ok) {
+          const next = (await res.json()) as GuestView;
+          rev.current = next.rev;
+          setView(next);
+          // The order just sent has arrived: from now on its own card tells its progress. (Without this, once the bill
+          // is paid and guest_view stops listing it, "Sent to your waiter" would show for it again.)
+          setSent((s) => (s && next.orders.some((o) => o.id === s.id) ? null : s));
+        }
+      } catch {
+        // Offline for the moment: the next refresh tries again.
+      } finally {
+        busy.current = false;
+        const again = queued.current;
+        if (again !== null) {
+          queued.current = null;
+          void refetch(again);
+        }
+      }
+    },
+    [token],
+  );
 
-  useEffect(() => { if (fresh) void refetch(true); }, [fresh, refetch]);
-  useLive(config, view.channels, () => { void refetch(); });
+  useEffect(() => {
+    if (fresh) void refetch(true);
+  }, [fresh, refetch]);
+  useLive(config, view.channels, () => {
+    void refetch();
+  });
 
   // The outlet's menu (or its name, colour or logo) changed: the server renders the page again; the cart stays.
   const refreshedFor = useRef(initial.menu_rev);
@@ -255,7 +331,10 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
 
   // ------------------------------------------------ the cart
   const byId = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes]);
-  const setCart = useCallback((next: (c: Cart) => Cart) => { placeKey.current = null; setCartState(next); }, []);
+  const setCart = useCallback((next: (c: Cart) => Cart) => {
+    placeKey.current = null;
+    setCartState(next);
+  }, []);
   const lines = Object.entries(cart).filter(([id]) => byId.has(id));
   const units = lines.reduce((t, [, l]) => t + l.qty, 0);
   const total = lines.reduce((t, [id, l]) => t + byId.get(id)!.price_kobo * l.qty, 0);
@@ -273,24 +352,31 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
   }, [byId, cart, setCart, announce]);
 
   // Nothing left to send, or ordering here stopped (switched off, or the code no longer works): the order sheet closes.
-  useEffect(() => { if (units === 0 || !canOrder) sheet.current?.close(); }, [units, canOrder]);
+  useEffect(() => {
+    if (units === 0 || !canOrder) sheet.current?.close();
+  }, [units, canOrder]);
 
-  const shared = useMemo<Shared>(() => ({
-    canOrder,
-    qty: (id) => cart[id]?.qty ?? 0,
-    canAdd: (id) => {
-      const q = cart[id]?.qty ?? 0;
-      return q < MAX_OF_ONE && units < MAX_UNITS && (q > 0 || Object.keys(cart).length < MAX_DISHES);
-    },
-    add: (id) => setCart((c) => ({ ...c, [id]: { qty: Math.min(MAX_OF_ONE, (c[id]?.qty ?? 0) + 1), note: c[id]?.note ?? '' } })),
-    less: (id) => setCart((c) => {
-      const line = c[id];
-      if (!line) return c;
-      if (line.qty > 1) return { ...c, [id]: { ...line, qty: line.qty - 1 } };
-      const { [id]: _, ...rest } = c;
-      return rest;
+  const shared = useMemo<Shared>(
+    () => ({
+      canOrder,
+      qty: (id) => cart[id]?.qty ?? 0,
+      canAdd: (id) => {
+        const q = cart[id]?.qty ?? 0;
+        return q < MAX_OF_ONE && units < MAX_UNITS && (q > 0 || Object.keys(cart).length < MAX_DISHES);
+      },
+      add: (id) =>
+        setCart((c) => ({ ...c, [id]: { qty: Math.min(MAX_OF_ONE, (c[id]?.qty ?? 0) + 1), note: c[id]?.note ?? '' } })),
+      less: (id) =>
+        setCart((c) => {
+          const line = c[id];
+          if (!line) return c;
+          if (line.qty > 1) return { ...c, [id]: { ...line, qty: line.qty - 1 } };
+          const { [id]: _, ...rest } = c;
+          return rest;
+        }),
     }),
-  }), [canOrder, cart, units, setCart]);
+    [canOrder, cart, units, setCart],
+  );
 
   const setNote = (id: string, note: string) => setCart((c) => (c[id] ? { ...c, [id]: { ...c[id], note } } : c));
 
@@ -334,7 +420,10 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
     setActionError(null);
     const out = await send(token, path, method, body);
     setActing(null);
-    if (!out.ok) { setActionError(out.error); return; }
+    if (!out.ok) {
+      setActionError(out.error);
+      return;
+    }
     void refetch(true);
   }
 
@@ -345,29 +434,48 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
 
   return (
     <GuestCart.Provider value={shared}>
-      <p role="status" aria-live="polite" className="sr-only">{said}</p>
+      <p role="status" aria-live="polite" className="sr-only">
+        {said}
+      </p>
 
-      {gone ? <Banner icon={CircleX}>{GONE}</Banner>
-        : !view.guest_ordering ? <Banner icon={BellRing}>Please ask your waiter to order</Banner> : null}
+      {gone ? (
+        <Banner icon={CircleX}>{GONE}</Banner>
+      ) : !view.guest_ordering ? (
+        <Banner icon={BellRing}>Please ask your waiter to order</Banner>
+      ) : null}
       <div role="status" aria-live="polite">
         {closed ? <Banner icon={CircleCheck}>Your bill is closed. Thank you!</Banner> : null}
       </div>
 
       {orders.length > 0 || justSent ? (
         <section id="orders" aria-labelledby="orders-title" className="mt-6 scroll-mt-4">
-          <h2 id="orders-title" tabIndex={-1} className={cn('font-title rounded-md text-[1.375rem] leading-tight font-medium', FOCUS)}>
+          <h2
+            id="orders-title"
+            tabIndex={-1}
+            className={cn('rounded-md font-title text-[1.375rem] leading-tight font-medium', FOCUS)}
+          >
             {view.joined ? 'Your table’s orders' : 'Your orders'}
           </h2>
           {justSent ? (
             <p className="mt-3 flex items-center gap-2 rounded-2xl bg-card p-5 font-semibold text-warning">
-              <Clock aria-hidden className="size-4.5 shrink-0" />Sent to your waiter
+              <Clock aria-hidden className="size-4.5 shrink-0" />
+              Sent to your waiter
             </p>
           ) : null}
-          {actionError ? <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm font-medium text-destructive">{actionError}</p> : null}
+          {actionError ? (
+            <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm font-medium text-destructive">
+              {actionError}
+            </p>
+          ) : null}
           <ul className="mt-3 space-y-3">
             {orders.map((o) => (
-              <OrderCard key={o.id} order={o} now={now} cancelling={acting === `cancel:${o.id}`}
-                onCancel={() => act(`cancel:${o.id}`, 'order', 'DELETE', { order_id: o.id })} />
+              <OrderCard
+                key={o.id}
+                order={o}
+                now={now}
+                cancelling={acting === `cancel:${o.id}`}
+                onCancel={() => act(`cancel:${o.id}`, 'order', 'DELETE', { order_id: o.id })}
+              />
             ))}
           </ul>
 
@@ -380,11 +488,16 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
               <p className="mt-0.5 text-sm text-muted-foreground">Including taxes and any service charge</p>
               {view.bill_asked ? (
                 <p className="mt-3 flex items-center gap-2 font-semibold">
-                  <ReceiptText aria-hidden className="size-4.5 shrink-0" />Your waiter is bringing the bill
+                  <ReceiptText aria-hidden className="size-4.5 shrink-0" />
+                  Your waiter is bringing the bill
                 </p>
               ) : (
-                <button type="button" onClick={() => act('bill', 'bill', 'POST', {})} disabled={acting !== null}
-                  className={cn('mt-3 h-12 w-full rounded-md', PLAIN)}>
+                <button
+                  type="button"
+                  onClick={() => act('bill', 'bill', 'POST', {})}
+                  disabled={acting !== null}
+                  className={cn('mt-3 h-12 w-full rounded-md', PLAIN)}
+                >
                   {acting === 'bill' ? 'Asking…' : 'Ask for the bill'}
                 </button>
               )}
@@ -392,7 +505,9 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
           ) : null}
 
           {canOrder ? (
-            <a href="#menu" className={cn('mt-3 inline-flex h-11 items-center rounded-md px-5', PLAIN)}>Order more</a>
+            <a href="#menu" className={cn('mt-3 inline-flex h-11 items-center rounded-md px-5', PLAIN)}>
+              Order more
+            </a>
           ) : null}
         </section>
       ) : null}
@@ -401,25 +516,51 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
 
       {canOrder && (units > 0 || soldOut) ? (
         <div className="fixed inset-x-0 bottom-0 z-30 bg-linear-to-t from-background via-background/90 to-transparent px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
-          {soldOut ? <p className="mx-auto mb-2 w-full max-w-xl rounded-2xl bg-card px-4 py-3 text-sm font-semibold shadow-lg">{soldOut}</p> : null}
+          {soldOut ? (
+            <p className="mx-auto mb-2 w-full max-w-xl rounded-2xl bg-card px-4 py-3 text-sm font-semibold shadow-lg">
+              {soldOut}
+            </p>
+          ) : null}
           {units > 0 ? (
-            <button type="button" onClick={() => { setPlaceError(null); sheet.current?.showModal(); }}
-              className={cn('mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-3 rounded-2xl px-5 shadow-lg', SOLID)}>
+            <button
+              type="button"
+              onClick={() => {
+                setPlaceError(null);
+                sheet.current?.showModal();
+              }}
+              className={cn(
+                'mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-3 rounded-2xl px-5 shadow-lg',
+                SOLID,
+              )}
+            >
               <span>{units === 1 ? '1 item' : `${units} items`}</span>
-              <span className="flex items-center gap-2">View order <Money kobo={total} /></span>
+              <span className="flex items-center gap-2">
+                View order <Money kobo={total} />
+              </span>
             </button>
           ) : null}
         </div>
       ) : null}
 
-      <dialog ref={sheet} aria-labelledby="cart-title"
-        onClick={(e) => { if (e.target === e.currentTarget) sheet.current?.close(); }}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-3xl border-t bg-background p-0 text-foreground shadow-lg backdrop:bg-black/50">
+      <dialog
+        ref={sheet}
+        aria-labelledby="cart-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) sheet.current?.close();
+        }}
+        className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-3xl border-t bg-background p-0 text-foreground shadow-lg backdrop:bg-black/50"
+      >
         <div className="flex max-h-[88dvh] flex-col">
           <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
-            <h2 id="cart-title" className="font-title text-[1.375rem] leading-tight font-medium">Your order</h2>
-            <button type="button" onClick={() => sheet.current?.close()} aria-label="Close"
-              className={cn('-mr-2 grid size-11 place-items-center rounded-full', FOCUS)}>
+            <h2 id="cart-title" className="font-title text-[1.375rem] leading-tight font-medium">
+              Your order
+            </h2>
+            <button
+              type="button"
+              onClick={() => sheet.current?.close()}
+              aria-label="Close"
+              className={cn('-mr-2 grid size-11 place-items-center rounded-full', FOCUS)}
+            >
               <X aria-hidden className="size-5" />
             </button>
           </div>
@@ -431,13 +572,30 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold">{dish.name}</p>
-                      <p className="text-sm text-muted-foreground"><Money kobo={dish.price_kobo * l.qty} /></p>
+                      <p className="text-sm text-muted-foreground">
+                        <Money kobo={dish.price_kobo * l.qty} />
+                      </p>
                     </div>
-                    <Stepper name={dish.name} qty={l.qty} more={shared.canAdd(id)} onLess={() => shared.less(id)} onMore={() => shared.add(id)} />
+                    <Stepper
+                      name={dish.name}
+                      qty={l.qty}
+                      more={shared.canAdd(id)}
+                      onLess={() => shared.less(id)}
+                      onMore={() => shared.add(id)}
+                    />
                   </div>
-                  <input type="text" value={l.note} maxLength={120} onChange={(e) => setNote(id, e.target.value)}
-                    aria-label={`Note for ${dish.name}`} placeholder="Add a note, like “less spicy”"
-                    className={cn('mt-2 h-11 w-full rounded-xl border border-input bg-card px-3 text-base placeholder:text-muted-foreground', FOCUS)} />
+                  <input
+                    type="text"
+                    value={l.note}
+                    maxLength={120}
+                    onChange={(e) => setNote(id, e.target.value)}
+                    aria-label={`Note for ${dish.name}`}
+                    placeholder="Add a note, like “less spicy”"
+                    className={cn(
+                      'mt-2 h-11 w-full rounded-xl border border-input bg-card px-3 text-base placeholder:text-muted-foreground',
+                      FOCUS,
+                    )}
+                  />
                 </li>
               );
             })}
@@ -449,14 +607,22 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
                 Your waiter hasn’t seen your last order yet. You can send this one once they have.
               </p>
             ) : null}
-            {placeError ? <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-medium text-destructive">{placeError}</p> : null}
+            {placeError ? (
+              <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm font-medium text-destructive">
+                {placeError}
+              </p>
+            ) : null}
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold">Total</span>
               <Money kobo={total} className="text-lg font-bold" />
             </div>
             <p className="text-sm text-muted-foreground">Taxes and any service charge are added to the bill.</p>
-            <button type="button" onClick={place} disabled={placing || waiting || lines.length === 0}
-              className={cn('h-13 w-full rounded-2xl text-base', SOLID)}>
+            <button
+              type="button"
+              onClick={place}
+              disabled={placing || waiting || lines.length === 0}
+              className={cn('h-13 w-full rounded-2xl text-base', SOLID)}
+            >
               {placing ? 'Sending…' : 'Place order'}
             </button>
           </div>
@@ -469,38 +635,61 @@ export function GuestTable({ token, initial, fresh, config, dishes, children }: 
 function Banner({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <p className="mt-6 flex items-start gap-2.5 rounded-2xl bg-card p-5 font-semibold">
-      <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />{children}
+      <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
+      {children}
     </p>
   );
 }
 
-function OrderCard({ order, now, cancelling, onCancel }: { order: GuestOrder; now: number | null; cancelling: boolean; onCancel: () => void }) {
-  const head = order.status === 'waiting' ? { icon: Clock, text: 'Sent to your waiter', cls: 'text-warning' }
-    : order.status === 'declined' ? { icon: CircleX, text: 'Your waiter couldn’t take this order', cls: 'text-destructive' }
-      : order.status === 'cancelled' ? { icon: CircleX, text: 'Cancelled', cls: 'text-muted-foreground' }
-        : null;
+function OrderCard({
+  order,
+  now,
+  cancelling,
+  onCancel,
+}: {
+  order: GuestOrder;
+  now: number | null;
+  cancelling: boolean;
+  onCancel: () => void;
+}) {
+  const head =
+    order.status === 'waiting'
+      ? { icon: Clock, text: 'Sent to your waiter', cls: 'text-warning' }
+      : order.status === 'declined'
+        ? { icon: CircleX, text: 'Your waiter couldn’t take this order', cls: 'text-destructive' }
+        : order.status === 'cancelled'
+          ? { icon: CircleX, text: 'Cancelled', cls: 'text-muted-foreground' }
+          : null;
   const over = order.status === 'declined' || order.status === 'cancelled';
   return (
     <li className="rounded-2xl bg-card p-5">
-      {!order.mine ? <p className="mb-2 text-xs font-medium text-muted-foreground">From another phone at your table</p> : null}
+      {!order.mine ? (
+        <p className="mb-2 text-xs font-medium text-muted-foreground">From another phone at your table</p>
+      ) : null}
       {head ? (
         <p className={cn('flex items-center gap-2 font-semibold', head.cls)}>
-          <head.icon aria-hidden className="size-4.5 shrink-0" />{head.text}
+          <head.icon aria-hidden className="size-4.5 shrink-0" />
+          {head.text}
         </p>
       ) : null}
-      {order.status === 'declined' && order.decline_reason ? <p className="mt-1 text-sm">{order.decline_reason}</p> : null}
+      {order.status === 'declined' && order.decline_reason ? (
+        <p className="mt-1 text-sm">{order.decline_reason}</p>
+      ) : null}
       <ul className={cn('space-y-2.5', head && 'mt-3', over && 'text-muted-foreground')}>
         {grouped(order.lines, now).map((g) => {
           const tone = TONE[g.label.tone];
           return (
             <li key={g.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
               <div className="min-w-0">
-                <p className="font-medium"><span className="figures">{g.count}</span> × {g.name}</p>
+                <p className="font-medium">
+                  <span className="figures">{g.count}</span> × {g.name}
+                </p>
                 {g.note ? <p className="text-sm text-muted-foreground">{g.note}</p> : null}
               </div>
               {order.status === 'accepted' ? (
                 <span className={cn('inline-flex items-center gap-1.5 text-sm font-semibold', tone.cls)}>
-                  <tone.icon aria-hidden className="size-4 shrink-0" />{g.label.text}
+                  <tone.icon aria-hidden className="size-4 shrink-0" />
+                  {g.label.text}
                 </span>
               ) : null}
             </li>
@@ -508,7 +697,12 @@ function OrderCard({ order, now, cancelling, onCancel }: { order: GuestOrder; no
         })}
       </ul>
       {order.status === 'waiting' && order.mine ? (
-        <button type="button" onClick={onCancel} disabled={cancelling} className={cn('mt-3 h-11 rounded-full px-5', PLAIN)}>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={cancelling}
+          className={cn('mt-3 h-11 rounded-full px-5', PLAIN)}
+        >
           {cancelling ? 'Cancelling…' : 'Cancel order'}
         </button>
       ) : null}
@@ -516,17 +710,47 @@ function OrderCard({ order, now, cancelling, onCancel }: { order: GuestOrder; no
   );
 }
 
-function Stepper({ name, qty, more, onLess, onMore, moreRef }: {
-  name: string; qty: number; more: boolean; onLess: () => void; onMore: () => void; moreRef?: Ref<HTMLButtonElement>;
+function Stepper({
+  name,
+  qty,
+  more,
+  onLess,
+  onMore,
+  moreRef,
+}: {
+  name: string;
+  qty: number;
+  more: boolean;
+  onLess: () => void;
+  onMore: () => void;
+  moreRef?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <div role="group" aria-label={name} className="inline-flex h-11 shrink-0 items-center rounded-full bg-[var(--g-brand)] text-[var(--g-on-brand)]">
-      <button type="button" onClick={onLess} aria-label={`One less ${name}`} className={cn('grid size-11 place-items-center rounded-full', FOCUS)}>
+    <div
+      role="group"
+      aria-label={name}
+      className="inline-flex h-11 shrink-0 items-center rounded-full bg-[var(--g-brand)] text-[var(--g-on-brand)]"
+    >
+      <button
+        type="button"
+        onClick={onLess}
+        aria-label={`One less ${name}`}
+        className={cn('grid size-11 place-items-center rounded-full', FOCUS)}
+      >
         <Minus aria-hidden className="size-4.5" />
       </button>
-      <span aria-live="polite" className="figures min-w-6 text-center font-bold">{qty}<span className="sr-only"> in your order</span></span>
-      <button ref={moreRef} type="button" onClick={onMore} disabled={!more} aria-label={`One more ${name}`}
-        className={cn('grid size-11 place-items-center rounded-md disabled:opacity-45', FOCUS)}>
+      <span aria-live="polite" className="min-w-6 text-center font-bold figures">
+        {qty}
+        <span className="sr-only"> in your order</span>
+      </span>
+      <button
+        ref={moreRef}
+        type="button"
+        onClick={onMore}
+        disabled={!more}
+        aria-label={`One more ${name}`}
+        className={cn('grid size-11 place-items-center rounded-md disabled:opacity-45', FOCUS)}
+      >
         <Plus aria-hidden className="size-4.5" />
       </button>
     </div>
@@ -552,16 +776,35 @@ export function DishControl({ id, name }: { id: string; name: string }) {
 
   if (qty === 0) {
     return (
-      <button ref={addRef} type="button" aria-label={`Add ${name}`} disabled={!c.canAdd(id)}
-        onClick={() => { follow.current = 'more'; c.add(id); }}
-        className={cn('h-11 min-w-24 shrink-0 rounded-full border-[1.5px] border-[var(--g-brand)] bg-card px-5 font-semibold text-foreground transition-transform active:scale-[0.98] disabled:opacity-45', FOCUS)}>
+      <button
+        ref={addRef}
+        type="button"
+        aria-label={`Add ${name}`}
+        disabled={!c.canAdd(id)}
+        onClick={() => {
+          follow.current = 'more';
+          c.add(id);
+        }}
+        className={cn(
+          'h-11 min-w-24 shrink-0 rounded-full border-[1.5px] border-[var(--g-brand)] bg-card px-5 font-semibold text-foreground transition-transform active:scale-[0.98] disabled:opacity-45',
+          FOCUS,
+        )}
+      >
         Add
       </button>
     );
   }
   return (
-    <Stepper name={name} qty={qty} more={c.canAdd(id)} moreRef={moreRef}
-      onLess={() => { if (qty === 1) follow.current = 'add'; c.less(id); }}
-      onMore={() => c.add(id)} />
+    <Stepper
+      name={name}
+      qty={qty}
+      more={c.canAdd(id)}
+      moreRef={moreRef}
+      onLess={() => {
+        if (qty === 1) follow.current = 'add';
+        c.less(id);
+      }}
+      onMore={() => c.add(id)}
+    />
   );
 }

@@ -6,4 +6,9 @@
  * `record` for tests), the Supabase URL and its publishable key (never a secret key), and how often to refresh while
  * not connected, in milliseconds.
  */
-export interface LiveConfig { mode: 'on' | 'off' | 'record'; url: string; key: string; pollMs: number }
+export interface LiveConfig {
+  mode: 'on' | 'off' | 'record';
+  url: string;
+  key: string;
+  pollMs: number;
+}

@@ -12,12 +12,20 @@ async function viewer() {
   if (!v?.outlet) redirect('/login');
   return v;
 }
-const done = (r: TableResult) => { if (r.ok) revalidatePath('/', 'layout'); return r; };
+const done = (r: TableResult) => {
+  if (r.ok) revalidatePath('/', 'layout');
+  return r;
+};
 
 export async function saveTableAction(input: TableInput): Promise<TableResult> {
-  return done(await saveTable(await viewer(), {
-    id: input?.id ? String(input.id) : null, label: String(input?.label ?? ''), seats: String(input?.seats ?? ''), active: input?.active === true,
-  }));
+  return done(
+    await saveTable(await viewer(), {
+      id: input?.id ? String(input.id) : null,
+      label: String(input?.label ?? ''),
+      seats: String(input?.seats ?? ''),
+      active: input?.active === true,
+    }),
+  );
 }
 export async function moveTableAction(id: string, d: number): Promise<TableResult> {
   return done(await moveTable(await viewer(), String(id), Number(d) < 0 ? -1 : 1));

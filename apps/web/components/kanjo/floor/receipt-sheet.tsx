@@ -62,31 +62,53 @@ export function ReceiptSheet({ d, printedAt }: { d: VisitDetail; printedAt: stri
   const pick = (w: string) => {
     if (w !== '58' && w !== '80') return;
     setWidth(w);
-    try { localStorage.setItem(KEY, w); } catch { /* private mode: this print only */ }
+    try {
+      localStorage.setItem(KEY, w);
+    } catch {
+      /* private mode: this print only */
+    }
   };
   if (!body) return <p className="text-muted-foreground">Preparing the bill…</p>;
 
   const { bill, visit } = d;
   const back = `/floor/visit/${visit.id}`;
   return createPortal(
-    <div className="kanjo-receipt-root fixed inset-0 z-[100] overflow-y-auto bg-[#e5e7eb] pb-8 text-black"
-      style={{ ['--kanjo-receipt-w' as string]: WIDTHS[width] }}>
+    <div
+      className="kanjo-receipt-root fixed inset-0 z-[100] overflow-y-auto bg-[#e5e7eb] pb-8 text-black"
+      style={{ ['--kanjo-receipt-w' as string]: WIDTHS[width] }}
+    >
       <style>{CSS}</style>
       <div className="kanjo-receipt-toolbar sticky top-0 z-10 mb-6 flex flex-wrap items-center gap-3 border-b bg-white px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <Button asChild variant="ghost" className="text-black hover:bg-black/5">
-          <Link href={back}><ChevronLeft aria-hidden />{tableName(visit.tableLabel)}</Link>
+          <Link href={back}>
+            <ChevronLeft aria-hidden />
+            {tableName(visit.tableLabel)}
+          </Link>
         </Button>
         <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto sm:flex-1">
-          <span id="roll" className="text-sm text-neutral-600">Paper</span>
+          <span id="roll" className="text-sm text-neutral-600">
+            Paper
+          </span>
           <ToggleGroup type="single" variant="outline" value={width} onValueChange={pick} aria-labelledby="roll">
-            <ToggleGroupItem value="80" className="h-11 px-3 text-black">80 mm</ToggleGroupItem>
-            <ToggleGroupItem value="58" className="h-11 px-3 text-black">58 mm</ToggleGroupItem>
+            <ToggleGroupItem value="80" className="h-11 px-3 text-black">
+              80 mm
+            </ToggleGroupItem>
+            <ToggleGroupItem value="58" className="h-11 px-3 text-black">
+              58 mm
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
-        <Button onClick={() => window.print()} disabled={!bill} className="ml-auto"><Printer aria-hidden />Print</Button>
+        <Button onClick={() => window.print()} disabled={!bill} className="ml-auto">
+          <Printer aria-hidden />
+          Print
+        </Button>
       </div>
-      {bill ? <Receipt d={d} width={width} printedAt={printedAt} /> : (
-        <p className="mx-auto max-w-sm px-4 text-center text-neutral-700">Nothing is on this bill yet, so there is nothing to print.</p>
+      {bill ? (
+        <Receipt d={d} width={width} printedAt={printedAt} />
+      ) : (
+        <p className="mx-auto max-w-sm px-4 text-center text-neutral-700">
+          Nothing is on this bill yet, so there is nothing to print.
+        </p>
       )}
     </div>,
     body,
@@ -97,7 +119,9 @@ function Receipt({ d, width, printedAt }: { d: VisitDetail; width: Width; printe
   const { header: h, bill, visit } = d;
   if (!bill) return null;
   const paid = visit.status === 'paid';
-  const groups = groupLines(d.lines.filter((l) => isLiveLine(l.status)).map((l) => ({ ...l, status: 'served' as const })));
+  const groups = groupLines(
+    d.lines.filter((l) => isLiveLine(l.status)).map((l) => ({ ...l, status: 'served' as const })),
+  );
   const half = bill.gst_rate_bp / 2;
   const payments = d.payments.filter((p) => !p.reversed);
   return (
@@ -110,30 +134,86 @@ function Receipt({ d, width, printedAt }: { d: VisitDetail; width: Width; printe
         <div className="small">SAC {SAC}</div>
       </div>
       <hr className="rule" />
-      <div className="c"><b>{paid && h.gstin ? 'Tax invoice' : paid ? 'Bill' : 'Bill, not yet paid'}</b></div>
-      <div className="row"><span>{tableName(visit.tableLabel)}</span><span>{visit.covers ? `${visit.covers} ${visit.covers === 1 ? 'guest' : 'guests'}` : ''}</span></div>
-      {visit.invoice_no ? <div className="row"><span>Bill number</span><b>{visit.invoice_no}</b></div> : null}
-      {paid && visit.paidWhen ? <div className="row"><span>Paid</span><span>{visit.paidWhen}</span></div> : <div className="row"><span>Printed</span><span>{printedAt}</span></div>}
+      <div className="c">
+        <b>{paid && h.gstin ? 'Tax invoice' : paid ? 'Bill' : 'Bill, not yet paid'}</b>
+      </div>
+      <div className="row">
+        <span>{tableName(visit.tableLabel)}</span>
+        <span>{visit.covers ? `${visit.covers} ${visit.covers === 1 ? 'guest' : 'guests'}` : ''}</span>
+      </div>
+      {visit.invoice_no ? (
+        <div className="row">
+          <span>Bill number</span>
+          <b>{visit.invoice_no}</b>
+        </div>
+      ) : null}
+      {paid && visit.paidWhen ? (
+        <div className="row">
+          <span>Paid</span>
+          <span>{visit.paidWhen}</span>
+        </div>
+      ) : (
+        <div className="row">
+          <span>Printed</span>
+          <span>{printedAt}</span>
+        </div>
+      )}
       <hr className="rule" />
       {groups.map((g) => (
         <div key={g.key} className="dish">
-          <div className="row"><span className="what">{g.name}</span><Money kobo={g.ids.length * g.price_kobo} /></div>
-          {g.ids.length > 1 ? <div className="small">{g.ids.length} × <Money kobo={g.price_kobo} /></div> : null}
+          <div className="row">
+            <span className="what">{g.name}</span>
+            <Money kobo={g.ids.length * g.price_kobo} />
+          </div>
+          {g.ids.length > 1 ? (
+            <div className="small">
+              {g.ids.length} × <Money kobo={g.price_kobo} />
+            </div>
+          ) : null}
         </div>
       ))}
       <hr className="rule" />
-      <Line label="Dishes"><Money kobo={bill.dishes_kobo} /></Line>
-      {bill.discounts_kobo ? <Line label="Discount">−<Money kobo={bill.discounts_kobo} /></Line> : null}
-      {bill.service_kobo ? <Line label={`Service charge ${percent(bill.service_charge_bp)}`}><Money kobo={bill.service_kobo} /></Line> : null}
-      <Line label={<b>Taxable value</b>}><b><Money kobo={bill.taxable_kobo} /></b></Line>
-      <Line label={`CGST ${percent(half)}`}><Money kobo={bill.cgst_kobo} /></Line>
-      <Line label={`SGST ${percent(half)}`}><Money kobo={bill.sgst_kobo} /></Line>
-      <div className="row total"><span>Total</span><Money kobo={bill.total_kobo} /></div>
+      <Line label="Dishes">
+        <Money kobo={bill.dishes_kobo} />
+      </Line>
+      {bill.discounts_kobo ? (
+        <Line label="Discount">
+          −<Money kobo={bill.discounts_kobo} />
+        </Line>
+      ) : null}
+      {bill.service_kobo ? (
+        <Line label={`Service charge ${percent(bill.service_charge_bp)}`}>
+          <Money kobo={bill.service_kobo} />
+        </Line>
+      ) : null}
+      <Line label={<b>Taxable value</b>}>
+        <b>
+          <Money kobo={bill.taxable_kobo} />
+        </b>
+      </Line>
+      <Line label={`CGST ${percent(half)}`}>
+        <Money kobo={bill.cgst_kobo} />
+      </Line>
+      <Line label={`SGST ${percent(half)}`}>
+        <Money kobo={bill.sgst_kobo} />
+      </Line>
+      <div className="row total">
+        <span>Total</span>
+        <Money kobo={bill.total_kobo} />
+      </div>
       {paid && payments.length ? (
         <>
           <hr className="rule" />
-          {payments.map((p) => <Line key={p.id} label={PAYMENT_METHOD_LABEL[p.method]}><Money kobo={p.amount_kobo} /></Line>)}
-          {bill.tips_kobo ? <Line label="Tips"><Money kobo={bill.tips_kobo} /></Line> : null}
+          {payments.map((p) => (
+            <Line key={p.id} label={PAYMENT_METHOD_LABEL[p.method]}>
+              <Money kobo={p.amount_kobo} />
+            </Line>
+          ))}
+          {bill.tips_kobo ? (
+            <Line label="Tips">
+              <Money kobo={bill.tips_kobo} />
+            </Line>
+          ) : null}
         </>
       ) : null}
       <hr className="rule" />
@@ -143,5 +223,10 @@ function Receipt({ d, width, printedAt }: { d: VisitDetail; width: Width; printe
 }
 
 function Line({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return <div className="row"><span>{label}</span><span>{children}</span></div>;
+  return (
+    <div className="row">
+      <span>{label}</span>
+      <span>{children}</span>
+    </div>
+  );
 }

@@ -11,18 +11,18 @@ functions (`p_by`), RLS select-only through `has_role` / `has_duty`, tests 22 an
 
 ## 1. Order and owners
 
-| Package | Builds | Starts after |
-|---|---|---|
-| B0 contract | this file (lead) | — |
-| B0 code | the shared files everyone would touch (§9) | this file |
-| B1 floor schema | migration 1, DB test 29, seed | this file (beside B0 code) |
-| B2 floor flow | migration 2, DB tests 30 and 31 | B1 reviewed |
-| B3 money side | migration 3, DB test 32, core posting/pos, close and Today | B1 reviewed (beside B2) |
-| B4 live updates | `server/live.ts`, `lib/use-live.ts`, `server/feed.ts`, package.json | B0 code reviewed |
-| B5 menu and tables | `/menu`, `/tables`, `/table-bills`, QR sheet | B1 and B4 reviewed (same agent as B4, after it) |
-| B6 guest pages | `/t/[token]` | B1 reviewed, B0 code reviewed |
-| B7 floor and stations | `/floor`, `/station`, alerts | B1 reviewed, B0 code reviewed |
-| B8 tests | scenarios, browser, simulator, core property test | B2–B7 reviewed |
+| Package               | Builds                                                              | Starts after                                    |
+| --------------------- | ------------------------------------------------------------------- | ----------------------------------------------- |
+| B0 contract           | this file (lead)                                                    | —                                               |
+| B0 code               | the shared files everyone would touch (§9)                          | this file                                       |
+| B1 floor schema       | migration 1, DB test 29, seed                                       | this file (beside B0 code)                      |
+| B2 floor flow         | migration 2, DB tests 30 and 31                                     | B1 reviewed                                     |
+| B3 money side         | migration 3, DB test 32, core posting/pos, close and Today          | B1 reviewed (beside B2)                         |
+| B4 live updates       | `server/live.ts`, `lib/use-live.ts`, `server/feed.ts`, package.json | B0 code reviewed                                |
+| B5 menu and tables    | `/menu`, `/tables`, `/table-bills`, QR sheet                        | B1 and B4 reviewed (same agent as B4, after it) |
+| B6 guest pages        | `/t/[token]`                                                        | B1 reviewed, B0 code reviewed                   |
+| B7 floor and stations | `/floor`, `/station`, alerts                                        | B1 reviewed, B0 code reviewed                   |
+| B8 tests              | scenarios, browser, simulator, core property test                   | B2–B7 reviewed                                  |
 
 B2–B7 run in parallel in the same worktree, each only in its own files (§10). Builders never commit, stash or switch
 branches, and never run test suites (light checks only: `tsc`, migrations loaded into a throwaway Postgres 17).
@@ -50,15 +50,15 @@ branches, and never run test suites (light checks only: `tsc`, migrations loaded
 
 ## 3. Migrations and database tests
 
-| File | Owner |
-|---|---|
-| `supabase/migrations/20261207000001_floor_schema.sql` | B1 |
-| `supabase/migrations/20261207000002_floor_flow.sql` | B2 |
-| `supabase/migrations/20261207000003_floor_close.sql` | B3 |
-| `supabase/migrations/20261207000004_remove_slack.sql` | S (Slack removed from Kanjō, owner's decision 2026-12-06) |
-| `supabase/tests/29_floor_schema.sql` | B1 |
-| `supabase/tests/30_floor_flow.sql`, `supabase/tests/31_floor_invoices.sql` | B2 |
-| `supabase/tests/32_floor_close.sql` | B3 |
+| File                                                                       | Owner                                                     |
+| -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `supabase/migrations/20261207000001_floor_schema.sql`                      | B1                                                        |
+| `supabase/migrations/20261207000002_floor_flow.sql`                        | B2                                                        |
+| `supabase/migrations/20261207000003_floor_close.sql`                       | B3                                                        |
+| `supabase/migrations/20261207000004_remove_slack.sql`                      | S (Slack removed from Kanjō, owner's decision 2026-12-06) |
+| `supabase/tests/29_floor_schema.sql`                                       | B1                                                        |
+| `supabase/tests/30_floor_flow.sql`, `supabase/tests/31_floor_invoices.sql` | B2                                                        |
+| `supabase/tests/32_floor_close.sql`                                        | B3                                                        |
 
 Ruling (pre-flight): each database package writes its own DB tests (the plan listed them under B8, which starts
 last); B8 owns scenarios, browser, simulator and the core property test.
@@ -82,22 +82,22 @@ its visit) so RLS and tenancy tests can follow it. `created_at timestamptz not n
 read only by server code with the service key, after its own gate check. Keys are `encode(gen_random_bytes(16),
 'hex')`; table tokens are 16 random bytes in base64url without padding (22 characters).
 
-| Table | Columns (all `not null` unless marked null) |
-|---|---|
-| `floor_settings` (one per floor outlet) | `outlet_id` pk → outlets, `guest_ordering boolean default true`, `brand_colour text null` (`#rrggbb`), `logo_path text null`, `invoice_code text` (1–3 of A–Z/0–9, unique within the business), `live_key text`, `menu_key text`, `rev bigint default 0`, `menu_rev bigint default 0` |
-| `stations` | `id`, `outlet_id`, `name` (1–40, unique per outlet ignoring case), `kind text` (`kitchen` / `bar`), `sort int default 0`, `active boolean default true` |
-| `menu_categories` | `id`, `outlet_id`, `name` (1–60, unique per outlet ignoring case), `sort`, `active` |
-| `dishes` | `id`, `outlet_id`, `category_id`, `name` (1–80), `description text null` (≤300), `price_kobo bigint` (>0), `prep_minutes int` (0–240; 0 = no preparation, skips the stations), `station_id uuid null` (required when `prep_minutes > 0`), `diet text null` (`veg` / `non_veg` / `egg`), `photo_path text null`, `available boolean default true`, `active boolean default true`, `sort` |
-| `dining_tables` | `id`, `outlet_id`, `label` (1–20, unique per outlet ignoring case), `seats int null` (1–50), `token text unique` (secret), `active`, `sort` |
-| `visits` | `id`, `outlet_id`, `table_id`, `business_date date`, `status text` (`open` / `paid` / `empty`), `covers int null` (1–99), `opened_by uuid null`, `bill_asked_at null`, `paid_at null`, `paid_by uuid null`, `invoice_fy text null` (`2026-27`), `invoice_seq int null`, `invoice_no text null`, snapshot at payment: `dishes_kobo`, `discounts_kobo`, `service_kobo`, `cgst_kobo`, `sgst_kobo`, `total_kobo`, `tips_kobo` (all `bigint null`), `reopened_count int default 0`, `live_key text` (secret), `rev bigint default 0`. One open visit per table (partial unique index); `(outlet_id, invoice_fy, invoice_seq)` unique |
-| `invoice_series` | `outlet_id`, `fy text`, `next_seq int`; pk `(outlet_id, fy)` |
-| `visit_devices` | a guest phone at a table: `device_id uuid`, `table_id`, `visit_id uuid null` (set when one of its orders is accepted), `live_key text` (secret), `last_ip inet null`, `last_seen`; B1 chooses the key so a phone can be at a new visit of the same table later. The row is made by the phone's first order (`place_guest_order`); reading the guest page writes nothing (fix wave, L-I2) |
-| `table_orders` | `id`, `outlet_id`, `table_id`, `visit_id uuid null` (null while a guest order from an unjoined phone waits), `source text` (`guest` / `staff`), `device_id uuid null`, `placed_by uuid null`, `status text` (`waiting` / `accepted` / `declined` / `cancelled`), `note text null` (≤200), `ip inet null`, `decided_by uuid null`, `decided_at null`, `decline_reason text null`, `idem_key uuid null unique` |
-| `table_order_lines` | `id`, `order_id`, `outlet_id`, `visit_id uuid null`, `dish_id`, copied `name`, `price_kobo`, `prep_minutes`, `station_id null`, `note text null` (≤120), `status text` (`waiting` / `new` / `preparing` / `ready` / `served` / `cancelled` / `voided`), `ticket_id bigint null`, `started_at`, `ready_at`, `served_at`, `served_by` (null until then), `cancel_reason text null` |
-| `station_tickets` | `id`, `outlet_id`, `order_id`, `station_id`, `status text` (`new` / `preparing` / `ready` / `served`), `started_at`, `started_by`, `ready_at`, `ready_by` (null until then), `due_at timestamptz null` (start + the longest `prep_minutes` on it) |
-| `line_voids` | `id`, `line_id`, `visit_id`, `requested_by`, `reason` (3–200), `status` (`requested` / `approved` / `refused`), `decided_by null`, `decided_at null`, `note null` |
-| `bill_discounts` | `id`, `visit_id`, `line_id bigint null` (null = on the whole bill), `amount_kobo` (>0), `reason` (3–200), `requested_by`, `status` (`requested` / `approved` / `refused`), `needs_owner boolean`, `decided_by null`, `decided_at null`, `note null` |
-| `bill_payments` | `id`, `visit_id`, `outlet_id`, `method text` (`cash` / `card` / `upi_transfer`), `amount_kobo` (>0, toward the bill, tip excluded), `tip_kobo` (≥0), `tendered_kobo null`, `change_kobo null` (cash only), `taken_by`, `taken_at`, `payment_key uuid` (unique per part, e.g. key + part index), `reversed_at null`, `reversed_by null`, `reverse_reason null` |
+| Table                                   | Columns (all `not null` unless marked null)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `floor_settings` (one per floor outlet) | `outlet_id` pk → outlets, `guest_ordering boolean default true`, `brand_colour text null` (`#rrggbb`), `logo_path text null`, `invoice_code text` (1–3 of A–Z/0–9, unique within the business), `live_key text`, `menu_key text`, `rev bigint default 0`, `menu_rev bigint default 0`                                                                                                                                                                                                                                                                                                                                           |
+| `stations`                              | `id`, `outlet_id`, `name` (1–40, unique per outlet ignoring case), `kind text` (`kitchen` / `bar`), `sort int default 0`, `active boolean default true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `menu_categories`                       | `id`, `outlet_id`, `name` (1–60, unique per outlet ignoring case), `sort`, `active`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `dishes`                                | `id`, `outlet_id`, `category_id`, `name` (1–80), `description text null` (≤300), `price_kobo bigint` (>0), `prep_minutes int` (0–240; 0 = no preparation, skips the stations), `station_id uuid null` (required when `prep_minutes > 0`), `diet text null` (`veg` / `non_veg` / `egg`), `photo_path text null`, `available boolean default true`, `active boolean default true`, `sort`                                                                                                                                                                                                                                         |
+| `dining_tables`                         | `id`, `outlet_id`, `label` (1–20, unique per outlet ignoring case), `seats int null` (1–50), `token text unique` (secret), `active`, `sort`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `visits`                                | `id`, `outlet_id`, `table_id`, `business_date date`, `status text` (`open` / `paid` / `empty`), `covers int null` (1–99), `opened_by uuid null`, `bill_asked_at null`, `paid_at null`, `paid_by uuid null`, `invoice_fy text null` (`2026-27`), `invoice_seq int null`, `invoice_no text null`, snapshot at payment: `dishes_kobo`, `discounts_kobo`, `service_kobo`, `cgst_kobo`, `sgst_kobo`, `total_kobo`, `tips_kobo` (all `bigint null`), `reopened_count int default 0`, `live_key text` (secret), `rev bigint default 0`. One open visit per table (partial unique index); `(outlet_id, invoice_fy, invoice_seq)` unique |
+| `invoice_series`                        | `outlet_id`, `fy text`, `next_seq int`; pk `(outlet_id, fy)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `visit_devices`                         | a guest phone at a table: `device_id uuid`, `table_id`, `visit_id uuid null` (set when one of its orders is accepted), `live_key text` (secret), `last_ip inet null`, `last_seen`; B1 chooses the key so a phone can be at a new visit of the same table later. The row is made by the phone's first order (`place_guest_order`); reading the guest page writes nothing (fix wave, L-I2)                                                                                                                                                                                                                                        |
+| `table_orders`                          | `id`, `outlet_id`, `table_id`, `visit_id uuid null` (null while a guest order from an unjoined phone waits), `source text` (`guest` / `staff`), `device_id uuid null`, `placed_by uuid null`, `status text` (`waiting` / `accepted` / `declined` / `cancelled`), `note text null` (≤200), `ip inet null`, `decided_by uuid null`, `decided_at null`, `decline_reason text null`, `idem_key uuid null unique`                                                                                                                                                                                                                    |
+| `table_order_lines`                     | `id`, `order_id`, `outlet_id`, `visit_id uuid null`, `dish_id`, copied `name`, `price_kobo`, `prep_minutes`, `station_id null`, `note text null` (≤120), `status text` (`waiting` / `new` / `preparing` / `ready` / `served` / `cancelled` / `voided`), `ticket_id bigint null`, `started_at`, `ready_at`, `served_at`, `served_by` (null until then), `cancel_reason text null`                                                                                                                                                                                                                                                |
+| `station_tickets`                       | `id`, `outlet_id`, `order_id`, `station_id`, `status text` (`new` / `preparing` / `ready` / `served`), `started_at`, `started_by`, `ready_at`, `ready_by` (null until then), `due_at timestamptz null` (start + the longest `prep_minutes` on it)                                                                                                                                                                                                                                                                                                                                                                               |
+| `line_voids`                            | `id`, `line_id`, `visit_id`, `requested_by`, `reason` (3–200), `status` (`requested` / `approved` / `refused`), `decided_by null`, `decided_at null`, `note null`                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `bill_discounts`                        | `id`, `visit_id`, `line_id bigint null` (null = on the whole bill), `amount_kobo` (>0), `reason` (3–200), `requested_by`, `status` (`requested` / `approved` / `refused`), `needs_owner boolean`, `decided_by null`, `decided_at null`, `note null`                                                                                                                                                                                                                                                                                                                                                                             |
+| `bill_payments`                         | `id`, `visit_id`, `outlet_id`, `method text` (`cash` / `card` / `upi_transfer`), `amount_kobo` (>0, toward the bill, tip excluded), `tip_kobo` (≥0), `tendered_kobo null`, `change_kobo null` (cash only), `taken_by`, `taken_at`, `payment_key uuid` (unique per part, e.g. key + part index), `reversed_at null`, `reversed_by null`, `reverse_reason null`                                                                                                                                                                                                                                                                   |
 
 Line statuses: `waiting` (its order waits for a waiter) → `new` on accept (or straight to `ready` when
 `prep_minutes = 0`) → `preparing` (ticket started) → `ready` → `served`; `cancelled` (before Start, or its order
@@ -112,13 +112,14 @@ from the visit or table when omitted); cross-references are outlet-carrying fore
 active dishes can't be switched off; a table with an open bill can't be switched off.
 
 **Helpers (B1), used by B2, B3, B5–B7:**
+
 - `bill_totals(p_visit uuid) returns table (dishes_kobo bigint, discounts_kobo bigint, base_kobo bigint, service_kobo
-  bigint, cgst_kobo bigint, sgst_kobo bigint, gst_kobo bigint, total_kobo bigint, rev bigint)`: dishes = live lines'
+bigint, cgst_kobo bigint, sgst_kobo bigint, gst_kobo bigint, total_kobo bigint, rev bigint)`: dishes = live lines'
   prices; discounts = approved discounts; base = dishes − discounts (never below 0); service = round-half-up(base ×
   business service rate); each GST half = round-half-up((base + service) × GST rate / 2), gst = cgst + sgst; total =
   base + service + gst; rev = the visit's `rev`. Stable, security definer, granted to service_role only.
 - `till_counted(p_outlet uuid, p_date date) returns boolean`: that day's cash count is recorded
-  (`day_closes.counted_at is not null`). (The existing `cash_counted` means counted *and closed*.)
+  (`day_closes.counted_at is not null`). (The existing `cash_counted` means counted _and closed_.)
 - `tables_day(p_outlet uuid, p_at timestamptz) returns date`: `business_date_for(p_at)`, moved forward past any day
   whose till is counted (`till_counted`), at most 14 days (as `cash_day` does).
 - `known_duties()` redefined to `{receiving, ordering, kitchen, service}`.
@@ -131,6 +132,7 @@ active dishes can't be switched off; a table with an open bill can't be switched
 `outlet_id = any ((select <helper>(...)))` with a stable helper returning the viewer's outlet ids, evaluated once per
 query (not `has_role(outlet_id, …)` per row). A helper that policies call must be executable by `authenticated` and
 is added to test 22's allowlist (§3).
+
 - `floor_settings` (non-secret columns), `stations`, `menu_categories`, `dishes`, `dining_tables` (non-secret): any
   live member of the outlet (`has_role(outlet, all roles)`).
 - `visits`, `visit_devices` (non-secret), `table_orders`, `table_order_lines`, `station_tickets`, `line_voids`,
@@ -141,18 +143,19 @@ is added to test 22's allowlist (§3).
 **Admin functions (B1)** — service_role only; the caller `p_by` must be a live owner or gm of the outlet (except
 `set_dish_available`: also staff with `kitchen`); refuse for non-floor outlets. Each returns `jsonb` with at least
 `pings text[]` (§6), and the id it saved where there is one (`{"id": …, "pings": […]}`).
+
 - `save_floor_settings(p_outlet uuid, p_by uuid, p_guest_ordering boolean, p_brand_colour text, p_logo_path text, p_invoice_code text)`
 - `save_station(p_outlet uuid, p_by uuid, p_id uuid, p_name text, p_kind text, p_sort int, p_active boolean)` —
   refuses switching off a station that active dishes go to, or one with an unfinished ticket (`new`, `preparing` or
   `ready`): "this station still has tickets to finish: finish them first" (fix wave, D-M2)
 - `save_category(p_outlet uuid, p_by uuid, p_id uuid, p_name text, p_sort int, p_active boolean)`
 - `save_dish(p_outlet uuid, p_by uuid, p_id uuid, p_dish jsonb)` — keys: `category_id, name, description,
-  price_kobo, prep_minutes, station_id, diet, photo_path, sort, active`
+price_kobo, prep_minutes, station_id, diet, photo_path, sort, active`
 - `set_dish_available(p_dish uuid, p_by uuid, p_available boolean)`
 - `save_table(p_outlet uuid, p_by uuid, p_id uuid, p_label text, p_seats int, p_sort int, p_active boolean)`
 - `replace_table_token(p_table uuid, p_by uuid)` — the old QR code stops working at once
-(`p_id null` = new.) Menu changes bump `menu_rev` and ping the menu channel; station and table changes bump `rev` and
-ping the floor channel.
+  (`p_id null` = new.) Menu changes bump `menu_rev` and ping the menu channel; station and table changes bump `rev` and
+  ping the floor channel.
 
 ## 5. Floor flow (B2) and money side (B3)
 
@@ -161,25 +164,25 @@ All service_role only, security definer, safe to repeat (idempotency keys or sta
 visit's `rev` and the outlet's `floor_settings.rev` (guest-visible changes also the visit's). Staff functions take
 `p_by` and check the gate in the table; guest functions take the table token and the device id.
 
-| Function | Who | Returns besides `pings` |
-|---|---|---|
-| `guest_view(p_token text, p_device uuid) returns jsonb` | guest | the guest page's whole state: outlet name, brand colour, logo path, table label, guest ordering on/off, `menu_rev`, the phone's own waiting/declined orders, and once joined the visit's orders and lines (status, `started_at`, `prep_minutes`, `due_at`), bill asked, `rev`, and the channel names this phone may listen to; `null` for an unknown or inactive token |
-| `place_guest_order(p_token text, p_device uuid, p_ip inet, p_lines jsonb, p_note text, p_key uuid)` | guest | `order_id`. `p_lines`: `[{"dish_id": uuid, "qty": 1–20, "note": text}]`. Rate limits: 1 waiting order per phone, 6 per phone per hour, 3 unbound waiting per table, 20 per IP per hour |
-| `cancel_guest_order(p_token text, p_device uuid, p_order bigint)` | guest | — (only its own, only while waiting) |
-| `ask_for_bill(p_token text, p_device uuid)` | guest (joined) | — |
-| `accept_guest_order(p_order bigint, p_by uuid, p_covers int)` | serve | `visit_id` (opens the visit when the table has none; covers required then) |
-| `decline_guest_order(p_order bigint, p_by uuid, p_reason text)` | serve | — |
-| `place_staff_order(p_table uuid, p_by uuid, p_lines jsonb, p_covers int, p_note text, p_key uuid)` | serve | `order_id`, `visit_id` |
-| `start_ticket(p_ticket bigint, p_by uuid)`, `ready_ticket(p_ticket bigint, p_by uuid)` | cook | — |
-| `serve_lines(p_lines bigint[], p_by uuid)` | serve | — |
-| `cancel_line(p_line bigint, p_by uuid, p_reason text)` | serve (before Start only; a served dish: "a served dish can only be discounted") | — |
-| `request_void(p_line bigint, p_by uuid, p_reason text)` | serve (after Start and before serving: a served dish is refused with "a served dish can only be discounted") | `void_id`, `status` (a manager's request is approved at once; a waiter's rings the GM's bell, or the owner's at an outlet with no GM) |
-| `decide_void(p_void bigint, p_by uuid, p_approve boolean, p_note text)` | gm, owner (approving a void on a dish served since is refused the same way; refusing it is fine) | — |
-| `request_discount(p_visit uuid, p_by uuid, p_line bigint, p_amount_kobo bigint, p_reason text)` | serve | `discount_id`, `status`, `needs_owner`: true when the visit's approved and waiting discounts plus this one exceed the business's discount limit (the limit binds the bill, not each request). One that waits rings the GM's bell, or the owner's when `needs_owner` or when the outlet has no GM |
-| `decide_discount(p_discount bigint, p_by uuid, p_approve boolean, p_note text)` | gm, owner. Only the owner approves when `needs_owner` ("only the owner approves a discount over the limit"); the GM may refuse it | — |
-| `withdraw_discount(p_discount bigint, p_by uuid)` | the person who asked (owner, gm or staff with `service`): "only the person who asked for a discount withdraws it" | — (only while it waits; kept as `refused` with `decided_by` = the person who asked and `note = 'withdrawn'`; a repeat answers the same; pings the floor) |
-| `take_payment(p_visit uuid, p_by uuid, p_rev bigint, p_parts jsonb, p_key uuid)` | serve | `invoice_no`, `total_kobo`, `change_kobo`. `p_parts`: `[{"method": "cash"/"card"/"upi_transfer", "amount_kobo", "tip_kobo", "tendered_kobo"}]` |
-| `reopen_bill(p_visit uuid, p_by uuid, p_reason text)` | gm, owner (until the count) | — |
+| Function                                                                                            | Who                                                                                                                               | Returns besides `pings`                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guest_view(p_token text, p_device uuid) returns jsonb`                                             | guest                                                                                                                             | the guest page's whole state: outlet name, brand colour, logo path, table label, guest ordering on/off, `menu_rev`, the phone's own waiting/declined orders, and once joined the visit's orders and lines (status, `started_at`, `prep_minutes`, `due_at`), bill asked, `rev`, and the channel names this phone may listen to; `null` for an unknown or inactive token |
+| `place_guest_order(p_token text, p_device uuid, p_ip inet, p_lines jsonb, p_note text, p_key uuid)` | guest                                                                                                                             | `order_id`. `p_lines`: `[{"dish_id": uuid, "qty": 1–20, "note": text}]`. Rate limits: 1 waiting order per phone, 6 per phone per hour, 3 unbound waiting per table, 20 per IP per hour                                                                                                                                                                                 |
+| `cancel_guest_order(p_token text, p_device uuid, p_order bigint)`                                   | guest                                                                                                                             | — (only its own, only while waiting)                                                                                                                                                                                                                                                                                                                                   |
+| `ask_for_bill(p_token text, p_device uuid)`                                                         | guest (joined)                                                                                                                    | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `accept_guest_order(p_order bigint, p_by uuid, p_covers int)`                                       | serve                                                                                                                             | `visit_id` (opens the visit when the table has none; covers required then)                                                                                                                                                                                                                                                                                             |
+| `decline_guest_order(p_order bigint, p_by uuid, p_reason text)`                                     | serve                                                                                                                             | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `place_staff_order(p_table uuid, p_by uuid, p_lines jsonb, p_covers int, p_note text, p_key uuid)`  | serve                                                                                                                             | `order_id`, `visit_id`                                                                                                                                                                                                                                                                                                                                                 |
+| `start_ticket(p_ticket bigint, p_by uuid)`, `ready_ticket(p_ticket bigint, p_by uuid)`              | cook                                                                                                                              | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `serve_lines(p_lines bigint[], p_by uuid)`                                                          | serve                                                                                                                             | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `cancel_line(p_line bigint, p_by uuid, p_reason text)`                                              | serve (before Start only; a served dish: "a served dish can only be discounted")                                                  | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `request_void(p_line bigint, p_by uuid, p_reason text)`                                             | serve (after Start and before serving: a served dish is refused with "a served dish can only be discounted")                      | `void_id`, `status` (a manager's request is approved at once; a waiter's rings the GM's bell, or the owner's at an outlet with no GM)                                                                                                                                                                                                                                  |
+| `decide_void(p_void bigint, p_by uuid, p_approve boolean, p_note text)`                             | gm, owner (approving a void on a dish served since is refused the same way; refusing it is fine)                                  | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `request_discount(p_visit uuid, p_by uuid, p_line bigint, p_amount_kobo bigint, p_reason text)`     | serve                                                                                                                             | `discount_id`, `status`, `needs_owner`: true when the visit's approved and waiting discounts plus this one exceed the business's discount limit (the limit binds the bill, not each request). One that waits rings the GM's bell, or the owner's when `needs_owner` or when the outlet has no GM                                                                       |
+| `decide_discount(p_discount bigint, p_by uuid, p_approve boolean, p_note text)`                     | gm, owner. Only the owner approves when `needs_owner` ("only the owner approves a discount over the limit"); the GM may refuse it | —                                                                                                                                                                                                                                                                                                                                                                      |
+| `withdraw_discount(p_discount bigint, p_by uuid)`                                                   | the person who asked (owner, gm or staff with `service`): "only the person who asked for a discount withdraws it"                 | — (only while it waits; kept as `refused` with `decided_by` = the person who asked and `note = 'withdrawn'`; a repeat answers the same; pings the floor)                                                                                                                                                                                                               |
+| `take_payment(p_visit uuid, p_by uuid, p_rev bigint, p_parts jsonb, p_key uuid)`                    | serve                                                                                                                             | `invoice_no`, `total_kobo`, `change_kobo`. `p_parts`: `[{"method": "cash"/"card"/"upi_transfer", "amount_kobo", "tip_kobo", "tendered_kobo"}]`                                                                                                                                                                                                                         |
+| `reopen_bill(p_visit uuid, p_by uuid, p_reason text)`                                               | gm, owner (until the count)                                                                                                       | —                                                                                                                                                                                                                                                                                                                                                                      |
 
 "serve" = owner, gm or staff with `service`; "cook" = owner, gm or staff with `kitchen`; all at that outlet, live.
 
@@ -187,6 +190,7 @@ The database returns `pings` to the server; the server pings those channels and 
 result reaches a screen (fix wave, L-M1): screens get `{ ok: true, …the rest }` or `{ ok: false, message }`.
 
 **`guest_view` shape** (B2 returns exactly this; B6 reads it):
+
 ```json
 {
   "outlet": { "id": "uuid", "name": "Spice Route", "brand_colour": "#1f6f4a", "logo_path": "path or null" },
@@ -194,17 +198,40 @@ result reaches a screen (fix wave, L-M1): screens get `{ ok: true, …the rest }
   "guest_ordering": true,
   "rev": "<floor_settings.rev>.<floor_settings.menu_rev>",
   "menu_rev": 12,
-  "channels": ["device:… (only once the phone's row exists, i.e. after its first order)", "menu:…", "visit:… (only when joined)"],
+  "channels": [
+    "device:… (only once the phone's row exists, i.e. after its first order)",
+    "menu:…",
+    "visit:… (only when joined)"
+  ],
   "joined": false,
   "bill_asked": false,
   "total_kobo": null,
   "orders": [
-    { "id": 41, "status": "waiting", "mine": true, "placed_at": "timestamptz", "decline_reason": null,
-      "lines": [ { "id": 301, "name": "Paneer tikka", "price_kobo": 32000, "note": null, "status": "waiting",
-                   "prep_minutes": 15, "started_at": null, "due_at": null, "ready_at": null, "served_at": null } ] }
+    {
+      "id": 41,
+      "status": "waiting",
+      "mine": true,
+      "placed_at": "timestamptz",
+      "decline_reason": null,
+      "lines": [
+        {
+          "id": 301,
+          "name": "Paneer tikka",
+          "price_kobo": 32000,
+          "note": null,
+          "status": "waiting",
+          "prep_minutes": 15,
+          "started_at": null,
+          "due_at": null,
+          "ready_at": null,
+          "served_at": null
+        }
+      ]
+    }
   ]
 }
 ```
+
 `outlet.name` is the outlet's name (the business's when the outlet has none). `orders`: this phone's own orders of
 the last 12 hours that are waiting, declined or cancelled, plus — once `joined` — every accepted order of the table's
 open visit (`mine` says whose). `total_kobo` is `bill_totals`' total when joined, else null. Lines are listed one per
@@ -229,6 +256,7 @@ Reopening is allowed until the day's till is counted (`till_counted`).
 p_date)` is redefined (same signature) to `till_counted(p_outlet, p_date)`, so cash taken after the count posts to the
 next day; account 2400 "Tips owed to staff"; `pos_reports` gains `service_charge_kobo bigint not null
 default 0`, `tips_kobo bigint not null default 0` and source `tables`;
+
 - `tables_day_summary(p_outlet uuid, p_date date) returns jsonb` — bills, covers, gross, discounts, taxes (CGST +
   SGST), service, tips, card, cash, transfer (UPI included), open tables, and the latest paid bill's time;
 - `build_tables_report(p_outlet uuid, p_date date, p_by uuid) returns bigint` — saves (or replaces, until the count)
@@ -246,6 +274,7 @@ default 0`, `tips_kobo bigint not null default 0` and source `tables`;
 
 **Fix wave amendments (M2 release review, 2026-12-06)** — what changed in the shared shapes and rules above, in one
 place:
+
 - **The sales-source switch** (`platform_set_outlet_setting`, key `sales_source`): besides "this outlet has open tables;
   take their payment first" (tables → POS report), any actual change of source is refused while the outlet has a day
   with a POS report, a cash count or paid bills that isn't closed: "this outlet's day of <Dy D Mon> isn't closed; close
@@ -285,23 +314,23 @@ the outlet's `floor:` and `menu:` channels, so a dish marked sold out or back on
   - `liveConfig(): { mode: 'on' | 'off' | 'record'; url: string; key: string; pollMs: number }` — what a client needs
     (Supabase URL, publishable key, `KANJO_LIVE_POLL_MS`, default 15000), passed to client components as a prop.
 - `lib/use-live.ts` (stub by B0, built by B4): `useLive(config, channels: string[], onChange: () => void): { connected:
-  boolean }` — lazy-loads the Realtime client, debounces, refetches every 60 s while connected and every `pollMs` when
+boolean }` — lazy-loads the Realtime client, debounces, refetches every 60 s while connected and every `pollMs` when
   not, pauses in hidden tabs.
 - `server/feed.ts` (stub by B0, built by B4): `feed(request: Request, rev: string, body: () => Promise<unknown>):
-  Promise<Response>` — `ETag` from `rev`, answers 304 when `If-None-Match` matches, `Cache-Control: no-store`.
+Promise<Response>` — `ETag` from `rev`, answers 304 when `If-None-Match` matches, `Cache-Control: no-store`.
 - B4 is the only package that edits `package.json` / `package-lock.json` (adds the Realtime client, pinned, and `uqr`
   for QR codes).
 
 ## 7. Routes and screens
 
-| Route | Owner | Who |
-|---|---|---|
-| `/t/[token]` page, `/t/[token]/feed` (GET), `/t/[token]/order` (POST places, DELETE cancels), `/t/[token]/bill` (POST) | B6 | guests |
-| `/floor`, `/floor/take` (`?table=`), `/floor/visit/[id]`, `/floor/feed` (GET) | B7 | serve |
-| `/station`, `/station/feed` (GET) | B7 | cook |
-| `/menu`, `/tables`, `/tables/print` | B5 | owner, gm |
-| `/table-bills` | B5 | owner, gm, accountant (read only) |
-| `/close` step 1 for floor outlets, Today's net | B3 | as today |
+| Route                                                                                                                  | Owner | Who                               |
+| ---------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------- |
+| `/t/[token]` page, `/t/[token]/feed` (GET), `/t/[token]/order` (POST places, DELETE cancels), `/t/[token]/bill` (POST) | B6    | guests                            |
+| `/floor`, `/floor/take` (`?table=`), `/floor/visit/[id]`, `/floor/feed` (GET)                                          | B7    | serve                             |
+| `/station`, `/station/feed` (GET)                                                                                      | B7    | cook                              |
+| `/menu`, `/tables`, `/tables/print`                                                                                    | B5    | owner, gm                         |
+| `/table-bills`                                                                                                         | B5    | owner, gm, accountant (read only) |
+| `/close` step 1 for floor outlets, Today's net                                                                         | B3    | as today                          |
 
 Guest cookie (B6): `kanjo_guest` = `sign('guest:<device uuid>')` (the `guest:` prefix keeps it from standing in for the
 view-as cookie, a bare signed uuid), HttpOnly, Secure in production, SameSite=Lax, Path=/t, Max-Age 12 h; a new device
@@ -342,17 +371,17 @@ or the business's when the outlet has none) and never the product name except a 
 
 ## 10. File ownership
 
-| Owner | Files |
-|---|---|
-| B0 code | §9's files, plus `components/kanjo/shell/icons.ts`, `app/platform/actions.ts`, `app/(app)/people/[id]/page.tsx`, `server/auth.ts` (staff landing) |
-| B1 | migration 1, `supabase/tests/29_floor_schema.sql`, `supabase/seed.sql`, `supabase/tests/23_tenancy.sql` (business B's floor rows only), `supabase/tests/22_function_access.sql` (first block's allowlist only) |
-| B2 | migration 2 (also redefines `platform_set_outlet_setting`: no switching off tables while a visit is open, and, fix wave L-I1, no change of sales source either way while a business day with sales, a cash count or paid bills isn't closed), `supabase/tests/30_floor_flow.sql`, `supabase/tests/31_floor_invoices.sql` |
-| B3 | migration 3, `supabase/tests/32_floor_close.sql`, `packages/core/src/{posting,pos}.ts` and their tests, `apps/web/server/{close,books}.ts`, `apps/web/app/(app)/close/**`, `apps/web/app/(app)/today/page.tsx` |
-| B4 | `apps/web/server/live.ts`, `apps/web/lib/use-live.ts`, `apps/web/lib/live-config.ts` (new: the shared `LiveConfig` type), `apps/web/server/feed.ts`, `package.json`, `apps/web/package.json`, `package-lock.json` |
-| B5 | `apps/web/app/(app)/{menu,tables,table-bills}/**`, `apps/web/server/{menu,tables}.ts`, `apps/web/server/storage.ts` (adding a public `menu` bucket only) |
-| B6 | `apps/web/app/t/**`, `apps/web/server/guest.ts` |
-| B7 | `apps/web/app/(app)/{floor,station}/**`, `apps/web/components/kanjo/floor/**`, `apps/web/server/floor.ts` |
-| B8 | `supabase/tests/22_function_access.sql` (second block: the floor functions the app calls), `apps/web/test/scenarios/floor.test.ts`, `apps/web/e2e/table-service.spec.ts`, `apps/web/test/sim/week.sim.ts`, `packages/core/test/floor-property.test.ts`, new files under `apps/web/test/support/` |
+| Owner   | Files                                                                                                                                                                                                                                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| B0 code | §9's files, plus `components/kanjo/shell/icons.ts`, `app/platform/actions.ts`, `app/(app)/people/[id]/page.tsx`, `server/auth.ts` (staff landing)                                                                                                                                                                        |
+| B1      | migration 1, `supabase/tests/29_floor_schema.sql`, `supabase/seed.sql`, `supabase/tests/23_tenancy.sql` (business B's floor rows only), `supabase/tests/22_function_access.sql` (first block's allowlist only)                                                                                                           |
+| B2      | migration 2 (also redefines `platform_set_outlet_setting`: no switching off tables while a visit is open, and, fix wave L-I1, no change of sales source either way while a business day with sales, a cash count or paid bills isn't closed), `supabase/tests/30_floor_flow.sql`, `supabase/tests/31_floor_invoices.sql` |
+| B3      | migration 3, `supabase/tests/32_floor_close.sql`, `packages/core/src/{posting,pos}.ts` and their tests, `apps/web/server/{close,books}.ts`, `apps/web/app/(app)/close/**`, `apps/web/app/(app)/today/page.tsx`                                                                                                           |
+| B4      | `apps/web/server/live.ts`, `apps/web/lib/use-live.ts`, `apps/web/lib/live-config.ts` (new: the shared `LiveConfig` type), `apps/web/server/feed.ts`, `package.json`, `apps/web/package.json`, `package-lock.json`                                                                                                        |
+| B5      | `apps/web/app/(app)/{menu,tables,table-bills}/**`, `apps/web/server/{menu,tables}.ts`, `apps/web/server/storage.ts` (adding a public `menu` bucket only)                                                                                                                                                                 |
+| B6      | `apps/web/app/t/**`, `apps/web/server/guest.ts`                                                                                                                                                                                                                                                                          |
+| B7      | `apps/web/app/(app)/{floor,station}/**`, `apps/web/components/kanjo/floor/**`, `apps/web/server/floor.ts`                                                                                                                                                                                                                |
+| B8      | `supabase/tests/22_function_access.sql` (second block: the floor functions the app calls), `apps/web/test/scenarios/floor.test.ts`, `apps/web/e2e/table-service.spec.ts`, `apps/web/test/sim/week.sim.ts`, `packages/core/test/floor-property.test.ts`, new files under `apps/web/test/support/`                         |
 
 Anything else a package finds it must touch: it stops and asks in its report.
 

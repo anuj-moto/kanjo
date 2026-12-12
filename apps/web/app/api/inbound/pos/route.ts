@@ -21,10 +21,18 @@ export async function POST(req: Request): Promise<Response> {
   const from = mail.From ?? '';
   if (!senderAllowed(from, list('POS_REPORT_SENDERS'))) return new Response('ignored: sender not on the list'); // 200, so Postmark does not retry
   const sha256 = await sha256Hex(raw);
-  const stored = await insertOnce('inbound_emails', { sender: from, subject: mail.Subject ?? null, sha256, raw: JSON.parse(raw) });
+  const stored = await insertOnce('inbound_emails', {
+    sender: from,
+    subject: mail.Subject ?? null,
+    sha256,
+    raw: JSON.parse(raw),
+  });
   if (stored) await insertOnce('connection_tests', { source: 'email', note: mail.Subject ?? 'POS report' });
   // One email files once: the link comes back as the filed row, or null while it isn't filed.
-  const [kept] = await select<{ id: number; pos_emails: { id: number } | null }>('service', `inbound_emails?select=id,pos_emails(id)&sha256=eq.${sha256}`);
+  const [kept] = await select<{ id: number; pos_emails: { id: number } | null }>(
+    'service',
+    `inbound_emails?select=id,pos_emails(id)&sha256=eq.${sha256}`,
+  );
   if (kept && !kept.pos_emails) {
     const filed = await fileEmailedReport(kept.id, mail);
     return new Response(filed.outlet ? 'stored and filed' : 'stored: no outlet named on it');

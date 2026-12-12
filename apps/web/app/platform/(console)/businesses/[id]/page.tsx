@@ -30,18 +30,22 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title={b.name} back={{ href: '/platform', label: 'Businesses' }}
+      <PageHeader
+        title={b.name}
+        back={{ href: '/platform', label: 'Businesses' }}
         subtitle={
           <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {suspended ? <StatusBadge tone="stop">Suspended</StatusBadge> : <StatusBadge tone="ok">Active</StatusBadge>}
             <span>Set up {onDate(b.created_at)}</span>
           </span>
-        } />
+        }
+      />
 
       {suspended ? (
         <div className="mb-10 space-y-4">
           <Notice tone="stop" title={`Suspended${b.suspended_at ? ` since ${onDateAt(b.suspended_at)}` : ''}`}>
-            {b.suspended_reason ? <>Reason: {b.suspended_reason.replace(/[.\s]+$/, '')}. </> : null}Nobody in the business can sign in or change anything until it is reactivated.
+            {b.suspended_reason ? <>Reason: {b.suspended_reason.replace(/[.\s]+$/, '')}. </> : null}Nobody in the
+            business can sign in or change anything until it is reactivated.
           </Notice>
           <StatusChange businessId={b.id} name={b.name} status={b.status} />
         </div>
@@ -56,30 +60,45 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold">{plainName(o.name)}</p>
-                      <p className="figures text-sm text-muted-foreground">{phoneText(o.phone) || 'No phone number'}</p>
-                      {o.outlets.length ? <p className="mt-0.5 text-sm text-muted-foreground">{o.outlets.join(', ')}</p> : null}
+                      <p className="text-sm text-muted-foreground figures">{phoneText(o.phone) || 'No phone number'}</p>
+                      {o.outlets.length ? (
+                        <p className="mt-0.5 text-sm text-muted-foreground">{o.outlets.join(', ')}</p>
+                      ) : null}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {!o.live ? <StatusBadge tone="quiet">Access ended</StatusBadge> : null}
-                      {o.lockedUntil ? <StatusBadge tone="wait">Locked until {clock(o.lockedUntil)}</StatusBadge> : null}
+                      {o.lockedUntil ? (
+                        <StatusBadge tone="wait">Locked until {clock(o.lockedUntil)}</StatusBadge>
+                      ) : null}
                       {o.live && o.temporaryPin ? <StatusBadge tone="info">Hasn’t chosen a PIN yet</StatusBadge> : null}
                     </div>
                   </div>
-                  {o.live ? <OwnerPin businessId={b.id} personId={o.id} name={plainName(o.name)} phone={phoneText(o.phone)} /> : null}
+                  {o.live ? (
+                    <OwnerPin businessId={b.id} personId={o.id} name={plainName(o.name)} phone={phoneText(o.phone)} />
+                  ) : null}
                 </li>
               ))}
             </ul>
           </ListCard>
-        ) : <EmptyNote icon={UserRound}>No owner on record for this business.</EmptyNote>}
+        ) : (
+          <EmptyNote icon={UserRound}>No owner on record for this business.</EmptyNote>
+        )}
       </Section>
 
-      <Section title="Outlets" aside={`${outlets.length} ${outlets.length === 1 ? 'outlet' : 'outlets'}`} description="Where each outlet’s sales come from.">
+      <Section
+        title="Outlets"
+        aside={`${outlets.length} ${outlets.length === 1 ? 'outlet' : 'outlets'}`}
+        description="Where each outlet’s sales come from."
+      >
         {outlets.length ? (
           <ListCard>
             <ul className="divide-y">
               {outlets.map((o) => (
                 <li key={o.id} className="px-4 py-4 sm:px-5">
-                  <p className="font-semibold">{o.name}{o.city ? <span className="font-normal text-muted-foreground"> · {o.city}</span> : null}</p>
+                  <p className="font-semibold">
+                    {o.name}
+                    {o.city ? <span className="font-normal text-muted-foreground"> · {o.city}</span> : null}
+                  </p>
                   <SalesSource outletId={o.id} value={o.sales_source} floorLabel={`${PRODUCT_NAME} on the floor`} />
                 </li>
               ))}
@@ -91,13 +110,23 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
 
       <Section title="Settings">
         <div className="rounded-2xl bg-card p-4 sm:p-6">
-          <SettingsForm businessId={b.id} states={states} sampleGstin={SAMPLE_GSTIN} requiredNumbers={REQUIRED_NUMBER}
+          <SettingsForm
+            businessId={b.id}
+            states={states}
+            sampleGstin={SAMPLE_GSTIN}
+            requiredNumbers={REQUIRED_NUMBER}
             rates={GST_RATES.map((r) => ({ value: String(r.bp), label: r.label, note: r.note }))}
             initial={{
-              name: b.name, legalName: b.legal_name ?? '', gstin: b.gstin ?? '', state: b.state && states.includes(b.state) ? b.state : '',
-              gstRate: String(b.gst_rate_bp), address: b.address ?? '', serviceCharge: String(b.service_charge_bp / 100),
+              name: b.name,
+              legalName: b.legal_name ?? '',
+              gstin: b.gstin ?? '',
+              state: b.state && states.includes(b.state) ? b.state : '',
+              gstRate: String(b.gst_rate_bp),
+              address: b.address ?? '',
+              serviceCharge: String(b.service_charge_bp / 100),
               discountLimit: formatRupees(b.discount_limit_kobo).replace('₹', ''),
-            }} />
+            }}
+          />
         </div>
       </Section>
 
@@ -111,17 +140,25 @@ export default async function BusinessPage({ params }: { params: Promise<{ id: s
                   <li key={e.id} className="px-4 py-3.5 sm:px-5">
                     <p className="font-semibold">{title}</p>
                     {details ? <p className="mt-0.5 text-sm break-words text-foreground/80">{details}</p> : null}
-                    <p className="mt-0.5 text-sm text-muted-foreground">{e.by ? `${plainName(e.by)}, ` : ''}{onDateAt(e.at)}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {e.by ? `${plainName(e.by)}, ` : ''}
+                      {onDateAt(e.at)}
+                    </p>
                   </li>
                 );
               })}
             </ul>
           </ListCard>
-        ) : <EmptyNote icon={History}>No changes from the platform yet.</EmptyNote>}
+        ) : (
+          <EmptyNote icon={History}>No changes from the platform yet.</EmptyNote>
+        )}
       </Section>
 
       {!suspended ? (
-        <Section title="Suspend" description="Stops everyone in the business at once, for example while a bill is unpaid. Nothing is deleted.">
+        <Section
+          title="Suspend"
+          description="Stops everyone in the business at once, for example while a bill is unpaid. Nothing is deleted."
+        >
           <StatusChange businessId={b.id} name={b.name} status={b.status} />
         </Section>
       ) : null}

@@ -2,7 +2,16 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getViewer, has } from '@/server/session';
-import { type SupplierInput, type SupplierResult, addAlias, addSupplier, decideSupplier, removeAlias, setSupplierActive, updateSupplier } from '@/server/suppliers';
+import {
+  type SupplierInput,
+  type SupplierResult,
+  addAlias,
+  addSupplier,
+  decideSupplier,
+  removeAlias,
+  setSupplierActive,
+  updateSupplier,
+} from '@/server/suppliers';
 
 async function manager(): Promise<{ who: { personId: string; outletId: string } } | { error: string }> {
   const v = await getViewer();
@@ -11,7 +20,10 @@ async function manager(): Promise<{ who: { personId: string; outletId: string } 
   if (!has(v, 'gm', 'owner')) return { error: 'Only the GM or the owner manages suppliers.' };
   return { who: { personId: v.signedIn.id, outletId: v.outlet.id } };
 }
-const done = (r: SupplierResult) => { if (r.ok) revalidatePath('/', 'layout'); return r; };
+const done = (r: SupplierResult) => {
+  if (r.ok) revalidatePath('/', 'layout');
+  return r;
+};
 
 export async function proposeSupplier(input: SupplierInput): Promise<SupplierResult> {
   const r = await manager();

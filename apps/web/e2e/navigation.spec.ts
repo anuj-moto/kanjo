@@ -5,7 +5,9 @@ import { world, type RoleKey, type World } from '../test/support/world';
 // and More on a phone), every home fits the screen, and a screen that isn't theirs sends them home.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E navigation'); });
+test.beforeAll(() => {
+  w = world('E2E navigation');
+});
 
 const HOMES: [RoleKey, string, string[]][] = [
   ['owner', '/today', ['Day to day', 'Money', 'Books and reports', 'Team and settings']],
@@ -15,7 +17,10 @@ const HOMES: [RoleKey, string, string[]][] = [
 ];
 
 for (const [role, home, groups] of HOMES) {
-  test(`${role}: home opens, fits the screen, and the screens are grouped by what they're for`, async ({ page, context }, info) => {
+  test(`${role}: home opens, fits the screen, and the screens are grouped by what they're for`, async ({
+    page,
+    context,
+  }, info) => {
     await signIn(context, w.people[role]);
     await page.goto('/');
     await expect(page).toHaveURL(new RegExp(`${home}$`));
@@ -33,7 +38,12 @@ for (const [role, home, groups] of HOMES) {
 }
 
 test('a screen that belongs to someone else sends them to their own home', async ({ page, context }) => {
-  for (const [role, path, home] of [['gm', '/insights', '/today'], ['receiver', '/payments', '/home'], ['accountant', '/people', '/ledgers'], ['chef', '/close', '/home']] as const) {
+  for (const [role, path, home] of [
+    ['gm', '/insights', '/today'],
+    ['receiver', '/payments', '/home'],
+    ['accountant', '/people', '/ledgers'],
+    ['chef', '/close', '/home'],
+  ] as const) {
     await signIn(context, w.people[role]);
     await page.goto(path);
     await expect(page, `${role} opening ${path}`).toHaveURL(new RegExp(`${home}$`));

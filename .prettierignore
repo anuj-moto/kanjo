@@ -1,0 +1,27 @@
+# Built, installed or generated
+node_modules/
+.next/
+out/
+build/
+coverage/
+package-lock.json
+**/next-env.d.ts
+*.tsbuildinfo
+
+# Test output and reports
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/test/sim/out/
+apps/web/test/sim/out-*/
+
+# Supabase's own state; SQL is not Prettier's
+supabase/.temp/
+supabase/.branches/
+supabase/test-stack/supabase/.temp/
+supabase/test-stack/supabase/.branches/
+*.sql
+
+# Local only
+.env*
+.share/
+.snapshots/

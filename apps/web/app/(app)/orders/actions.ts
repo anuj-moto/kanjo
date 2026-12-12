@@ -3,8 +3,18 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { canOrder, canReceive, canResolve, getViewer, type Viewer } from '@/server/session';
 import {
-  type ActResult, type OrderInput, type ReviewInput, type SendResult, type SplitResult, type Who,
-  markDidntCome, markSent, reviewOrder, sendOrders, setStanding, splitOrderText,
+  type ActResult,
+  type OrderInput,
+  type ReviewInput,
+  type SendResult,
+  type SplitResult,
+  type Who,
+  markDidntCome,
+  markSent,
+  reviewOrder,
+  sendOrders,
+  setStanding,
+  splitOrderText,
 } from '@/server/orders';
 
 async function acting(allowed: (v: Viewer) => boolean, refused: string): Promise<{ who: Who } | { error: string }> {
@@ -19,7 +29,8 @@ export async function splitOrder(text: string): Promise<SplitResult> {
   const r = await acting(canOrder, 'Ordering is not one of your duties here.');
   if ('error' in r) return { kind: 'failed', requestId: null, message: r.error };
   if (!text.trim()) return { kind: 'failed', requestId: null, message: 'Type what the kitchen needs first.' };
-  if (text.length > 4000) return { kind: 'failed', requestId: null, message: 'That message is too long. Split it in two.' };
+  if (text.length > 4000)
+    return { kind: 'failed', requestId: null, message: 'That message is too long. Split it in two.' };
   return splitOrderText(r.who, text.trim());
 }
 

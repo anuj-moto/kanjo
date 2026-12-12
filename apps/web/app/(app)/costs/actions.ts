@@ -30,7 +30,10 @@ export async function sendCostOn(id: number, note: string): Promise<ActResult> {
 }
 
 export async function payBack(id: number, from: 'cash' | 'bank'): Promise<ActResult> {
-  const r = await acting(from === 'bank' ? ['owner'] : ['owner', 'gm'], from === 'bank' ? 'Only the owner pays back from the bank.' : 'Only the GM or the owner pays staff back.');
+  const r = await acting(
+    from === 'bank' ? ['owner'] : ['owner', 'gm'],
+    from === 'bank' ? 'Only the owner pays back from the bank.' : 'Only the GM or the owner pays staff back.',
+  );
   if ('error' in r) return { ok: false, message: r.error! };
   const res = await repayStaff(r.who, id, from);
   if (res.ok) revalidatePath('/', 'layout');

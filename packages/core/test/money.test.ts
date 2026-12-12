@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  basisPoints, compactRupees, divRoundHalfUp, formatRupees, inr, kobo, moneyParts, parseRupees, plainRupees, times,
+  basisPoints,
+  compactRupees,
+  divRoundHalfUp,
+  formatRupees,
+  inr,
+  kobo,
+  moneyParts,
+  parseRupees,
+  plainRupees,
+  times,
 } from '../src';
 
 describe('money', () => {
@@ -15,7 +24,8 @@ describe('money', () => {
     expect(parseRupees('86 500')).toBe(inr(86_500));
   });
   it('refuses ambiguous amounts instead of guessing', () => {
-    for (const bad of ['12.5', '86.500', '86,50', '-5', '', '₹', '8a500']) expect(() => parseRupees(bad)).toThrow(/Unclear/);
+    for (const bad of ['12.5', '86.500', '86,50', '-5', '', '₹', '8a500'])
+      expect(() => parseRupees(bad)).toThrow(/Unclear/);
   });
   it('never holds money as a fraction', () => {
     expect(() => kobo(10.5)).toThrow();

@@ -7,8 +7,18 @@
     "apps/*"
   ],
   "scripts": {
+    "dev": "npm run dev -w @kanjo/web",
+    "build": "npm run build -w @kanjo/web",
+    "start": "npm run start -w @kanjo/web",
+    "bootstrap": "npm run bootstrap -w @kanjo/web",
+    "demo:insights": "npm run demo:insights -w @kanjo/web",
+    "seed:month": "npm run seed:month -w @kanjo/web",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test:db": "bash supabase/tests/run.sh",
     "test:db:docker": "bash supabase/tests/run-in-docker.sh",
     "test:scenarios": "npm run test:scenarios -w @kanjo/web",
@@ -19,5 +29,12 @@
     "test:all": "VITEST_MIN_FORKS=1 VITEST_MIN_THREADS=1 npm test && npm run test:db:docker && npm run test:scenarios && npm run test:e2e",
     "test:stack:stop": "supabase stop --workdir supabase/test-stack --no-backup",
     "share": "bash scripts/share.sh"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-tailwindcss": "^0.8.1"
   }
 }

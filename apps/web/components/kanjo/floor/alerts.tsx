@@ -38,7 +38,13 @@ function chime(ctx: AudioContext) {
   });
 }
 
-const buzz = () => { try { navigator.vibrate?.([180, 80, 180]); } catch { /* not every phone can */ } };
+const buzz = () => {
+  try {
+    navigator.vibrate?.([180, 80, 180]);
+  } catch {
+    /* not every phone can */
+  }
+};
 
 /**
  * The alerts of one screen: give it what is waiting now. It renders the sound switch and a polite live region that
@@ -46,11 +52,22 @@ const buzz = () => { try { navigator.vibrate?.([180, 80, 180]); } catch { /* not
  * (after a reload, or put to sleep by the browser) a full-width bar across the top of the screen says a tap turns the
  * chime back on: for a wall tablet nobody is looking at closely.
  */
-export function FloorAlerts({ items, className, banner = false }: { items: AlertItem[]; className?: string; banner?: boolean }) {
+export function FloorAlerts({
+  items,
+  className,
+  banner = false,
+}: {
+  items: AlertItem[];
+  className?: string;
+  banner?: boolean;
+}) {
   const ctx = useRef<AudioContext | null>(null);
   const [sound, setSoundState] = useState<Sound>('off');
   const soundRef = useRef<Sound>('off');
-  const setSound = useCallback((s: Sound) => { soundRef.current = s; setSoundState(s); }, []);
+  const setSound = useCallback((s: Sound) => {
+    soundRef.current = s;
+    setSoundState(s);
+  }, []);
   const disarm = useRef<(() => void) | null>(null);
   const [said, setSaid] = useState('');
   const seen = useRef<Set<string> | null>(null);
@@ -66,7 +83,10 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
   const onStateChange = useCallback(() => {
     if (soundRef.current === 'off') return;
     if (ctx.current?.state === 'running') {
-      if (soundRef.current === 'asleep') { setSound('on'); disarm.current?.(); }
+      if (soundRef.current === 'asleep') {
+        setSound('on');
+        disarm.current?.();
+      }
       return;
     }
     setSound('asleep');
@@ -83,7 +103,9 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
       }
       if (ctx.current.state !== 'running') await ctx.current.resume();
       return ctx.current.state === 'running';
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   }, [onStateChange]);
 
   // The first tap or key anywhere on the page wakes the sound (a browser allows it only then); once awake, it stops listening.
@@ -91,7 +113,10 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
     if (disarm.current) return;
     const onGesture = () => {
       void wake().then((ok) => {
-        if (ok && soundRef.current !== 'off') { setSound('on'); disarm.current?.(); }
+        if (ok && soundRef.current !== 'off') {
+          setSound('on');
+          disarm.current?.();
+        }
       });
     };
     const remove = () => {
@@ -103,7 +128,9 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
     window.addEventListener('keydown', onGesture);
     disarm.current = remove;
   }, [wake, setSound]);
-  useEffect(() => { armRef.current = arm; }, [arm]);
+  useEffect(() => {
+    armRef.current = arm;
+  }, [arm]);
 
   // A ring wakes a sleeping sound first where the browser lets it (it may refuse until the next tap); never when the
   // sound was turned off. The buzz needs no permission.
@@ -111,7 +138,13 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
     const c = ctx.current;
     if (c && soundRef.current !== 'off') {
       if (c.state === 'running') chime(c);
-      else void c.resume().then(() => { if (c.state === 'running') chime(c); }, () => {});
+      else
+        void c.resume().then(
+          () => {
+            if (c.state === 'running') chime(c);
+          },
+          () => {},
+        );
     }
     buzz();
   }, []);
@@ -121,28 +154,51 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
     if (localStorage.getItem(STORE) !== 'on') return;
     setSound('asleep');
     arm();
-    return () => { disarm.current?.(); };
+    return () => {
+      disarm.current?.();
+    };
   }, [setSound, arm]);
 
   // The audio is let go with the screen.
-  useEffect(() => () => {
-    const c = ctx.current;
-    ctx.current = null;
-    if (c) { c.removeEventListener('statechange', onStateChange); void c.close().catch(() => {}); }
-  }, [onStateChange]);
+  useEffect(
+    () => () => {
+      const c = ctx.current;
+      ctx.current = null;
+      if (c) {
+        c.removeEventListener('statechange', onStateChange);
+        void c.close().catch(() => {});
+      }
+    },
+    [onStateChange],
+  );
 
   const turnOn = async () => {
     localStorage.setItem(STORE, 'on');
     soundRef.current = 'asleep';
-    if (await wake()) { setSound('on'); disarm.current?.(); ring(); } else { setSound('asleep'); arm(); }
+    if (await wake()) {
+      setSound('on');
+      disarm.current?.();
+      ring();
+    } else {
+      setSound('asleep');
+      arm();
+    }
   };
-  const turnOff = () => { localStorage.removeItem(STORE); setSound('off'); disarm.current?.(); void ctx.current?.suspend(); };
+  const turnOff = () => {
+    localStorage.removeItem(STORE);
+    setSound('off');
+    disarm.current?.();
+    void ctx.current?.suspend();
+  };
 
   // Something new: ring now and say it. What was already waiting when the screen opened only repeats. (Runs on every
   // new list; a list with nothing new does nothing.)
   useEffect(() => {
     const now = items.map((i) => i.key);
-    if (!seen.current) { seen.current = new Set(now); return; }
+    if (!seen.current) {
+      seen.current = new Set(now);
+      return;
+    }
     const fresh = items.filter((i) => !seen.current!.has(i.key));
     for (const k of now) seen.current.add(k);
     if (!fresh.length) return;
@@ -165,31 +221,53 @@ export function FloorAlerts({ items, className, banner = false }: { items: Alert
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mine = `(${count}) ${first}`;
     let on = false;
-    const show = () => { on = !on; document.title = still || on ? mine : base; };
+    const show = () => {
+      on = !on;
+      document.title = still || on ? mine : base;
+    };
     show();
     const t = still ? null : setInterval(show, FLASH_MS);
     // Put the title back only if it is still ours: a new screen may already have set its own.
-    return () => { if (t) clearInterval(t); if (document.title === mine) document.title = base; };
+    return () => {
+      if (t) clearInterval(t);
+      if (document.title === mine) document.title = base;
+    };
   }, [waiting, first, count]);
 
   return (
     <div className={cn('flex items-center gap-2', className)}>
       {banner && sound === 'asleep' ? (
-        <button type="button" onClick={() => { void turnOn(); }}
-          className="fixed inset-x-0 top-0 z-[60] flex min-h-12 w-full items-center justify-center gap-2 bg-warning px-4 py-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-base font-semibold text-white shadow-card focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none">
-          <BellRing aria-hidden className="size-5" />Tap anywhere to turn the chime on
+        <button
+          type="button"
+          onClick={() => {
+            void turnOn();
+          }}
+          className="fixed inset-x-0 top-0 z-[60] flex min-h-12 w-full items-center justify-center gap-2 bg-warning px-4 py-3 pt-[max(env(safe-area-inset-top),0.75rem)] text-base font-semibold text-white shadow-card focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none"
+        >
+          <BellRing aria-hidden className="size-5" />
+          Tap anywhere to turn the chime on
         </button>
       ) : null}
       {sound === 'on' ? (
-        <Button variant="outline" size="sm" onClick={turnOff} aria-pressed >
-          <Volume2 aria-hidden />Sound on
+        <Button variant="outline" size="sm" onClick={turnOff} aria-pressed>
+          <Volume2 aria-hidden />
+          Sound on
         </Button>
       ) : (
-        <Button variant={waiting ? 'default' : 'outline'} size="sm" onClick={() => { void turnOn(); }} >
-          {sound === 'asleep' ? <BellRing aria-hidden /> : <VolumeX aria-hidden />}{sound === 'asleep' ? 'Tap to wake sound' : 'Turn on sound'}
+        <Button
+          variant={waiting ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => {
+            void turnOn();
+          }}
+        >
+          {sound === 'asleep' ? <BellRing aria-hidden /> : <VolumeX aria-hidden />}
+          {sound === 'asleep' ? 'Tap to wake sound' : 'Turn on sound'}
         </Button>
       )}
-      <p role="status" aria-live="polite" className="sr-only">{said}</p>
+      <p role="status" aria-live="polite" className="sr-only">
+        {said}
+      </p>
     </div>
   );
 }

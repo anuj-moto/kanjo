@@ -8,7 +8,11 @@ import { plainName } from '@/components/kanjo/format';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-const TYPES = { csv: 'text/csv; charset=utf-8', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xml: 'application/xml; charset=utf-8' } as const;
+const TYPES = {
+  csv: 'text/csv; charset=utf-8',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xml: 'application/xml; charset=utf-8',
+} as const;
 
 /**
  * The month's files for the accountant. With no report: the purchases sheet as a CSV in the old sheet's columns (the
@@ -26,7 +30,8 @@ export async function GET(req: Request) {
     const f = await sheetFile(v.person.id, v.outlet.id, month);
     return new Response(f.csv, {
       headers: {
-        'Content-Type': TYPES.csv, 'Cache-Control': 'no-store',
+        'Content-Type': TYPES.csv,
+        'Cache-Control': 'no-store',
         'Content-Disposition': `attachment; filename="purchases-${month.slice(0, 7)}${f.frozen ? '' : '-draft'}.csv"`,
         ...(f.sha256 ? { 'X-Sheet-SHA256': f.sha256 } : {}),
       },
@@ -35,21 +40,45 @@ export async function GET(req: Request) {
 
   const report = (Object.keys(REPORTS) as ReportKey[]).find((r) => r === asked);
   if (!report) return new Response('No such report.', { status: 400 });
-  const [close] = await select<{ accountant_signed_at: string | null; owner_signed_at: string | null }>({ personId: v.person.id },
-    `month_closes?select=accountant_signed_at,owner_signed_at&outlet_id=eq.${v.outlet.id}&month=eq.${month}`);
+  const [close] = await select<{ accountant_signed_at: string | null; owner_signed_at: string | null }>(
+    { personId: v.person.id },
+    `month_closes?select=accountant_signed_at,owner_signed_at&outlet_id=eq.${v.outlet.id}&month=eq.${month}`,
+  );
   const signed = !!(close?.accountant_signed_at && close?.owner_signed_at);
 
   if (report === 'tally') {
     return new Response(await tallyFile(v.outlet.id, month), {
-      headers: { 'Content-Type': TYPES.xml, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${fileName(report, month, signed, 'xml')}"` },
+      headers: {
+        'Content-Type': TYPES.xml,
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${fileName(report, month, signed, 'xml')}"`,
+      },
     });
   }
   const format = q.get('format') === 'xlsx' ? 'xlsx' : 'csv';
   const table = await reportTable(v.outlet.id, month, report);
-  const to = new Date(`${month}T00:00:00Z`); to.setUTCMonth(to.getUTCMonth() + 1); to.setUTCDate(0);
-  const body = format === 'csv' ? tableCsv(table)
-    : await tablesXlsx({ outlet: v.outlet.name, business: v.business?.name, from: month, to: to.toISOString().slice(0, 10), by: plainName(v.signedIn.display_name), at: new Date() }, [table]);
+  const to = new Date(`${month}T00:00:00Z`);
+  to.setUTCMonth(to.getUTCMonth() + 1);
+  to.setUTCDate(0);
+  const body =
+    format === 'csv'
+      ? tableCsv(table)
+      : await tablesXlsx(
+          {
+            outlet: v.outlet.name,
+            business: v.business?.name,
+            from: month,
+            to: to.toISOString().slice(0, 10),
+            by: plainName(v.signedIn.display_name),
+            at: new Date(),
+          },
+          [table],
+        );
   return new Response(new Uint8Array(typeof body === 'string' ? new TextEncoder().encode(body) : body), {
-    headers: { 'Content-Type': TYPES[format], 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${fileName(report, month, signed, format)}"` },
+    headers: {
+      'Content-Type': TYPES[format],
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename="${fileName(report, month, signed, format)}"`,
+    },
   });
 }

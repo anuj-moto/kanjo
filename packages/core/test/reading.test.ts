@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { type BillContext, type BillInput, checkBill, exceptionRoute, inr, itemKey, matchSupplier, parseBillDate, readingEdits, toQtyMilli } from '../src';
+import {
+  type BillContext,
+  type BillInput,
+  checkBill,
+  exceptionRoute,
+  inr,
+  itemKey,
+  matchSupplier,
+  parseBillDate,
+  readingEdits,
+  toQtyMilli,
+} from '../src';
 
 describe('turning a reading into what the checks need', () => {
   it('two spellings of one name share a key, the same rule the database uses', () => {
@@ -15,15 +26,17 @@ describe('turning a reading into what the checks need', () => {
     expect(parseBillDate('26-10-26', '2026-10-28')).toBe('2026-10-26');
     expect(parseBillDate('26 Oct 2026', '2026-10-28')).toBe('2026-10-26');
     expect(parseBillDate('2026-10-26', '2026-10-28')).toBe('2026-10-26');
-    expect(parseBillDate('03/10/26', '2026-10-28')).toBeNull();        // 3 Oct or 10 Mar: outside the week either way
+    expect(parseBillDate('03/10/26', '2026-10-28')).toBeNull(); // 3 Oct or 10 Mar: outside the week either way
     expect(parseBillDate('27/10/26', '2026-10-28')).toBe('2026-10-27'); // only one way round it can be
     expect(parseBillDate('31/02/2026', '2026-10-28')).toBeNull();
     expect(parseBillDate('yesterday', '2026-10-28')).toBeNull();
   });
   it('matches a printed supplier name only when it points at one supplier', () => {
     const known = [
-      { supplierId: 'veg', name: 'Fresh Farm Vegetables' }, { supplierId: 'veg', name: 'FFV Pvt Ltd' },
-      { supplierId: 'fish', name: 'Konkan Coast Seafood' }, { supplierId: 'drinks', name: 'City Beverages' },
+      { supplierId: 'veg', name: 'Fresh Farm Vegetables' },
+      { supplierId: 'veg', name: 'FFV Pvt Ltd' },
+      { supplierId: 'fish', name: 'Konkan Coast Seafood' },
+      { supplierId: 'drinks', name: 'City Beverages' },
     ];
     expect(matchSupplier('FRESH FARM VEGETABLES', known)).toBe('veg');
     expect(matchSupplier('Fresh Farm Vegetables Pvt Ltd, APMC Vashi', known)).toBe('veg');
@@ -50,10 +63,23 @@ describe('checks on a bill that was read', () => {
   const lines = [{ item: 'Tomatoes (crate)', qty: 4, unitPrice: inr(900), amount: inr(3_600) }];
   const read = (total: number) => ({ status: 'read' as const, total: inr(total), lines });
   const bill = (over: Partial<BillInput> = {}): BillInput => ({
-    supplierId: 'veg', invoiceNo: 'INV-1', billDate: '2026-10-26', mode: 'credit', hasBillPhoto: true, hasGoodsPhoto: true,
-    typedTotal: inr(3_600), reads: [read(3_600), read(3_600)], ...over,
+    supplierId: 'veg',
+    invoiceNo: 'INV-1',
+    billDate: '2026-10-26',
+    mode: 'credit',
+    hasBillPhoto: true,
+    hasGoodsPhoto: true,
+    typedTotal: inr(3_600),
+    reads: [read(3_600), read(3_600)],
+    ...over,
   });
-  const ctx: BillContext = { order: { kind: 'none' }, lastApprovedPrice: { 'Tomatoes (crate)': inr(900) }, postedInvoiceKeys: new Set(), sameAmountWithinWindow: false, today: '2026-10-26' };
+  const ctx: BillContext = {
+    order: { kind: 'none' },
+    lastApprovedPrice: { 'Tomatoes (crate)': inr(900) },
+    postedInvoiceKeys: new Set(),
+    sameAmountWithinWindow: false,
+    today: '2026-10-26',
+  };
 
   it('a clean bill posts and carries its rule version', () => {
     const o = checkBill(bill(), ctx);
@@ -81,7 +107,17 @@ describe('checks on a bill that was read', () => {
   });
   it('flags price, unordered buys over the limit, dates and duplicates by name', () => {
     const dear = [{ item: 'Tomatoes (crate)', qty: 30, unitPrice: inr(1_100), amount: inr(33_000) }];
-    const o = checkBill(bill({ typedTotal: inr(33_000), reads: [{ status: 'read', total: inr(33_000), lines: dear }, { status: 'read', total: inr(33_000), lines: dear }], billDate: '2026-10-27' }), ctx);
+    const o = checkBill(
+      bill({
+        typedTotal: inr(33_000),
+        reads: [
+          { status: 'read', total: inr(33_000), lines: dear },
+          { status: 'read', total: inr(33_000), lines: dear },
+        ],
+        billDate: '2026-10-27',
+      }),
+      ctx,
+    );
     expect(o.verdict).toBe('owner');
     expect(o.flags).toEqual(expect.arrayContaining(['no_order', 'price_owner', 'date']));
     expect(checkBill(bill(), { ...ctx, sameAmountWithinWindow: true }).flags).toEqual(['possible_duplicate']);

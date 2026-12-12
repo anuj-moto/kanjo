@@ -6,7 +6,10 @@ import { Badge } from '@/components/ui/badge';
 export type Tone = 'ok' | 'wait' | 'stop' | 'quiet' | 'info';
 
 // Colour is never the only signal: every tone carries its own icon and a word.
-const TONES: Record<Tone, { text: string; soft: string; icon: LucideIcon; badge: 'success' | 'warning' | 'danger' | 'muted' | 'info' }> = {
+const TONES: Record<
+  Tone,
+  { text: string; soft: string; icon: LucideIcon; badge: 'success' | 'warning' | 'danger' | 'muted' | 'info' }
+> = {
   ok: { text: 'text-success', soft: 'bg-success-soft', icon: CircleCheck, badge: 'success' },
   wait: { text: 'text-warning', soft: 'bg-warning-soft', icon: Clock, badge: 'warning' },
   stop: { text: 'text-destructive', soft: 'bg-danger-soft', icon: CircleX, badge: 'danger' },
@@ -18,7 +21,17 @@ export const toneText = (tone: Tone) => TONES[tone].text;
 export const toneSoft = (tone: Tone) => TONES[tone].soft;
 
 /** A state as a small soft tag, its icon and word in the tone's ink: "Provisional", "Locked", "Inside the limit". */
-export function StatusBadge({ tone, icon, children, className }: { tone: Tone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+export function StatusBadge({
+  tone,
+  icon,
+  children,
+  className,
+}: {
+  tone: Tone;
+  icon?: LucideIcon;
+  children: ReactNode;
+  className?: string;
+}) {
   const t = TONES[tone];
   const Icon = icon ?? t.icon;
   return (
@@ -30,7 +43,17 @@ export function StatusBadge({ tone, icon, children, className }: { tone: Tone; i
 }
 
 /** Inline status text with its icon, for use inside a sentence or a row. */
-export function Status({ tone, icon, children, className }: { tone: Tone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+export function Status({
+  tone,
+  icon,
+  children,
+  className,
+}: {
+  tone: Tone;
+  icon?: LucideIcon;
+  children: ReactNode;
+  className?: string;
+}) {
   const t = TONES[tone];
   const Icon = icon ?? t.icon;
   return (

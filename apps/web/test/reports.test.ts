@@ -9,30 +9,71 @@ import { summaryPdf, transactionsPdf, trialPdf } from '@/server/reports/pdf';
 // The owner's exports, built from made-up books and read back: Excel amounts are numbers that add up, PDFs carry the ₹
 // and Indian grouping.
 
-const meta: ReportMeta = { outlet: 'Test outlet', from: '2026-08-03', to: '2026-08-30', by: 'Vikram', at: new Date('2026-08-31T09:00:00Z') };
-const L = (day: string, entry_type: string, account_code: string, debit_kobo: number, credit_kobo: number): LedgerDay => ({ day, entry_type, account_code, debit_kobo, credit_kobo });
+const meta: ReportMeta = {
+  outlet: 'Test outlet',
+  from: '2026-08-03',
+  to: '2026-08-30',
+  by: 'Vikram',
+  at: new Date('2026-08-31T09:00:00Z'),
+};
+const L = (
+  day: string,
+  entry_type: string,
+  account_code: string,
+  debit_kobo: number,
+  credit_kobo: number,
+): LedgerDay => ({ day, entry_type, account_code, debit_kobo, credit_kobo });
 const days = periods(meta.from, meta.to, 'day').map((p) => p.from);
-const rows: LedgerDay[] = days.flatMap((d, i) => [
-  L(d, 'sales', '1000', 50000000 + i * 100000, 0), L(d, 'sales', '1020', 100000000, 0), L(d, 'sales', '4000', 0, 150000000 + i * 100000),
-  L(d, 'purchase', '5000', 45000000, 0), L(d, 'purchase', '1000', 0, 45000000),
-]).concat([L('2026-08-28', 'cost', '6200', 480000000, 0), L('2026-08-28', 'cost', '1020', 0, 480000000)]);
+const rows: LedgerDay[] = days
+  .flatMap((d, i) => [
+    L(d, 'sales', '1000', 50000000 + i * 100000, 0),
+    L(d, 'sales', '1020', 100000000, 0),
+    L(d, 'sales', '4000', 0, 150000000 + i * 100000),
+    L(d, 'purchase', '5000', 45000000, 0),
+    L(d, 'purchase', '1000', 0, 45000000),
+  ])
+  .concat([L('2026-08-28', 'cost', '6200', 480000000, 0), L('2026-08-28', 'cost', '1020', 0, 480000000)]);
 
 function sample(): Insights {
   const ps = periods(meta.from, meta.to, 'week');
   const g = growth(rows, [], ps, 'week');
   const flow = cashFlow(rows, { cash: 10000000, bank: 200000000 }, ps, 'week');
-  const totals = figures(rows, []), before = figures([], []);
+  const totals = figures(rows, []),
+    before = figures([], []);
   return {
-    range: { kind: 'custom', from: meta.from, to: meta.to, grain: 'week' }, previous: { kind: 'custom', from: '2026-07-06', to: '2026-08-02', grain: 'week' },
-    periods: ps, growth: g, previousGrowth: [], flow, spend: spendSeries(g), totals, before,
-    tiles: { netSales: compare(totals.netSales, null), profit: compare(totals.profit, null), purchaseToSales: compare(totals.purchaseToSalesBp, null), avgSpend: compare(null, null) },
-    opening: { cash: 10000000, bank: 200000000 }, closing: { cash: flow.at(-1)!.cash, bank: flow.at(-1)!.bank }, due: [], dueTotal: 0, salesPeriods: g.length,
+    range: { kind: 'custom', from: meta.from, to: meta.to, grain: 'week' },
+    previous: { kind: 'custom', from: '2026-07-06', to: '2026-08-02', grain: 'week' },
+    periods: ps,
+    growth: g,
+    previousGrowth: [],
+    flow,
+    spend: spendSeries(g),
+    totals,
+    before,
+    tiles: {
+      netSales: compare(totals.netSales, null),
+      profit: compare(totals.profit, null),
+      purchaseToSales: compare(totals.purchaseToSalesBp, null),
+      avgSpend: compare(null, null),
+    },
+    opening: { cash: 10000000, bank: 200000000 },
+    closing: { cash: flow.at(-1)!.cash, bank: flow.at(-1)!.bank },
+    due: [],
+    dueTotal: 0,
+    salesPeriods: g.length,
   };
 }
-const pdfText = async (buf: Uint8Array) => { const pdf = await getDocumentProxy(new Uint8Array(buf)); return { pages: pdf.numPages, text: (await extractText(pdf, { mergePages: true })).text }; };
+const pdfText = async (buf: Uint8Array) => {
+  const pdf = await getDocumentProxy(new Uint8Array(buf));
+  return { pages: pdf.numPages, text: (await extractText(pdf, { mergePages: true })).text };
+};
 const rupees = (k: number) => k / 100;
 /** exceljs types its input with an older Buffer; the bytes are the same. */
-const open = async (buf: Uint8Array) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf as unknown as ArrayBuffer); return wb; };
+const open = async (buf: Uint8Array) => {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  return wb;
+};
 
 describe('the summary export', () => {
   it('is an Excel file whose amounts are numbers that add up', async () => {
@@ -61,9 +102,19 @@ describe('the summary export', () => {
 
 describe('every transaction', () => {
   const many: TransactionRow[] = Array.from({ length: 1500 }, (_, i) => ({
-    entryId: 1000 + Math.floor(i / 3), day: days[i % days.length]!, postedOn: days[i % days.length]!, type: 'Purchase bill', memo: `Fresh Farm Vegetables INV-${4000 + i}`,
-    postedBy: 'Receiver', postedAt: '2026-08-10T09:30:00Z', account: i % 3 ? '2000' : '5000', accountName: i % 3 ? 'Accounts payable' : 'Purchases', supplier: i % 3 ? 'Fresh Farm Vegetables' : '',
-    debit: i % 3 ? 0 : 1234500, credit: i % 3 ? 617250 : 0, note: '',
+    entryId: 1000 + Math.floor(i / 3),
+    day: days[i % days.length]!,
+    postedOn: days[i % days.length]!,
+    type: 'Purchase bill',
+    memo: `Fresh Farm Vegetables INV-${4000 + i}`,
+    postedBy: 'Receiver',
+    postedAt: '2026-08-10T09:30:00Z',
+    account: i % 3 ? '2000' : '5000',
+    accountName: i % 3 ? 'Accounts payable' : 'Purchases',
+    supplier: i % 3 ? 'Fresh Farm Vegetables' : '',
+    debit: i % 3 ? 0 : 1234500,
+    credit: i % 3 ? 617250 : 0,
+    note: '',
   }));
   it('fits 1,500 lines in Excel with totals that match', async () => {
     const wb = await open(await transactionsXlsx(meta, many));
@@ -82,7 +133,14 @@ describe('every transaction', () => {
 
 describe('the trial balance', () => {
   it('balances in both formats', async () => {
-    const tb = { lines: [{ code: '1000', name: 'Cash on hand', debit: 5000000, credit: 0 }, { code: '3900', name: 'Retained earnings', debit: 0, credit: 5000000 }], debits: 5000000, credits: 5000000 };
+    const tb = {
+      lines: [
+        { code: '1000', name: 'Cash on hand', debit: 5000000, credit: 0 },
+        { code: '3900', name: 'Retained earnings', debit: 0, credit: 5000000 },
+      ],
+      debits: 5000000,
+      credits: 5000000,
+    };
     const wb = await open(await trialXlsx(meta, tb));
     expect(wb.getWorksheet('Trial balance')!.getCell('C8').value).toBe(50000);
     expect((await pdfText(await trialPdf(meta, tb))).text).toContain('Debits equal credits');

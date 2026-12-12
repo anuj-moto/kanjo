@@ -12,19 +12,36 @@ export function useWakeLock(): boolean {
     let lock: WakeLockSentinel | null = null;
     let stopped = false;
     const hold = async () => {
-      if (stopped || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+      if (stopped || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || (lock && !lock.released))
+        return;
       try {
         const got = await navigator.wakeLock.request('screen');
-        if (stopped) { void got.release().catch(() => {}); return; }
+        if (stopped) {
+          void got.release().catch(() => {});
+          return;
+        }
         lock = got;
         setAwake(true);
-        got.addEventListener('release', () => { if (lock === got) { lock = null; setAwake(false); } });
-      } catch { setAwake(false); }
+        got.addEventListener('release', () => {
+          if (lock === got) {
+            lock = null;
+            setAwake(false);
+          }
+        });
+      } catch {
+        setAwake(false);
+      }
     };
     void hold();
-    const onVisible = () => { if (document.visibilityState === 'visible') void hold(); };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void hold();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); void lock?.release().catch(() => {}); };
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      void lock?.release().catch(() => {});
+    };
   }, []);
   return awake;
 }

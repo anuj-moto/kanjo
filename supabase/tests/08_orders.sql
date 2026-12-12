@@ -39,7 +39,7 @@ grant all on o to authenticated;
 set kanjo.test_clock = '2026-11-09 20:00+05:30';
 
 -- Who may order, and what an order must carry
-select pg_temp.refused($q$select pg_temp.order('aaaaaaaa-0000-0000-0000-000000000004', '2026-11-10')$q$, '%can''t place orders%', 'a receiver without the ordering duty can''t order');
+select pg_temp.refused($q$select pg_temp.order('aaaaaaaa-0000-0000-0000-000000000002', '2026-11-10')$q$, '%can''t place orders%', 'someone who isn''t staff, the GM or the owner here can''t order');
 select pg_temp.refused($q$select pg_temp.order('aaaaaaaa-0000-0000-0000-000000000006', '2026-11-10', 'bbbbbbbb-0000-0000-0000-000000000001')$q$,
   '%supplier from this outlet%', 'an order is to a supplier of the same outlet');
 select pg_temp.refused($q$select pg_temp.order('aaaaaaaa-0000-0000-0000-000000000006', '2026-11-08')$q$, '%today or a later day%', 'an order is never for a day already gone');
@@ -112,8 +112,8 @@ select pg_temp.is('a stopped standing order is still expected the day it stops, 
   (select public.expected_on(x, '2026-11-12')::text || ',' || public.expected_on(x, '2026-11-13')::text from public.orders x where id = (select id from o where name = 'chef')), 'true,false');
 
 -- Didn't come: recorded once, by someone who receives, only for a day the order was expected
-select pg_temp.refused($q$select public.mark_didnt_come((select id from o where name = 'chef'), '2026-11-12', 'aaaaaaaa-0000-0000-0000-000000000006')$q$,
-  '%can''t receive deliveries%', 'the chef doesn''t mark deliveries');
+select pg_temp.refused($q$select public.mark_didnt_come((select id from o where name = 'chef'), '2026-11-12', 'aaaaaaaa-0000-0000-0000-000000000002')$q$,
+  '%can''t receive deliveries%', 'the accountant doesn''t mark deliveries');
 select pg_temp.refused($q$select public.mark_didnt_come((select id from o where name = 'chef3'), '2026-11-12', 'aaaaaaaa-0000-0000-0000-000000000004')$q$,
   '%isn''t expected that day%', 'a delivery can''t be missed on a day it wasn''t expected');
 select pg_temp.refused($q$select public.mark_didnt_come((select id from o where name = 'chef'), '2026-11-08', 'aaaaaaaa-0000-0000-0000-000000000004')$q$,
@@ -207,7 +207,8 @@ end $$;
 commit;
 
 begin; set local role authenticated; set local request.jwt.claim.sub = 'aaaaaaaa-0000-0000-0000-000000000006';
-select pg_temp.sees('the chef sees every order they placed, decided or not', 5,
+-- Every staff member receives, so the chef also sees the approved orders others placed: the deliveries to take.
+select pg_temp.sees('the chef sees every order they placed, decided or not, and every approved one', 6,
   $q$select count(*) from public.orders where outlet_id = '22222222-2222-2222-2222-222222222222'$q$);
 commit;
 

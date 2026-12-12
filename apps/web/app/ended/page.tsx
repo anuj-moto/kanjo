@@ -17,17 +17,24 @@ export default async function Ended() {
   return (
     <AuthShell>
       <SpotIcon icon={DoorOpen} className="ml-2" />
-      <h1 className="font-title mt-7 text-xl font-semibold text-foreground">{paused ? `${PRODUCT_NAME} access is paused` : `${v.person.display_name}, your access has ended`}</h1>
+      <h1 className="mt-7 font-title text-xl font-semibold text-foreground">
+        {paused ? `${PRODUCT_NAME} access is paused` : `${v.person.display_name}, your access has ended`}
+      </h1>
       <p className="mt-3 text-muted-foreground">
-        {paused
-          ? `${PRODUCT_NAME} access for ${v.business?.name ?? 'this restaurant'} is paused. Ask the owner. ${OWNERS_SUPPORT}`
-          : <>
-              {v.accessEnded ? `Your last day with access was ${longDate(v.accessEnded)}. ` : ''}
-              {`You can no longer see or send anything in ${PRODUCT_NAME}. If this is wrong, ask the owner.`}
-            </>}
+        {paused ? (
+          `${PRODUCT_NAME} access for ${v.business?.name ?? 'this restaurant'} is paused. Ask the owner. ${OWNERS_SUPPORT}`
+        ) : (
+          <>
+            {v.accessEnded ? `Your last day with access was ${longDate(v.accessEnded)}. ` : ''}
+            {`You can no longer see or send anything in ${PRODUCT_NAME}. If this is wrong, ask the owner.`}
+          </>
+        )}
       </p>
       <form action={signOut} className="mt-8">
-        <PendingButton size="lg" variant="outline" className="w-full"><LogOut aria-hidden />Sign out</PendingButton>
+        <PendingButton size="lg" variant="outline" className="w-full">
+          <LogOut aria-hidden />
+          Sign out
+        </PendingButton>
       </form>
     </AuthShell>
   );

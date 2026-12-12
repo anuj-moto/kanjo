@@ -9,15 +9,27 @@ import { today } from '../server/dates';
 // and SGST in it, ₹3,300 of discounts, and card, cash and UPI that add up to the ₹1,61,700 of bills.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E close'); });
+test.beforeAll(() => {
+  w = world('E2E close');
+});
 
 test('the GM closes the day step by step, and the owner is told', async ({ page, context }) => {
   await signIn(context, w.people.gm);
   await page.goto('/close');
   await expect(page.getByRole('heading', { level: 1, name: 'Close the day' })).toBeVisible();
 
-  for (const [id, value] of [['#pos-gross', '165000'], ['#pos-disc', '3300'], ['#pos-cgst', '3850'], ['#pos-sgst', '3850'], ['#pos-covers', '142'],
-    ['#pos-bills', '58'], ['#pos-card', '52200'], ['#pos-cash', '31500'], ['#pos-upi', '78000']] as const) await page.locator(id).fill(value);
+  for (const [id, value] of [
+    ['#pos-gross', '165000'],
+    ['#pos-disc', '3300'],
+    ['#pos-cgst', '3850'],
+    ['#pos-sgst', '3850'],
+    ['#pos-covers', '142'],
+    ['#pos-bills', '58'],
+    ['#pos-card', '52200'],
+    ['#pos-cash', '31500'],
+    ['#pos-upi', '78000'],
+  ] as const)
+    await page.locator(id).fill(value);
   await expect(page.getByText('Payments add up').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save the sales report' }).click();
 
@@ -46,15 +58,30 @@ test('the GM closes the day step by step, and the owner is told', async ({ page,
   await expect(page.getByText(/closed/i).first()).toBeVisible();
 });
 
-test('a POS report that came by email is offered on Close the day; the GM uses it, checks it and saves it', async ({ page, context }) => {
+test('a POS report that came by email is offered on Close the day; the GM uses it, checks it and saves it', async ({
+  page,
+  context,
+}) => {
   const e = world('E2E close email');
   const tag = `POS E2E ${e.outlet.slice(0, 6).toUpperCase()}`;
   psql(`update public.outlets set pos_tag = ${sqlText(tag)} where id = ${sqlText(e.outlet)};`);
   const auth = `Basic ${Buffer.from(`${TEST_SECRETS.POSTMARK_INBOUND_USER}:${TEST_SECRETS.POSTMARK_INBOUND_PASSWORD}`).toString('base64')}`;
-  const sent = await fetch('http://localhost:3210/api/inbound/pos', { method: 'POST', headers: { authorization: auth }, body: JSON.stringify({
-    From: TEST_SECRETS.POS_REPORT_SENDERS, Subject: "Manager's report",
-    TextBody: [tag, 'Gross Sales 1,65,000.00', 'Discounts 3,300.00', 'Card 52,200.00', 'Cash 31,500.00', 'UPI 78,000.00'].join('\n'),
-  }) });
+  const sent = await fetch('http://localhost:3210/api/inbound/pos', {
+    method: 'POST',
+    headers: { authorization: auth },
+    body: JSON.stringify({
+      From: TEST_SECRETS.POS_REPORT_SENDERS,
+      Subject: "Manager's report",
+      TextBody: [
+        tag,
+        'Gross Sales 1,65,000.00',
+        'Discounts 3,300.00',
+        'Card 52,200.00',
+        'Cash 31,500.00',
+        'UPI 78,000.00',
+      ].join('\n'),
+    }),
+  });
   expect(await sent.text()).toBe('stored and filed');
 
   await signIn(context, e.people.gm);

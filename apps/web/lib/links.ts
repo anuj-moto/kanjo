@@ -1,6 +1,12 @@
 // Every figure opens the entries behind it. One way to write those links, so every screen and Ask agree.
 
-export interface EntryFilter { account?: string; from?: string; to?: string; type?: string; entry?: number }
+export interface EntryFilter {
+  account?: string;
+  from?: string;
+  to?: string;
+  type?: string;
+  entry?: number;
+}
 
 const query = (f: Record<string, string | number | undefined>) => {
   const q = new URLSearchParams();

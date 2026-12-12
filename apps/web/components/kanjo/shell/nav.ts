@@ -1,21 +1,99 @@
-import { canCook, canManageMenu, canOrder, canReceive, canResolve, canSeeTableBills, canServe, has, type Viewer } from '@/server/session';
+import {
+  canCook,
+  canManageMenu,
+  canOrder,
+  canReceive,
+  canResolve,
+  canSeeTableBills,
+  canServe,
+  has,
+  type Viewer,
+} from '@/server/session';
 
 export type IconKey =
-  | 'home' | 'today' | 'exceptions' | 'orders' | 'order' | 'receive' | 'record' | 'requests' | 'payments' | 'books' | 'suppliers'
-  | 'reconcile' | 'entries' | 'bills' | 'notifications' | 'close' | 'costs' | 'adjustments' | 'people' | 'limits' | 'activity' | 'insights' | 'outlet' | 'more'
-  | 'floor' | 'station' | 'menu' | 'tables' | 'tableBills' | 'spends';
+  | 'home'
+  | 'today'
+  | 'exceptions'
+  | 'orders'
+  | 'order'
+  | 'receive'
+  | 'record'
+  | 'requests'
+  | 'payments'
+  | 'books'
+  | 'suppliers'
+  | 'reconcile'
+  | 'entries'
+  | 'bills'
+  | 'notifications'
+  | 'close'
+  | 'costs'
+  | 'adjustments'
+  | 'people'
+  | 'limits'
+  | 'activity'
+  | 'insights'
+  | 'outlet'
+  | 'more'
+  | 'floor'
+  | 'station'
+  | 'menu'
+  | 'tables'
+  | 'tableBills'
+  | 'spends';
 export type NavGroup = 'day' | 'floor' | 'money' | 'books' | 'team';
-export interface NavItem { href: string; label: string; icon: IconKey; group: NavGroup; badge?: number }
-export interface NavSection { id: NavGroup; label: string; items: NavItem[] }
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: IconKey;
+  group: NavGroup;
+  badge?: number;
+}
+export interface NavSection {
+  id: NavGroup;
+  label: string;
+  items: NavItem[];
+}
 
 /** What each screen is for. The groups keep these names for every role; a role only sees the ones it has screens in. */
-const GROUP_LABEL: Record<NavGroup, string> = { day: 'Day to day', floor: 'Floor', money: 'Money', books: 'Books and reports', team: 'Team and settings' };
+const GROUP_LABEL: Record<NavGroup, string> = {
+  day: 'Day to day',
+  floor: 'Floor',
+  money: 'Money',
+  books: 'Books and reports',
+  team: 'Team and settings',
+};
 const GROUP_OF: Record<IconKey, NavGroup> = {
-  home: 'day', today: 'day', exceptions: 'day', orders: 'day', order: 'day', receive: 'day', close: 'day', record: 'day', requests: 'day', bills: 'day', notifications: 'day', more: 'day',
-  payments: 'money', costs: 'money', suppliers: 'money', spends: 'money',
-  insights: 'books', books: 'books', reconcile: 'books', entries: 'books', adjustments: 'books',
-  people: 'team', activity: 'team', limits: 'team', outlet: 'team',
-  floor: 'floor', station: 'floor', menu: 'floor', tables: 'floor', tableBills: 'floor',
+  home: 'day',
+  today: 'day',
+  exceptions: 'day',
+  orders: 'day',
+  order: 'day',
+  receive: 'day',
+  close: 'day',
+  record: 'day',
+  requests: 'day',
+  bills: 'day',
+  notifications: 'day',
+  more: 'day',
+  payments: 'money',
+  costs: 'money',
+  suppliers: 'money',
+  spends: 'money',
+  insights: 'books',
+  books: 'books',
+  reconcile: 'books',
+  entries: 'books',
+  adjustments: 'books',
+  people: 'team',
+  activity: 'team',
+  limits: 'team',
+  outlet: 'team',
+  floor: 'floor',
+  station: 'floor',
+  menu: 'floor',
+  tables: 'floor',
+  tableBills: 'floor',
 };
 
 /**
@@ -29,7 +107,9 @@ export function navFor(v: Viewer, badges: Partial<Record<IconKey, number>> = {})
     const item: NavItem = { ...screen, group: GROUP_OF[screen.icon] };
     all.push(badges[item.icon] ? { ...item, badge: badges[item.icon] } : item);
   };
-  const isOwner = has(v, 'owner'), isGm = has(v, 'gm') && !isOwner, manager = has(v, 'gm', 'owner');
+  const isOwner = has(v, 'owner'),
+    isGm = has(v, 'gm') && !isOwner,
+    manager = has(v, 'gm', 'owner');
   // The floor's screens, each behind its gate; at an outlet that doesn't run tables every gate is shut, so none shows.
   // A manager's Floor comes right after Today instead (within a phone's first tabs), so it's left out here then.
   const floor = (withFloor = true) => {
@@ -94,12 +174,26 @@ export function navFor(v: Viewer, badges: Partial<Record<IconKey, number>> = {})
     add({ href: '/requests', label: 'Requests', icon: 'requests' });
     add({ href: '/spends', label: 'My spends', icon: 'spends' });
   }
-  const bell: NavItem = { href: '/notifications', label: 'Notifications', icon: 'notifications', group: 'day', ...(badges.notifications ? { badge: badges.notifications } : {}) };
+  const bell: NavItem = {
+    href: '/notifications',
+    label: 'Notifications',
+    icon: 'notifications',
+    group: 'day',
+    ...(badges.notifications ? { badge: badges.notifications } : {}),
+  };
   const split = all.length > 5 ? { tabs: all.slice(0, 4), more: all.slice(4) } : { tabs: all, more: [] };
   // Groups come in the order this role reaches for them: the group of its first screen leads, and so on.
   const order = [...new Set(all.map((i) => i.group))];
   const grouped = (items: NavItem[]): NavSection[] =>
-    order.map((id) => ({ id, label: GROUP_LABEL[id], items: items.filter((i) => i.group === id) })).filter((g) => g.items.length);
-  return { all, tabs: split.tabs, more: grouped(split.more), sections: grouped(all), find: grouped([...all, bell]), bell };
+    order
+      .map((id) => ({ id, label: GROUP_LABEL[id], items: items.filter((i) => i.group === id) }))
+      .filter((g) => g.items.length);
+  return {
+    all,
+    tabs: split.tabs,
+    more: grouped(split.more),
+    sections: grouped(all),
+    find: grouped([...all, bell]),
+    bell,
+  };
 }
-

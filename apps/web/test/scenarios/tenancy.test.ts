@@ -7,7 +7,16 @@ import { sqlText, world, type World } from '../support/world';
 import { plain } from '../support/names';
 import { plusDays, told, today } from '../support/views';
 import { addOutletAction, saveOutletAction, signIn, switchOutlet, viewAs } from '@/app/actions';
-import { changeDuties, editAccount, endAccess, giveAccess, newPerson, restoreAccess, setPinFor, signOutAll } from '@/app/(app)/people/actions';
+import {
+  changeDuties,
+  editAccount,
+  endAccess,
+  giveAccess,
+  newPerson,
+  restoreAccess,
+  setPinFor,
+  signOutAll,
+} from '@/app/(app)/people/actions';
 import { proposeLimits, signLimits } from '@/app/(app)/limits/actions';
 import { placeOrders } from '@/app/(app)/orders/actions';
 import { POST as inboundPos } from '@/app/api/inbound/pos/route';
@@ -32,15 +41,24 @@ beforeAll(() => {
   psql(`update public.businesses set pos_email_enabled = false where id = ${sqlText(b.business)};`);
 });
 
-const form = (entries: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(entries)) f.set(k, v); return f; };
+const form = (entries: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) f.set(k, v);
+  return f;
+};
 /** What the database says when an owner reaches for a person of another business (straight apostrophe, as it writes it). */
 const NOT_OURS = "That person isn't part of this business.";
 const env = process.env as Record<string, string>;
 /** The POS report emailed to the app, as Postmark posts it; the app's answer. */
 const emailReport = async (subject: string, lines: string[]) => {
   const auth = `Basic ${Buffer.from(`${env.POSTMARK_INBOUND_USER}:${env.POSTMARK_INBOUND_PASSWORD}`).toString('base64')}`;
-  const res = await inboundPos(new Request('http://localhost:3000/api/inbound/pos', { method: 'POST', headers: { authorization: auth },
-    body: JSON.stringify({ From: 'reports@pos.test', Subject: subject, TextBody: lines.join('\n') }) }));
+  const res = await inboundPos(
+    new Request('http://localhost:3000/api/inbound/pos', {
+      method: 'POST',
+      headers: { authorization: auth },
+      body: JSON.stringify({ From: 'reports@pos.test', Subject: subject, TextBody: lines.join('\n') }),
+    }),
+  );
   return res.text();
 };
 
@@ -54,16 +72,31 @@ describe("An owner reaches only their own business's people", () => {
 
     expect(await redirectOf(() => viewAs(form({ personId: b.people.gm.id })))).toBe('/');
     expect(cookieJar().has('kanjo_view_as')).toBe(false);
-    expect(await select('service', `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${b.people.gm.id}`)).toEqual([]);
+    expect(
+      await select(
+        'service',
+        `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${b.people.gm.id}`,
+      ),
+    ).toEqual([]);
     // Their own GM, yes (and that is logged).
     expect(await redirectOf(() => viewAs(form({ personId: a.people.gm.id })))).toBe('/');
     expect(cookieJar().has('kanjo_view_as')).toBe(true);
-    expect(await select('service', `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${a.people.gm.id}`)).toHaveLength(1);
+    expect(
+      await select(
+        'service',
+        `audit_log?select=id&action=eq.view_as&actor=eq.${a.people.owner.id}&detail->>target=eq.${a.people.gm.id}`,
+      ),
+    ).toHaveLength(1);
 
     // A view-as cookie for B's GM, signed exactly as the app signs one, is ignored: the owner sees their own view.
     await as(a.people.owner, { viewAs: b.people.gm });
     const forged = (await getViewer())!;
-    expect(forged).toMatchObject({ person: { id: a.people.owner.id }, readOnly: false, outlet: { id: a.outlet }, roles: ['owner'] });
+    expect(forged).toMatchObject({
+      person: { id: a.people.owner.id },
+      readOnly: false,
+      outlet: { id: a.outlet },
+      roles: ['owner'],
+    });
     expect(forged.outlets.every((o) => o.businessId === a.business)).toBe(true);
   });
 
@@ -73,7 +106,8 @@ describe("An owner reaches only their own business's people", () => {
     expect(await accountDetail(b.people.owner.id, a.people.owner.id)).toBeNull();
     expect(await accountDetail(a.people.gm.id, b.people.owner.id)).toBeNull();
     expect(await accountDetail(a.people.gm.id, a.people.owner.id)).toMatchObject({
-      account: { id: a.people.gm.id }, places: [expect.objectContaining({ outlet_id: a.outlet, role: 'gm' })],
+      account: { id: a.people.gm.id },
+      places: [expect.objectContaining({ outlet_id: a.outlet, role: 'gm' })],
     });
   });
 
@@ -87,20 +121,42 @@ describe("An owner reaches only their own business's people", () => {
     expect(await setPinFor(b.people.gm.id, makePin())).toEqual({ ok: false, message: NOT_OURS });
     expect(await signOutAll(b.people.gm.id)).toEqual({ ok: false, message: NOT_OURS });
     expect(await restoreAccess(b.people.gm.id, 'Back from leave')).toEqual({ ok: false, message: NOT_OURS });
-    expect(await endAccess(b.people.gm.id, 'Leaving us')).toEqual({ ok: false, message: 'This person has no access here to end.' });
-    expect(await select('service', `audit_log?select=action&actor=eq.${a.people.owner.id}&detail->>person=eq.${b.people.gm.id}`)).toEqual([]);
+    expect(await endAccess(b.people.gm.id, 'Leaving us')).toEqual({
+      ok: false,
+      message: 'This person has no access here to end.',
+    });
+    expect(
+      await select(
+        'service',
+        `audit_log?select=action&actor=eq.${a.people.owner.id}&detail->>person=eq.${b.people.gm.id}`,
+      ),
+    ).toEqual([]);
 
-    // B's GM: the same name, PIN and session, and still the GM at B; B's chef keeps the ordering duty.
-    const [gm] = await select<{ display_name: string; pin_temporary: boolean }>('service', `people?select=display_name,pin_temporary&id=eq.${b.people.gm.id}`);
+    // B's GM: the same name, PIN and session, and still the GM at B; B's chef keeps their duties.
+    const [gm] = await select<{ display_name: string; pin_temporary: boolean }>(
+      'service',
+      `people?select=display_name,pin_temporary&id=eq.${b.people.gm.id}`,
+    );
     expect(gm).toEqual({ display_name: b.people.gm.name, pin_temporary: false });
-    expect((await peopleAt(b.outlet)).find((p) => p.person_id === b.people.chef.id)?.duties).toEqual(['ordering']);
+    expect((await peopleAt(b.outlet)).find((p) => p.person_id === b.people.chef.id)?.duties).toEqual([
+      'ordering',
+      'receiving',
+    ]);
     signedOut();
     cookieJar().set('kanjo_session', session);
-    expect(await getViewer()).toMatchObject({ person: { id: b.people.gm.id }, roles: ['gm'], outlet: { id: b.outlet } });
-    expect(await redirectOf(() => signIn(null, form({ phone: b.people.gm.phone.slice(3), pin: b.people.gm.pin, country: 'IN' })))).toBe('/');
+    expect(await getViewer()).toMatchObject({
+      person: { id: b.people.gm.id },
+      roles: ['gm'],
+      outlet: { id: b.outlet },
+    });
+    expect(
+      await redirectOf(() =>
+        signIn(null, form({ phone: b.people.gm.phone.slice(3), pin: b.people.gm.pin, country: 'IN' })),
+      ),
+    ).toBe('/');
   });
 
-  it("a phone number or email someone in B has is refused for a new person at A without naming them or B; inside A the clash names the colleague", async () => {
+  it('a phone number or email someone in B has is refused for a new person at A without naming them or B; inside A the clash names the colleague', async () => {
     // B's owner gives B's GM an email (keeping her phone number).
     const email = `kavita.${b.outlet.slice(0, 6)}@tenancy.test`;
     await as(b.people.owner, { outlet: b.outlet });
@@ -108,16 +164,24 @@ describe("An owner reaches only their own business's people", () => {
 
     await as(a.people.owner);
     const byPhone = await newPerson('Deepak Joshi', 'staff', ['receiving'], '', b.people.gm.phone.slice(3), 'IN');
-    expect(byPhone).toEqual({ ok: false, message: "That phone number can't be used for a new account. Check it or use another." });
+    expect(byPhone).toEqual({
+      ok: false,
+      message: "That phone number can't be used for a new account. Check it or use another.",
+    });
     const byEmail = await newPerson('Deepak Joshi', 'staff', ['receiving'], email.toUpperCase(), '', 'IN');
-    expect(byEmail).toEqual({ ok: false, message: "That email can't be used for a new account. Check it or use another." });
+    expect(byEmail).toEqual({
+      ok: false,
+      message: "That email can't be used for a new account. Check it or use another.",
+    });
     for (const r of [byPhone, byEmail]) {
       expect(JSON.stringify(r)).not.toContain(plain(b.people.gm));
       expect(JSON.stringify(r)).not.toContain(b.name);
     }
     // Someone in A with that number: named (without the role in brackets).
-    expect(await newPerson('Deepak Joshi', 'staff', ['receiving'], '', a.people.chef.phone.slice(3), 'IN'))
-      .toEqual({ ok: false, message: `${plain(a.people.chef)} already uses that phone number.` });
+    expect(await newPerson('Deepak Joshi', 'staff', ['receiving'], '', a.people.chef.phone.slice(3), 'IN')).toEqual({
+      ok: false,
+      message: `${plain(a.people.chef)} already uses that phone number.`,
+    });
     expect((await peopleAt(a.outlet)).some((p) => p.people?.display_name === 'Deepak Joshi')).toBe(false);
   });
 });
@@ -148,7 +212,12 @@ describe('Alerts and the emailed POS report', () => {
   it("each business's GM gets its order alert in the app", async () => {
     for (const w of [a, b]) {
       await as(w.people.chef);
-      const o = await placeOrders({ forDate: today(), requestId: null, note: '', groups: [{ supplierId: w.suppliers.veg, items: [{ item: 'Coriander (bunch)', qty: '6' }] }] });
+      const o = await placeOrders({
+        forDate: today(),
+        requestId: null,
+        note: '',
+        groups: [{ supplierId: w.suppliers.veg, items: [{ item: 'Coriander (bunch)', qty: '6' }] }],
+      });
       if (o.kind !== 'sent') throw new Error(`order not placed: ${o.message}`);
     }
     expect(await told(a, 'gm', /New order to approve/)).toBe(true);
@@ -163,8 +232,13 @@ describe('Alerts and the emailed POS report', () => {
     expect(await saveOutletAction(null, form({ posTag: posName }))).toEqual({ ok: true }); // unique within a business only
 
     const subject = `Day end ${randomUUID().slice(0, 6)}`;
-    expect(await emailReport(subject, [posName, 'Gross Sales 1,20,000.00', 'Card 1,20,000.00'])).toBe('stored and filed');
-    const [filed] = await select<{ outlet_id: string | null }>('service', `pos_emails?select=outlet_id&subject=eq.${encodeURIComponent(subject)}`);
+    expect(await emailReport(subject, [posName, 'Gross Sales 1,20,000.00', 'Card 1,20,000.00'])).toBe(
+      'stored and filed',
+    );
+    const [filed] = await select<{ outlet_id: string | null }>(
+      'service',
+      `pos_emails?select=outlet_id&subject=eq.${encodeURIComponent(subject)}`,
+    );
     expect(filed).toEqual({ outlet_id: a.outlet });
     expect(await emailedReport(a.people.gm.id, a.outlet, today())).toMatchObject({ subject });
     expect(await told(a, 'gm', /POS report came by email/)).toBe(true);
@@ -177,9 +251,15 @@ describe('Alerts and the emailed POS report', () => {
     try {
       const again = `Day end ${randomUUID().slice(0, 6)}`;
       expect(await emailReport(again, [posName, 'Gross Sales 90,000.00'])).toBe('stored: no outlet named on it');
-      const [kept] = await select<{ id: number; outlet_id: string | null }>('service', `pos_emails?select=id,outlet_id&subject=eq.${encodeURIComponent(again)}`);
+      const [kept] = await select<{ id: number; outlet_id: string | null }>(
+        'service',
+        `pos_emails?select=id,outlet_id&subject=eq.${encodeURIComponent(again)}`,
+      );
       expect(kept).toMatchObject({ outlet_id: null });
-      const [noted] = await select<{ detail: { matches: number } }>('service', `audit_log?select=detail&action=eq.pos_email_unmatched&detail->>pos_email=eq.${kept!.id}`);
+      const [noted] = await select<{ detail: { matches: number } }>(
+        'service',
+        `audit_log?select=detail&action=eq.pos_email_unmatched&detail->>pos_email=eq.${kept!.id}`,
+      );
       expect(noted?.detail.matches).toBe(2);
     } finally {
       psql(`update public.businesses set pos_email_enabled = false where id = ${sqlText(b.business)};`);
@@ -208,17 +288,33 @@ describe('Limits and reading', () => {
     await as(b.people.accountant);
     expect(await proposeLimits(version, from, { cashTolerance: '₹300' }, '')).toEqual({ ok: true });
     const mine = (await listPolicies(b.people.owner.id)).filter((p) => p.version === version);
-    expect(mine).toEqual([expect.objectContaining({ body: expect.objectContaining({ cashTolerance: 30_000, noOrderLimit: 2_500_000 }), signed_by: [b.people.accountant.id] })]);
+    expect(mine).toEqual([
+      expect.objectContaining({
+        body: expect.objectContaining({ cashTolerance: 30_000, noOrderLimit: 2_500_000 }),
+        signed_by: [b.people.accountant.id],
+      }),
+    ]);
     const theirs = (await listPolicies(a.people.owner.id)).filter((p) => p.version === version);
-    expect(theirs).toEqual([expect.objectContaining({ body: expect.objectContaining({ noOrderLimit: 10_000_000, cashTolerance: 50_000 }) })]);
-    expect(await activePolicy(a.outlet, from)).toMatchObject({ version, noOrderLimit: 10_000_000, cashTolerance: 50_000 });
+    expect(theirs).toEqual([
+      expect.objectContaining({ body: expect.objectContaining({ noOrderLimit: 10_000_000, cashTolerance: 50_000 }) }),
+    ]);
+    expect(await activePolicy(a.outlet, from)).toMatchObject({
+      version,
+      noOrderLimit: 10_000_000,
+      cashTolerance: 50_000,
+    });
   });
 
   it("B's owner reads nothing of A's through the database's own rules: its outlet, business, suppliers, books or emailed reports; A's owner reads them", async () => {
     const asB = { personId: b.people.owner.id };
     const asA = { personId: a.people.owner.id };
-    for (const query of [`outlets?select=id&id=eq.${a.outlet}`, `businesses?select=id&id=eq.${a.business}`, `suppliers?select=id&outlet_id=eq.${a.outlet}`,
-      `journal_entries?select=id&outlet_id=eq.${a.outlet}`, `pos_emails?select=id&outlet_id=eq.${a.outlet}`]) {
+    for (const query of [
+      `outlets?select=id&id=eq.${a.outlet}`,
+      `businesses?select=id&id=eq.${a.business}`,
+      `suppliers?select=id&outlet_id=eq.${a.outlet}`,
+      `journal_entries?select=id&outlet_id=eq.${a.outlet}`,
+      `pos_emails?select=id&outlet_id=eq.${a.outlet}`,
+    ]) {
       expect(await select(asB, query), query).toEqual([]);
       expect((await select(asA, query)).length, query).toBeGreaterThan(0);
     }

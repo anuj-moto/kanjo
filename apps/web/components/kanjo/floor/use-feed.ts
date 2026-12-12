@@ -20,31 +20,51 @@ export function useFeed<T extends { rev: string }>(url: string, initial: T, conf
   const again = useRef(false);
 
   // A fresh render from the server (after a navigation or a refresh) replaces what the feed had.
-  useEffect(() => { setData(initial); etag.current = `"${initial.rev}"`; }, [initial]);
+  useEffect(() => {
+    setData(initial);
+    etag.current = `"${initial.rev}"`;
+  }, [initial]);
 
   const read = useCallback(async () => {
     try {
       const res = await fetch(url, { headers: { 'If-None-Match': etag.current }, cache: 'no-store' });
       if (res.status === 304) return;
-      if (res.status === 401 || res.status === 403 || res.status === 404) { router.refresh(); return; }
+      if (res.status === 401 || res.status === 403 || res.status === 404) {
+        router.refresh();
+        return;
+      }
       if (!res.ok) return;
       const next = (await res.json()) as T;
       etag.current = res.headers.get('ETag') ?? `"${next.rev}"`;
       setData(next);
-    } catch { /* offline for a moment: the next poll tries again */ }
+    } catch {
+      /* offline for a moment: the next poll tries again */
+    }
   }, [url, router]);
 
   /** Reads the feed now; a read asked for while one is on its way runs once more after it, so nothing is missed. */
   const refetch = useCallback(async (): Promise<void> => {
-    if (running.current) { again.current = true; return running.current; }
+    if (running.current) {
+      again.current = true;
+      return running.current;
+    }
     const run = (async () => {
-      do { again.current = false; await read(); } while (again.current);
+      do {
+        again.current = false;
+        await read();
+      } while (again.current);
     })();
     running.current = run;
-    try { await run; } finally { running.current = null; }
+    try {
+      await run;
+    } finally {
+      running.current = null;
+    }
   }, [read]);
 
-  const { connected } = useLive(config, channels, () => { void refetch(); });
+  const { connected } = useLive(config, channels, () => {
+    void refetch();
+  });
   return { data, refetch, connected };
 }
 

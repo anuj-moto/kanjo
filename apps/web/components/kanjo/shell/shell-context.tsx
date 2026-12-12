@@ -2,7 +2,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 const Ctx = createContext<{ tabBarHidden: boolean; setTabBarHidden: (hidden: boolean) => void }>({
-  tabBarHidden: false, setTabBarHidden: () => {},
+  tabBarHidden: false,
+  setTabBarHidden: () => {},
 });
 
 export function ShellProvider({ children }: { children: ReactNode }) {

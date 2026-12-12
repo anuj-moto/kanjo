@@ -11,8 +11,11 @@ export default async function NewBusiness() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="New business" back={{ href: '/platform', label: 'Businesses' }} />
-      <NewBusinessForm states={STATES.map((s) => s.name)} sampleGstin={SAMPLE_GSTIN}
-        rates={GST_RATES.map((r) => ({ value: String(r.bp), label: r.label, note: r.note }))} />
+      <NewBusinessForm
+        states={STATES.map((s) => s.name)}
+        sampleGstin={SAMPLE_GSTIN}
+        rates={GST_RATES.map((r) => ({ value: String(r.bp), label: r.label, note: r.note }))}
+      />
     </div>
   );
 }

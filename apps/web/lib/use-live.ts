@@ -17,11 +17,11 @@ export type { LiveConfig } from './live-config';
 type Client = import('@supabase/realtime-js').RealtimeClient;
 
 const EVENT = 'changed';
-const DEBOUNCE_MS = 300;              // a burst of pings (one tap can ping several channels) makes one refetch
-const CONNECTED_REFETCH_MS = 60_000;  // while connected, a slow refetch in case a ping was lost
-const HIDDEN_CLOSE_MS = 30_000;       // a tab hidden this long lets its connection go
-const SLOW_FIRST_CONNECT_MS = 5_000;  // a first connection slower than this may have missed a ping: refetch once
-const MIN_POLL_MS = 1_000;            // never more than once a second
+const DEBOUNCE_MS = 300; // a burst of pings (one tap can ping several channels) makes one refetch
+const CONNECTED_REFETCH_MS = 60_000; // while connected, a slow refetch in case a ping was lost
+const HIDDEN_CLOSE_MS = 30_000; // a tab hidden this long lets its connection go
+const SLOW_FIRST_CONNECT_MS = 5_000; // a first connection slower than this may have missed a ping: refetch once
+const MIN_POLL_MS = 1_000; // never more than once a second
 
 /** The Realtime websocket address for a Supabase URL: https://x.supabase.co → wss://x.supabase.co/realtime/v1. */
 const socketUrl = (url: string) => `${url.replace(/\/+$/, '').replace(/^http/i, 'ws')}/realtime/v1`;
@@ -29,7 +29,9 @@ const socketUrl = (url: string) => `${url.replace(/\/+$/, '').replace(/^http/i, 
 /** Calls `onChange` when something on these channels may have changed. `connected` is true while listening live. */
 export function useLive(config: LiveConfig, channels: string[], onChange: () => void): { connected: boolean } {
   const latest = useRef(onChange);
-  useEffect(() => { latest.current = onChange; });
+  useEffect(() => {
+    latest.current = onChange;
+  });
   const [connected, setConnected] = useState(false);
   // How many times the channels have been (re)joined: the screen's very first connection may skip its read (the page
   // was just rendered); every later one reads once (the channel list changed, and a ping sent meanwhile was lost).
@@ -50,7 +52,7 @@ export function useLive(config: LiveConfig, channels: string[], onChange: () => 
     let disposed = false;
     let client: Client | null = null;
     let opening = false;
-    let linked = false;       // every channel subscribed
+    let linked = false; // every channel subscribed
     let everLinked = false;
     let debounce: ReturnType<typeof setTimeout> | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -59,9 +61,17 @@ export function useLive(config: LiveConfig, channels: string[], onChange: () => 
     const visible = () => document.visibilityState === 'visible';
     const refetch = () => {
       if (debounce !== null) clearTimeout(debounce);
-      debounce = setTimeout(() => { debounce = null; if (!disposed && visible()) latest.current(); }, DEBOUNCE_MS);
+      debounce = setTimeout(() => {
+        debounce = null;
+        if (!disposed && visible()) latest.current();
+      }, DEBOUNCE_MS);
     };
-    const stopTimer = () => { if (timer !== null) { clearInterval(timer); timer = null; } };
+    const stopTimer = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
     const startTimer = () => {
       stopTimer();
       if (!disposed && visible()) timer = setInterval(refetch, linked ? CONNECTED_REFETCH_MS : pollMs);
@@ -89,10 +99,13 @@ export function useLive(config: LiveConfig, channels: string[], onChange: () => 
         client = c;
         for (const topic of topics) {
           c.channel(topic, { config: { broadcast: { self: false, ack: false }, private: false } })
-            .on('broadcast', { event: EVENT }, () => { if (client === c) refetch(); })
+            .on('broadcast', { event: EVENT }, () => {
+              if (client === c) refetch();
+            })
             .subscribe((status) => {
               if (client !== c) return;
-              if (status === 'SUBSCRIBED') joined.add(topic); else joined.delete(topic);
+              if (status === 'SUBSCRIBED') joined.add(topic);
+              else joined.delete(topic);
               setLinked(topics.every((t) => joined.has(t)));
             });
         }
@@ -107,22 +120,41 @@ export function useLive(config: LiveConfig, channels: string[], onChange: () => 
       client = null;
       joined.clear();
       setLinked(false);
-      if (c) void (async () => {
-        try { await c.removeAllChannels(); } catch { /* already gone */ }
-        try { await c.disconnect(); } catch { /* already gone */ }
-      })();
+      if (c)
+        void (async () => {
+          try {
+            await c.removeAllChannels();
+          } catch {
+            /* already gone */
+          }
+          try {
+            await c.disconnect();
+          } catch {
+            /* already gone */
+          }
+        })();
     };
 
     const onVisibility = () => {
       if (visible()) {
-        if (closeTimer !== null) { clearTimeout(closeTimer); closeTimer = null; }
+        if (closeTimer !== null) {
+          clearTimeout(closeTimer);
+          closeTimer = null;
+        }
         void open();
         refetch();
         startTimer();
       } else {
         stopTimer();
-        if (debounce !== null) { clearTimeout(debounce); debounce = null; }
-        if (closeTimer === null) closeTimer = setTimeout(() => { closeTimer = null; close(); }, HIDDEN_CLOSE_MS);
+        if (debounce !== null) {
+          clearTimeout(debounce);
+          debounce = null;
+        }
+        if (closeTimer === null)
+          closeTimer = setTimeout(() => {
+            closeTimer = null;
+            close();
+          }, HIDDEN_CLOSE_MS);
       }
     };
 

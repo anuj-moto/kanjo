@@ -10,7 +10,9 @@ import { currentLines, expectedDeliveries, orderDetail } from '@/server/orders';
 // expects what was sent.
 
 let w: World;
-beforeAll(() => { w = world('Ordering'); });
+beforeAll(() => {
+  w = world('Ordering');
+});
 
 const order = (supplierId: string, item: string, qty: string, note = '') =>
   placeOrders({ forDate: today(), requestId: null, note, groups: [{ supplierId, items: [{ item, qty }] }] });
@@ -35,7 +37,12 @@ describe('Ordering', () => {
     await as(w.people.chef);
     const o = await placed(order(w.suppliers.veg, 'Onions (bag)', '20'));
     await as(w.people.gm);
-    const r = await decideOrder(o.id, { action: 'approve', items: [{ item: 'Onions (bag)', qty: '15' }], standing: null, note: 'Fifteen is enough' });
+    const r = await decideOrder(o.id, {
+      action: 'approve',
+      items: [{ item: 'Onions (bag)', qty: '15' }],
+      standing: null,
+      note: 'Fifteen is enough',
+    });
     expect(r).toEqual({ ok: true, status: 'approved' });
     const d = await orderDetail(w.people.gm.id, o.id);
     const lines = currentLines(d!.o);
@@ -47,14 +54,19 @@ describe('Ordering', () => {
     await as(w.people.chef);
     const o = await placed(order(w.suppliers.fish, 'Pomfret (kg)', '6'));
     await as(w.people.gm);
-    expect(await decideOrder(o.id, { action: 'escalate', items: null, standing: null, note: 'Bigger than usual' })).toEqual({ ok: true, status: 'escalated' });
+    expect(
+      await decideOrder(o.id, { action: 'escalate', items: null, standing: null, note: 'Bigger than usual' }),
+    ).toEqual({ ok: true, status: 'escalated' });
     expect((await waitingFor(w, 'owner')).orders.map((x) => x.id)).toContain(o.id);
     expect((await waitingFor(w, 'gm')).orders.map((x) => x.id)).not.toContain(o.id);
     expect(await told(w, 'owner', /order/i)).toBe(true);
     // Once escalated, only the owner decides.
     expect((await decideOrder(o.id, { action: 'approve', items: null, standing: null, note: '' })).ok).toBe(false);
     await as(w.people.owner);
-    expect(await decideOrder(o.id, { action: 'approve', items: null, standing: null, note: '' })).toEqual({ ok: true, status: 'approved' });
+    expect(await decideOrder(o.id, { action: 'approve', items: null, standing: null, note: '' })).toEqual({
+      ok: true,
+      status: 'approved',
+    });
   });
 
   it("the GM's own order goes straight to the owner, and the GM can't approve it themselves", async () => {
@@ -75,7 +87,9 @@ describe('Ordering', () => {
     const o = await placed(order(w.suppliers.veg, 'Kashmiri saffron (g)', '50'));
     await as(w.people.gm);
     expect((await decideOrder(o.id, { action: 'reject', items: null, standing: null, note: '' })).ok).toBe(false);
-    expect(await decideOrder(o.id, { action: 'reject', items: null, standing: null, note: 'Not on the menu this week' })).toEqual({ ok: true, status: 'rejected' });
+    expect(
+      await decideOrder(o.id, { action: 'reject', items: null, standing: null, note: 'Not on the menu this week' }),
+    ).toEqual({ ok: true, status: 'rejected' });
     expect(await told(w, 'chef', /not approved|rejected|turned down/i)).toBe(true);
   });
 
@@ -86,7 +100,10 @@ describe('Ordering', () => {
     await decideOrder(o.id, { action: 'approve', items: null, standing: null, note: '' });
     expect(await sentToSupplier(o.id, null, 'Called Ramesh')).toMatchObject({ ok: true });
     const expected = await expectedDeliveries(w.people.receiver.id, w.outlet);
-    expect(expected.find((e) => e.order_id === o.id)).toMatchObject({ status: 'expected', supplierName: w.supplierNames.veg });
+    expect(expected.find((e) => e.order_id === o.id)).toMatchObject({
+      status: 'expected',
+      supplierName: w.supplierNames.veg,
+    });
     expect(await told(w, 'receiver', /confirmed|sent/i)).toBe(true);
   });
 
@@ -100,31 +117,58 @@ describe('Ordering', () => {
     expect(await told(w, 'gm', /didn.t come|didn’t come|missed/i)).toBe(true);
   });
 
-  it('only people with the ordering duty can order: not the receiver, not the accountant', async () => {
-    for (const p of [w.people.receiver, w.people.accountant]) {
-      await as(p);
-      expect(await order(w.suppliers.veg, 'Coriander (bunch)', '20')).toEqual({ kind: 'invalid', message: 'Ordering is not one of your duties here.' });
-    }
+  it('every staff member can order, the receiver too; the accountant cannot', async () => {
+    await as(w.people.receiver);
+    expect((await order(w.suppliers.veg, 'Coriander (bunch)', '20')).kind).toBe('sent');
+    await as(w.people.accountant);
+    expect(await order(w.suppliers.veg, 'Coriander (bunch)', '20')).toEqual({
+      kind: 'invalid',
+      message: 'Ordering is not one of your duties here.',
+    });
   });
 
   it('the owner viewing the app as the chef cannot order for them', async () => {
     await as(w.people.owner, { viewAs: w.people.chef });
-    expect(await order(w.suppliers.veg, 'Coriander (bunch)', '20')).toMatchObject({ kind: 'invalid', message: expect.stringMatching(/viewing as someone else/) });
+    expect(await order(w.suppliers.veg, 'Coriander (bunch)', '20')).toMatchObject({
+      kind: 'invalid',
+      message: expect.stringMatching(/viewing as someone else/),
+    });
   });
 
   it("an order can't be for a day already past", async () => {
     await as(w.people.chef);
-    const r = await placeOrders({ forDate: '2020-01-01', requestId: null, note: '', groups: [{ supplierId: w.suppliers.veg, items: [{ item: 'Bhindi (kg)', qty: '2' }] }] });
+    const r = await placeOrders({
+      forDate: '2020-01-01',
+      requestId: null,
+      note: '',
+      groups: [{ supplierId: w.suppliers.veg, items: [{ item: 'Bhindi (kg)', qty: '2' }] }],
+    });
     expect(r.kind).toBe('invalid');
   });
 
   it("Claude sorts the chef's message into items for each supplier, matched by name", async () => {
-    claude.script('order', { groups: [{ supplier_name: w.supplierNames.veg, items: [{ item: 'Tomatoes (crate)', qty: '10', status: 'read' }, { item: 'Onions (bag)', qty: '5', status: 'read' }] }] });
+    claude.script('order', {
+      groups: [
+        {
+          supplier_name: w.supplierNames.veg,
+          items: [
+            { item: 'Tomatoes (crate)', qty: '10', status: 'read' },
+            { item: 'Onions (bag)', qty: '5', status: 'read' },
+          ],
+        },
+      ],
+    });
     await as(w.people.chef);
     const r = await splitOrder(`10 crates of tomatoes and 5 bags of onions from ${w.supplierNames.veg}`);
     expect(r.kind).toBe('split');
     if (r.kind !== 'split') return;
-    expect(r.groups[0]).toMatchObject({ supplierId: w.suppliers.veg, items: [{ item: 'Tomatoes (crate)', qty: '10' }, { item: 'Onions (bag)', qty: '5' }] });
+    expect(r.groups[0]).toMatchObject({
+      supplierId: w.suppliers.veg,
+      items: [
+        { item: 'Tomatoes (crate)', qty: '10' },
+        { item: 'Onions (bag)', qty: '5' },
+      ],
+    });
   });
 
   it('with Claude down, the chef is told to add items by hand, and the message is kept', async () => {
@@ -141,6 +185,8 @@ describe('Ordering', () => {
       await as(w.people.chef);
       expect(await splitOrder('10 crates of tomatoes')).toEqual({ kind: 'off' });
       expect((await placed(order(w.suppliers.veg, 'Tomatoes (crate)', '10'))).status).toBe('submitted');
-    } finally { process.env.ANTHROPIC_API_KEY = key; }
+    } finally {
+      process.env.ANTHROPIC_API_KEY = key;
+    }
   });
 });

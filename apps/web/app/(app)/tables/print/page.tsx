@@ -22,7 +22,9 @@ export default async function PrintTables() {
     return (
       <div className="max-w-2xl">
         <PageHeader title="Print the table codes" back={{ href: '/tables', label: 'Tables' }} />
-        <EmptyState icon={Table2} title="No tables in use">Add a table first. Each gets its own QR code.</EmptyState>
+        <EmptyState icon={Table2} title="No tables in use">
+          Add a table first. Each gets its own QR code.
+        </EmptyState>
       </div>
     );
   }
@@ -37,7 +39,11 @@ export default async function PrintTables() {
             return (
               <div key={t.id} className="kanjo-print-cell">
                 <div className="kanjo-print-name">{name}</div>
-                <QrCode figure={qrFigure(link)} label={`QR code for ${tableName(t.label)}`} className="kanjo-print-qr" />
+                <QrCode
+                  figure={qrFigure(link)}
+                  label={`QR code for ${tableName(t.label)}`}
+                  className="kanjo-print-qr"
+                />
                 <div className="kanjo-print-table">{tableName(t.label)}</div>
                 <div className="kanjo-print-line">Scan to see the menu and order</div>
               </div>

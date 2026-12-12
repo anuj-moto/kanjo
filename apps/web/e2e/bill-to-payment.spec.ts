@@ -20,7 +20,13 @@ test.beforeAll(() => {
 
 async function receive(page: Page, invoice: string, price: number) {
   const total = String(10 * price);
-  const reading = billReading({ supplier: w.supplierNames.veg, invoice, date: calendarDate(), total, lines: [{ item: 'Tomatoes', qty: '10', price: String(price), amount: total }] });
+  const reading = billReading({
+    supplier: w.supplierNames.veg,
+    invoice,
+    date: calendarDate(),
+    total,
+    lines: [{ item: 'Tomatoes', qty: '10', price: String(price), amount: total }],
+  });
   await scriptClaude('bill', reading, reading);
   await page.goto('/receive');
   // The camera inputs answer only once the page is live. While the page streams in, React holds a copy of it in a hidden
@@ -28,9 +34,13 @@ async function receive(page: Page, invoice: string, price: number) {
   await hydrated(page, 'main input[name=billPhoto]');
   const screen = page.locator('main');
   const kept = screen.getByText('Kept', { exact: true });
-  await screen.getByLabel('Take the bill photo').setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: pngBytes() });
+  await screen
+    .getByLabel('Take the bill photo')
+    .setInputFiles({ name: 'bill.png', mimeType: 'image/png', buffer: pngBytes() });
   await expect(kept).toHaveCount(1);
-  await screen.getByLabel('Take the goods photo').setInputFiles({ name: 'goods.png', mimeType: 'image/png', buffer: pngBytes() });
+  await screen
+    .getByLabel('Take the goods photo')
+    .setInputFiles({ name: 'goods.png', mimeType: 'image/png', buffer: pngBytes() });
   await expect(kept).toHaveCount(2);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.locator('#typedTotal').fill(total);
@@ -57,14 +67,20 @@ test('a bill whose price rose waits for the GM, who marks it correct with a reas
 
   await signIn(context, w.people.gm);
   await page.goto('/exceptions');
-  await page.getByRole('link', { name: new RegExp(w.supplierNames.veg) }).first().click();
+  await page
+    .getByRole('link', { name: new RegExp(w.supplierNames.veg) })
+    .first()
+    .click();
   await page.getByRole('button', { name: 'Mark correct', exact: true }).click();
   await page.getByLabel('Note (needed)').fill('Tomatoes are scarce this week');
   await page.getByRole('button', { name: 'Mark correct and post' }).click();
   await expect(page.getByText('Posted').first()).toBeVisible();
 });
 
-test('the day before the bills fall due, the owner is shown them on opening the app, and pays them', async ({ page, context }) => {
+test('the day before the bills fall due, the owner is shown them on opening the app, and pays them', async ({
+  page,
+  context,
+}) => {
   await signIn(context, w.people.owner);
   await page.goto('/today');
   const sheet = page.getByRole('dialog');

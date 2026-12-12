@@ -14,22 +14,50 @@ import { Button } from '@/components/ui/button';
 /** What this person spent for the outlet and handed in: where each one stands, and what is still owed back to them. */
 export default async function Spends() {
   const v = await requireViewer((v) => has(v, 'staff', 'gm', 'owner'));
-  const [rows, back, noGm] = await Promise.all([mySpends(v.person.id, v.outlet.id), repayments(v.person.id, v.outlet.id), ownerIsApprover(v.outlet.id)]);
-  const photos = await costPhotos(v.person.id, rows.map((r) => r.id));
+  const [rows, back, noGm] = await Promise.all([
+    mySpends(v.person.id, v.outlet.id),
+    repayments(v.person.id, v.outlet.id),
+    ownerIsApprover(v.outlet.id),
+  ]);
+  const photos = await costPhotos(
+    v.person.id,
+    rows.map((r) => r.id),
+  );
   const repaid = new Map(back.map((r) => [r.cost_id, r]));
   const owed = rows.filter((r) => r.status === 'posted' && r.owed_to === v.person.id && !repaid.has(r.id));
   const waiting = rows.filter((r) => r.status === 'proposed');
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="My spends"
-        action={!v.readOnly ? <Button asChild size="sm"><Link href="/record?type=spend"><Plus aria-hidden />Hand in a bill</Link></Button> : undefined} />
+      <PageHeader
+        title="My spends"
+        action={
+          !v.readOnly ? (
+            <Button asChild size="sm">
+              <Link href="/record?type=spend">
+                <Plus aria-hidden />
+                Hand in a bill
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
       {rows.length ? (
         <>
           <Section title="Owed to you">
             <ListCard className="px-4">
-              <Row label="Approved, not yet paid back" note={owed.length ? `${owed.length} ${owed.length === 1 ? 'spend' : 'spends'}` : undefined}><Money kobo={sum(owed.map((r) => kobo(r.amount_kobo)))} /></Row>
-              <Row label="Waiting for a decision" note={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'spend' : 'spends'}` : undefined}><Money kobo={sum(waiting.map((r) => kobo(r.amount_kobo)))} /></Row>
+              <Row
+                label="Approved, not yet paid back"
+                note={owed.length ? `${owed.length} ${owed.length === 1 ? 'spend' : 'spends'}` : undefined}
+              >
+                <Money kobo={sum(owed.map((r) => kobo(r.amount_kobo)))} />
+              </Row>
+              <Row
+                label="Waiting for a decision"
+                note={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'spend' : 'spends'}` : undefined}
+              >
+                <Money kobo={sum(waiting.map((r) => kobo(r.amount_kobo)))} />
+              </Row>
             </ListCard>
           </Section>
           <Section title="Handed in">
@@ -46,12 +74,29 @@ export default async function Spends() {
                           <Money kobo={r.amount_kobo} className="shrink-0 font-semibold" />
                         </div>
                         <p className="text-sm text-muted-foreground">
-                          {headName(r.head)}, {r.paid_by === 'staff' ? 'from your own money' : r.paid_by === 'cash' ? 'from the cash counter' : r.paid_by === 'bank' ? 'by bank' : 'still owed to the supplier'}.
-                          {' '}{r.spent_on ? `Bill dated ${longDate(r.spent_on)}.` : `Handed in ${dayOf(new Date(r.created_at))}.`}
+                          {headName(r.head)},{' '}
+                          {r.paid_by === 'staff'
+                            ? 'from your own money'
+                            : r.paid_by === 'cash'
+                              ? 'from the cash counter'
+                              : r.paid_by === 'bank'
+                                ? 'by bank'
+                                : 'still owed to the supplier'}
+                          .{' '}
+                          {r.spent_on
+                            ? `Bill dated ${longDate(r.spent_on)}.`
+                            : `Handed in ${dayOf(new Date(r.created_at))}.`}
                         </p>
                         <span className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                           <StatusBadge tone={s.tone}>{s.label}</StatusBadge>
-                          {r.request_id ? <Link href={`/requests/${r.request_id}`} className="font-medium text-brand underline-offset-4 hover:underline">From a request</Link> : null}
+                          {r.request_id ? (
+                            <Link
+                              href={`/requests/${r.request_id}`}
+                              className="font-medium text-brand underline-offset-4 hover:underline"
+                            >
+                              From a request
+                            </Link>
+                          ) : null}
                           {r.note ? <span className="text-muted-foreground">“{r.note}”</span> : null}
                         </span>
                       </div>
@@ -63,9 +108,19 @@ export default async function Spends() {
           </Section>
         </>
       ) : (
-        <EmptyState icon={ReceiptText} title="Nothing handed in"
-          action={!v.readOnly ? <Button asChild><Link href="/record?type=spend">Hand in a bill</Link></Button> : undefined}>
-          Spent money for the outlet? Take a photo of the bill and hand it in. Once it’s approved, it’s owed back to you.
+        <EmptyState
+          icon={ReceiptText}
+          title="Nothing handed in"
+          action={
+            !v.readOnly ? (
+              <Button asChild>
+                <Link href="/record?type=spend">Hand in a bill</Link>
+              </Button>
+            ) : undefined
+          }
+        >
+          Spent money for the outlet? Take a photo of the bill and hand it in. Once it’s approved, it’s owed back to
+          you.
         </EmptyState>
       )}
     </div>

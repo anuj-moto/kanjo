@@ -24,40 +24,62 @@ export function DayLockForm({ initial }: { initial: { auto: boolean; time: strin
   const [time, setTime] = useState(initial.time);
   const [problem, setProblem] = useState<string | null>(null);
   const changed = auto !== initial.auto || time !== initial.time;
-  const save = () => start(async () => {
-    setProblem(null);
-    try {
-      const r = await saveDayLock(auto, time);
-      if (!r.ok) { setProblem(r.message); return; }
-      toast.success(auto ? `Days lock at ${lockTimeLabel(time)} the next day` : 'Days lock only when you lock them');
-      router.refresh();
-    } catch { toast.error(UNREACHABLE); }
-  });
+  const save = () =>
+    start(async () => {
+      setProblem(null);
+      try {
+        const r = await saveDayLock(auto, time);
+        if (!r.ok) {
+          setProblem(r.message);
+          return;
+        }
+        toast.success(auto ? `Days lock at ${lockTimeLabel(time)} the next day` : 'Days lock only when you lock them');
+        router.refresh();
+      } catch {
+        toast.error(UNREACHABLE);
+      }
+    });
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <Label htmlFor="lock-auto" className="text-base font-semibold">Lock days automatically</Label>
+          <Label htmlFor="lock-auto" className="text-base font-semibold">
+            Lock days automatically
+          </Label>
           <p className="mt-1 text-sm text-muted-foreground">
-            {auto ? 'Each day locks by itself the next day, at the time below. Late bills go to it until then.' : 'A day stays open until the owner or the GM locks it from Today.'}
+            {auto
+              ? 'Each day locks by itself the next day, at the time below. Late bills go to it until then.'
+              : 'A day stays open until the owner or the GM locks it from Today.'}
           </p>
         </div>
         <Switch id="lock-auto" checked={auto} onCheckedChange={setAuto} className="mt-1" />
       </div>
       {auto ? (
         <div>
-          <Label htmlFor="lock-time" className="font-semibold">Lock time, the next day</Label>
+          <Label htmlFor="lock-time" className="font-semibold">
+            Lock time, the next day
+          </Label>
           <Select value={time} onValueChange={setTime}>
-            <SelectTrigger id="lock-time" className="mt-2 w-full sm:w-48"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="lock-time" className="mt-2 w-full sm:w-48">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent className="max-h-72">
-              {LOCK_TIMES.map((t) => <SelectItem key={t} value={t}>{lockTimeLabel(t)}</SelectItem>)}
+              {LOCK_TIMES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {lockTimeLabel(t)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
       ) : null}
-      <p className="text-sm text-muted-foreground">A change starts with today. Days already locked stay locked; only the owner unlocks one.</p>
+      <p className="text-sm text-muted-foreground">
+        A change starts with today. Days already locked stay locked; only the owner unlocks one.
+      </p>
       {problem ? <Notice tone="stop">{problem}</Notice> : null}
-      <Button size="lg" className="w-full sm:w-auto" disabled={busy || !changed} onClick={save}>{busy ? <Spinner aria-hidden /> : <Save aria-hidden />}Save day lock</Button>
+      <Button size="lg" className="w-full sm:w-auto" disabled={busy || !changed} onClick={save}>
+        {busy ? <Spinner aria-hidden /> : <Save aria-hidden />}Save day lock
+      </Button>
     </div>
   );
 }

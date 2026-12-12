@@ -16,6 +16,7 @@ export const CLAUDE_CONNECTED = `${PRODUCT_NAME} is connected.`;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(String(input instanceof Request ? input.url : input));
-  if (url.hostname === 'api.anthropic.com') return Response.json({ content: [{ type: 'text', text: CLAUDE_CONNECTED }] });
+  if (url.hostname === 'api.anthropic.com')
+    return Response.json({ content: [{ type: 'text', text: CLAUDE_CONNECTED }] });
   return realFetch(input, init);
 }) as typeof fetch;

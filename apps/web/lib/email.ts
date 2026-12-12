@@ -8,10 +8,23 @@ export async function sendEmail(m: { to: string; subject: string; text: string; 
   try {
     const res = await fetch('https://api.postmarkapp.com/email', {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Postmark-Server-Token': process.env.POSTMARK_SERVER_TOKEN! },
-      body: JSON.stringify({ From: process.env.KANJO_SUMMARY_FROM, To: m.to, Subject: m.subject, TextBody: m.text, Tag: m.tag, MessageStream: 'outbound' }),
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-Postmark-Server-Token': process.env.POSTMARK_SERVER_TOKEN!,
+      },
+      body: JSON.stringify({
+        From: process.env.KANJO_SUMMARY_FROM,
+        To: m.to,
+        Subject: m.subject,
+        TextBody: m.text,
+        Tag: m.tag,
+        MessageStream: 'outbound',
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     return res.ok;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }

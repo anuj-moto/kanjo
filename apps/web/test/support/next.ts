@@ -14,7 +14,8 @@ vi.mock('next/headers', () => ({
     getAll: () => [...state.jar].map(([name, value]) => ({ name, value })),
     has: (name: string) => state.jar.has(name),
     set: (name: string | { name: string; value: string }, value?: string) => {
-      if (typeof name === 'object') state.jar.set(name.name, name.value); else state.jar.set(name, value ?? '');
+      if (typeof name === 'object') state.jar.set(name.name, name.value);
+      else state.jar.set(name, value ?? '');
     },
     delete: (name: string) => state.jar.delete(name),
   }),
@@ -22,14 +23,22 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 vi.mock('next/navigation', () => ({
-  redirect: (url: string) => { throw Object.assign(new Error(`NEXT_REDIRECT ${url}`), { url }); },
-  notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
+  redirect: (url: string) => {
+    throw Object.assign(new Error(`NEXT_REDIRECT ${url}`), { url });
+  },
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
   // As Next's: a redirect or a not-found thrown inside a try is thrown on; anything else is left to the catch.
-  unstable_rethrow: (e: unknown) => { if (e instanceof Error && /^NEXT_(REDIRECT|NOT_FOUND)/.test(e.message)) throw e; },
+  unstable_rethrow: (e: unknown) => {
+    if (e instanceof Error && /^NEXT_(REDIRECT|NOT_FOUND)/.test(e.message)) throw e;
+  },
 }));
 vi.mock('next/server', async (original) => ({
   ...(await original<object>()),
-  after: (task: unknown) => { state.pending.push(Promise.resolve().then(() => (typeof task === 'function' ? task() : task))); },
+  after: (task: unknown) => {
+    state.pending.push(Promise.resolve().then(() => (typeof task === 'function' ? task() : task)));
+  },
 }));
 
 /** Acts as this person from now on: their signed session cookie, optionally an outlet picked and someone viewed as. */
@@ -40,7 +49,9 @@ export async function as(person: Person, o: { outlet?: string; viewAs?: Person }
   if (o.viewAs) state.jar.set('kanjo_view_as', await viewAsCookie(o.viewAs.id));
 }
 
-export function signedOut() { state.jar.clear(); }
+export function signedOut() {
+  state.jar.clear();
+}
 export const cookieJar = () => state.jar;
 
 /** Waits for everything queued with after(). */
@@ -50,7 +61,10 @@ export async function settle() {
 
 /** What a redirect inside an action pointed at, or null when it returned normally. */
 export async function redirectOf(run: () => Promise<unknown>): Promise<string | null> {
-  try { await run(); return null; } catch (e) {
+  try {
+    await run();
+    return null;
+  } catch (e) {
     if (e instanceof Error && 'url' in e) return String((e as { url: string }).url);
     throw e;
   }

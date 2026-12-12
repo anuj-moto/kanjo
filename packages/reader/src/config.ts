@@ -2,7 +2,12 @@ import Anthropic from '@anthropic-ai/sdk';
 
 /** Why a reading couldn't be had. Every kind ends the same way for the person: they fill the fields in by hand. */
 export class ReaderError extends Error {
-  constructor(readonly kind: 'off' | 'misconfigured' | 'unavailable' | 'failed', message: string) { super(message); }
+  constructor(
+    readonly kind: 'off' | 'misconfigured' | 'unavailable' | 'failed',
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 /** Reading is on only while a key is set. Without one, photos are still kept and people type the fields. */

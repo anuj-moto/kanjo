@@ -4,4 +4,7 @@ export function env(name: string, fallback?: string): string {
   return v;
 }
 export const list = (name: string): string[] =>
-  (process.env[name] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  (process.env[name] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);

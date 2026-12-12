@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17   # as production (Supabase)
+        image: postgres:17 # as production (Supabase)
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ['5432:5432']
@@ -33,6 +33,10 @@ jobs:
       - run: npm ci
       - name: Types
         run: npm run typecheck
+      - name: Formatting
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
       - name: Unit tests
         run: npm test
       - name: Database rules

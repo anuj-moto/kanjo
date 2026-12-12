@@ -13,9 +13,15 @@ export default async function PlatformLogin() {
   return (
     <AuthShell headline={`${PRODUCT_NAME} platform`} note="Where restaurant businesses are set up and kept running.">
       <h1 className="font-title text-2xl font-semibold text-foreground">Platform sign-in</h1>
-      <p className="mt-2 mb-8 text-muted-foreground">For the {PRODUCT_NAME} team. Sign in with your phone number and 6-digit PIN.</p>
-      <SignInForm action={platformSignIn} accountTypes={null} rememberKey="kanjo-platform-phone"
-        help={`Forgot your PIN? A platform admin’s PIN is reset by the team that runs ${PRODUCT_NAME}, in the database (the README says how).`} />
+      <p className="mt-2 mb-8 text-muted-foreground">
+        For the {PRODUCT_NAME} team. Sign in with your phone number and 6-digit PIN.
+      </p>
+      <SignInForm
+        action={platformSignIn}
+        accountTypes={null}
+        rememberKey="kanjo-platform-phone"
+        help={`Forgot your PIN? A platform admin’s PIN is reset by the team that runs ${PRODUCT_NAME}, in the database (the README says how).`}
+      />
     </AuthShell>
   );
 }

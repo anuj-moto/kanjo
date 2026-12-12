@@ -61,12 +61,23 @@ export function moneyParts(minor: number): { sign: '' | '−'; symbol: '₹'; wh
  * An amount short enough for a tile: never more than four digits. Up to ₹9,999 it is the whole rupees (paise rounded
  * away); from there three figures and the Indian unit: ₹68.2K, ₹4.08L, ₹1.28Cr. The exact amount stays one tap away.
  */
-export function compactParts(minor: number): { sign: '' | '−'; symbol: '₹'; number: string; unit: '' | 'K' | 'L' | 'Cr' } {
+export function compactParts(minor: number): {
+  sign: '' | '−';
+  symbol: '₹';
+  number: string;
+  unit: '' | 'K' | 'L' | 'Cr';
+} {
   const rupees = Math.round(Math.abs(minor) / 100);
   const sign = minor < 0 && rupees ? '−' : '';
   if (rupees < 10_000) return { sign, symbol: '₹', number: groupIndian(String(rupees)), unit: '' };
-  const three = (n: number) => (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, (m) => (m.startsWith('.') ? '' : m));
-  for (const [size, unit, next] of [[1_000, 'K', 'L'], [100_000, 'L', 'Cr']] as const) {
+  const three = (n: number) =>
+    (n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, (m) =>
+      m.startsWith('.') ? '' : m,
+    );
+  for (const [size, unit, next] of [
+    [1_000, 'K', 'L'],
+    [100_000, 'L', 'Cr'],
+  ] as const) {
     if (rupees < size * 100) {
       const n = three(rupees / size);
       // 99,960 rounds to "100K": say it in the next unit up instead.
@@ -94,8 +105,12 @@ export function plainRupees(minor: number): string {
  * refused, never guessed.
  */
 export function parseRupees(input: string): Kobo {
-  const s = input.trim().replace(/^(₹|rs\.?|inr)\s*/i, '').replace(/\s+/g, '');
-  const ok = /^\d{1,2}(,\d{2})*,\d{3}(\.\d{2})?$/.test(s) || /^\d{1,3}(,\d{3})+(\.\d{2})?$/.test(s) || /^\d+(\.\d{2})?$/.test(s);
+  const s = input
+    .trim()
+    .replace(/^(₹|rs\.?|inr)\s*/i, '')
+    .replace(/\s+/g, '');
+  const ok =
+    /^\d{1,2}(,\d{2})*,\d{3}(\.\d{2})?$/.test(s) || /^\d{1,3}(,\d{3})+(\.\d{2})?$/.test(s) || /^\d+(\.\d{2})?$/.test(s);
   if (!ok) throw new Error(`Unclear amount: "${input}"`);
   const [whole = '0', frac = '00'] = s.replace(/,/g, '').split('.');
   return kobo(Number(whole) * 100 + Number(frac));

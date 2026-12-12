@@ -8,10 +8,25 @@ import { runTool, TOOL_NAMES, toolDefinitions, type AskContext } from '@/server/
 
 const BANDRA = { id: 'o1', name: 'Saffron & Salt Bandra', businessId: 'b1', salesSource: 'pos_report' as const };
 const PUNE = { id: 'o2', name: 'Saffron & Salt Koregaon Park', businessId: 'b1', salesSource: 'pos_report' as const };
-const ctx: AskContext = { me: 'owner-1', outlet: BANDRA, outlets: [BANDRA, PUNE], today: '2026-10-29', business: 'Saffron & Salt' };
+const ctx: AskContext = {
+  me: 'owner-1',
+  outlet: BANDRA,
+  outlets: [BANDRA, PUNE],
+  today: '2026-10-29',
+  business: 'Saffron & Salt',
+};
 
 type Block = { type: 'text'; text: string } | { type: 'tool_use'; id: string; name: string; input: unknown };
-const reply = (stop: string, ...content: Block[]) => ({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: stop, content, usage: {} }) as unknown as BetaMessage;
+const reply = (stop: string, ...content: Block[]) =>
+  ({
+    id: 'm',
+    type: 'message',
+    role: 'assistant',
+    model: 'claude-opus-5-5',
+    stop_reason: stop,
+    content,
+    usage: {},
+  }) as unknown as BetaMessage;
 const say = (text: string): Block => ({ type: 'text', text });
 const call = (id: string, name: string, input: unknown = {}): Block => ({ type: 'tool_use', id, name, input });
 
@@ -29,10 +44,30 @@ function script(...replies: (BetaMessage | Error)[]) {
   return { turn, sent };
 }
 
-async function ask(turn: Turn, run: typeof runTool = async () => ({ content: '{}', isError: false }), history: { role: 'user' | 'assistant'; text: string }[] = []) {
+async function ask(
+  turn: Turn,
+  run: typeof runTool = async () => ({ content: '{}', isError: false }),
+  history: { role: 'user' | 'assistant'; text: string }[] = [],
+) {
   const events: AskEvent[] = [];
-  const result = await askKanjo({ ctx, name: 'Vikram', history, question: 'What’s waiting for me?', turn, emit: (e) => events.push(e), signal: new AbortController().signal, run });
-  return { events, result, text: events.filter((e) => e.type === 'text').map((e) => (e as { text: string }).text).join('') };
+  const result = await askKanjo({
+    ctx,
+    name: 'Vikram',
+    history,
+    question: 'What’s waiting for me?',
+    turn,
+    emit: (e) => events.push(e),
+    signal: new AbortController().signal,
+    run,
+  });
+  return {
+    events,
+    result,
+    text: events
+      .filter((e) => e.type === 'text')
+      .map((e) => (e as { text: string }).text)
+      .join(''),
+  };
 }
 
 describe('the conversation with Claude', () => {
@@ -60,7 +95,12 @@ describe('the conversation with Claude', () => {
       reply('end_turn', say('You owe **₹5,000** this week.')),
     );
     const ran: string[] = [];
-    const { events, text, result } = await ask(s.turn, async (_c, name) => { ran.push(name); return name === 'whats_waiting' ? { content: 'The books could not be read just now.', isError: true } : { content: '{"owed":"₹5,000"}', isError: false }; });
+    const { events, text, result } = await ask(s.turn, async (_c, name) => {
+      ran.push(name);
+      return name === 'whats_waiting'
+        ? { content: 'The books could not be read just now.', isError: true }
+        : { content: '{"owed":"₹5,000"}', isError: false };
+    });
     expect(ran.sort()).toEqual(['money_owed', 'whats_waiting']);
     expect(result.tools.sort()).toEqual(['money_owed', 'whats_waiting']);
     expect(events.map((e) => e.type)).toEqual(['text', 'reset', 'status', 'status', 'text']);
@@ -76,16 +116,24 @@ describe('the conversation with Claude', () => {
 
   it('sends earlier exchanges as plain text before the question', async () => {
     const s = script(reply('end_turn', say('Last month was better.')));
-    await ask(s.turn, undefined, [{ role: 'user', text: 'How was this month?' }, { role: 'assistant', text: 'Up 4%.' }]);
+    await ask(s.turn, undefined, [
+      { role: 'user', text: 'How was this month?' },
+      { role: 'assistant', text: 'Up 4%.' },
+    ]);
     expect(s.sent[0]!.messages).toEqual([
-      { role: 'user', content: 'How was this month?' }, { role: 'assistant', content: 'Up 4%.' }, { role: 'user', content: 'What’s waiting for me?' },
+      { role: 'user', content: 'How was this month?' },
+      { role: 'assistant', content: 'Up 4%.' },
+      { role: 'user', content: 'What’s waiting for me?' },
     ]);
   });
 
   it('says it can’t help when the request is declined, and never runs that turn’s tools', async () => {
     const s = script(reply('refusal', call('t1', 'whats_waiting')));
     let ran = 0;
-    const { text } = await ask(s.turn, async () => { ran++; return { content: '{}', isError: false }; });
+    const { text } = await ask(s.turn, async () => {
+      ran++;
+      return { content: '{}', isError: false };
+    });
     expect(ran).toBe(0);
     expect(text).toMatch(/can’t help/);
   });
@@ -93,7 +141,12 @@ describe('the conversation with Claude', () => {
   it('never runs a lookup whose input was cut off by the length limit', async () => {
     const s = script(reply('max_tokens', call('t1', 'find_transactions', { from: '2026-10-01' })));
     let ran = 0;
-    await expect(ask(s.turn, async () => { ran++; return { content: '{}', isError: false }; })).rejects.toThrow(/cut short/);
+    await expect(
+      ask(s.turn, async () => {
+        ran++;
+        return { content: '{}', isError: false };
+      }),
+    ).rejects.toThrow(/cut short/);
     expect(ran).toBe(0);
   });
 
@@ -127,7 +180,10 @@ describe('the lookups', () => {
   });
 
   it('refuse input that doesn’t fit, before reading anything', async () => {
-    expect(await runTool(ctx, 'pay_supplier', {})).toEqual({ content: 'There is no tool called pay_supplier.', isError: true });
+    expect(await runTool(ctx, 'pay_supplier', {})).toEqual({
+      content: 'There is no tool called pay_supplier.',
+      isError: true,
+    });
     const r = await runTool(ctx, 'business_summary', { from: '1 Oct', to: '2026-10-29' });
     expect(r.isError).toBe(true);
     expect(r.content).toMatch(/from/);
@@ -135,9 +191,16 @@ describe('the lookups', () => {
   });
 
   it('keep to the owner’s own outlets and to sensible periods', async () => {
-    expect(await runTool(ctx, 'whats_waiting', { outlet: 'Juhu' })).toEqual({ content: 'No outlet called "Juhu". Your outlets: Saffron & Salt Bandra, Saffron & Salt Koregaon Park.', isError: true });
-    expect((await runTool(ctx, 'business_summary', { from: '2024-01-01', to: '2026-10-29' })).content).toMatch(/longer than 731 days/);
-    expect((await runTool(ctx, 'find_transactions', { from: '2026-10-29', to: '2026-10-01' })).content).toMatch(/starts .* after it ends/);
+    expect(await runTool(ctx, 'whats_waiting', { outlet: 'Juhu' })).toEqual({
+      content: 'No outlet called "Juhu". Your outlets: Saffron & Salt Bandra, Saffron & Salt Koregaon Park.',
+      isError: true,
+    });
+    expect((await runTool(ctx, 'business_summary', { from: '2024-01-01', to: '2026-10-29' })).content).toMatch(
+      /longer than 731 days/,
+    );
+    expect((await runTool(ctx, 'find_transactions', { from: '2026-10-29', to: '2026-10-01' })).content).toMatch(
+      /starts .* after it ends/,
+    );
     expect((await runTool(ctx, 'day_at_outlet', { date: '2026-11-02' })).content).toMatch(/hasn't happened yet/);
   });
 });

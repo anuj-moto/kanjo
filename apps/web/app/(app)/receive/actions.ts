@@ -4,8 +4,15 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { canReceive, getViewer } from '@/server/session';
 import {
-  type PhotoResult, type ReceiveResult, type RevealResult, type SubmitInput, type Who,
-  addPhoto, reveal, startReads, submit,
+  type PhotoResult,
+  type ReceiveResult,
+  type RevealResult,
+  type SubmitInput,
+  type Who,
+  addPhoto,
+  reveal,
+  startReads,
+  submit,
 } from '@/server/receive';
 
 async function receiver(): Promise<{ who: Who } | { error: string }> {
@@ -22,7 +29,8 @@ export async function addBillPhoto(fd: FormData): Promise<PhotoResult> {
   const file = fd.get('photo');
   const kind = fd.get('kind');
   const key = String(fd.get('docKey') ?? '');
-  if (!(file instanceof File) || file.size === 0) return { ok: false, message: 'The photo didn’t come through. Take it again.' };
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, message: 'The photo didn’t come through. Take it again.' };
   if (kind !== 'bill_photo' && kind !== 'goods_photo') return { ok: false, message: 'Unknown photo.' };
   if (!/^[0-9a-f-]{36}$/.test(key)) return { ok: false, message: 'Start the bill again.' };
   const res = await addPhoto(r.who, key, kind, file);

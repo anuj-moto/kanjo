@@ -100,15 +100,15 @@ broadcast pings**, polling every 15 s as a fallback.
 
 ### A2. Market settings, per business
 
-| Setting | Default | Used by |
-|---|---|---|
+| Setting                        | Default                                   | Used by                                                            |
+| ------------------------------ | ----------------------------------------- | ------------------------------------------------------------------ |
 | Currency (ISO code) and locale | the previous client's currency and locale | every amount shown, typed and exported; messages from the database |
-| Time zone (IANA) | the old city's time zone | business day, clocks, the morning job |
-| Business-day cutoff | 06:00 | which day an entry belongs to |
-| Day lock time | 11:00 next day | when a day stops taking entries |
-| Phone country | the old country code | reading typed phone numbers |
-| VAT rate | 7.5% | table bills |
-| Service charge | 0% (off) | table bills |
+| Time zone (IANA)               | the old city's time zone                  | business day, clocks, the morning job                              |
+| Business-day cutoff            | 06:00                                     | which day an entry belongs to                                      |
+| Day lock time                  | 11:00 next day                            | when a day stops taking entries                                    |
+| Phone country                  | the old country code                      | reading typed phone numbers                                        |
+| VAT rate                       | 7.5%                                      | table bills                                                        |
+| Service charge                 | 0% (off)                                  | table bills                                                        |
 
 - Amounts stay in minor units in the database (the `_kobo` columns keep their names; renaming 951 places is churn
   with no value). Showing and reading money goes through one currency-aware formatter and parser; the rule that "12.5"
@@ -224,16 +224,16 @@ broadcast pings**, polling every 15 s as a fallback.
 
 ## Roles
 
-| Role / duty | Finance (today) | Operations (new) |
-|---|---|---|
-| Owner | everything in their business | everything; menu, tables, settings |
-| Manager (GM) | as today | menu, tables, discounts, reopen a bill, service and kitchen views |
-| Accountant | as today | sees bills and sales; no floor actions |
-| Staff: receiving / ordering | as today | none |
-| Staff: kitchen (new duty) | none | kitchen screen |
-| Staff: service (new duty) | none | floor view, confirm, serve, bill, payment |
-| Guest (no account) | none | menu, own table visit, ask for the bill |
-| Platform admin | none in any business | the console |
+| Role / duty                 | Finance (today)              | Operations (new)                                                  |
+| --------------------------- | ---------------------------- | ----------------------------------------------------------------- |
+| Owner                       | everything in their business | everything; menu, tables, settings                                |
+| Manager (GM)                | as today                     | menu, tables, discounts, reopen a bill, service and kitchen views |
+| Accountant                  | as today                     | sees bills and sales; no floor actions                            |
+| Staff: receiving / ordering | as today                     | none                                                              |
+| Staff: kitchen (new duty)   | none                         | kitchen screen                                                    |
+| Staff: service (new duty)   | none                         | floor view, confirm, serve, bill, payment                         |
+| Guest (no account)          | none                         | menu, own table visit, ask for the bill                           |
+| Platform admin              | none in any business         | the console                                                       |
 
 ## Constraints
 

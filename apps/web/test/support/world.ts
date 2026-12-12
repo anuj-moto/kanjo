@@ -12,7 +12,13 @@ export type RoleKey = 'owner' | 'accountant' | 'gm' | 'receiver' | 'chef';
 /** The floor's team, only in a world whose outlet runs tables: their duties exist only at a floor outlet. */
 export type FloorRoleKey = 'waiter' | 'cook';
 export type SalesSource = 'pos_report' | 'tables';
-export interface Person { id: string; name: string; phone: string; pin: string; role: RoleKey | FloorRoleKey }
+export interface Person {
+  id: string;
+  name: string;
+  phone: string;
+  pin: string;
+  role: RoleKey | FloorRoleKey;
+}
 export interface World {
   outlet: string;
   business: string;
@@ -36,7 +42,10 @@ const issued = new Set<string>();
 function phone(): string {
   for (;;) {
     const n = `+91${6 + Math.floor(Math.random() * 4)}${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-    if (!issued.has(n) && !n.startsWith('+9198000000')) { issued.add(n); return n; }
+    if (!issued.has(n) && !n.startsWith('+9198000000')) {
+      issued.add(n);
+      return n;
+    }
   }
 }
 
@@ -73,16 +82,25 @@ export function world(label: string, options: { salesSource?: SalesSource; witho
   const business = randomUUID();
   const tag = outlet.slice(0, 6);
   const name = `${label} ${tag}`;
-  const people = Object.fromEntries(team.map((t) => [t.key, { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: t.key }])) as Record<RoleKey | FloorRoleKey, Person>;
+  const people = Object.fromEntries(
+    team.map((t) => [t.key, { id: randomUUID(), name: t.name, phone: phone(), pin: makePin(), role: t.key }]),
+  ) as Record<RoleKey | FloorRoleKey, Person>;
   const suppliers = { veg: randomUUID(), fish: randomUUID(), drinks: randomUUID() };
-  const supplierNames = { veg: `Fresh Farm Vegetables ${tag}`, fish: `Konkan Coast Seafood ${tag}`, drinks: `City Beverages ${tag}` };
+  const supplierNames = {
+    veg: `Fresh Farm Vegetables ${tag}`,
+    fish: `Konkan Coast Seafood ${tag}`,
+    drinks: `City Beverages ${tag}`,
+  };
   psql(`
     insert into public.businesses (id, name, pos_email_enabled) values (${q(business)}, ${q(name)}, true);
     insert into public.outlets (id, name, business_id, sales_source) values (${q(outlet)}, ${q(name)}, ${q(business)}, ${q(salesSource)});
     insert into public.people (id, display_name, phone, pin_hash, pin_set_at) values
       ${team.map((t) => `(${q(people[t.key].id)}, ${q(t.name)}, ${q(people[t.key].phone)}, extensions.crypt(${q(people[t.key].pin)}, extensions.gen_salt('bf', 4)), now())`).join(',\n      ')};
     insert into public.memberships (person_id, outlet_id, role, duties, active_from) values
-      ${team.filter((t) => !(options.withoutGm && t.key === 'gm')).map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`).join(',\n      ')};
+      ${team
+        .filter((t) => !(options.withoutGm && t.key === 'gm'))
+        .map((t) => `(${q(people[t.key].id)}, ${q(outlet)}, ${q(t.role)}, ${q(t.duties)}, current_date - 30)`)
+        .join(',\n      ')};
     insert into public.suppliers (id, outlet_id, name, phone, contact_name, supplies, payment_terms_days) values
       (${q(suppliers.veg)}, ${q(outlet)}, ${q(supplierNames.veg)}, '+919820012301', 'Ramesh', 'Vegetables', 7),
       (${q(suppliers.fish)}, ${q(outlet)}, ${q(supplierNames.fish)}, '+919820012302', 'Sandeep', 'Fish and seafood', 14),

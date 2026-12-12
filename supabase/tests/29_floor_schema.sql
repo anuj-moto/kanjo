@@ -100,7 +100,7 @@ select pg_temp.is('and the floor settings say which business each belongs to',
 select pg_temp.is('the known duties include the floor''s', array_to_string(public.known_duties(), ','), 'receiving,ordering,kitchen,service');
 select pg_temp.is('so the waiter serves and the cook cooks',
   (select string_agg(array_to_string(duties, '+'), ',' order by duties) from public.memberships
-    where outlet_id = pg_temp.id('a_floor') and person_id in (pg_temp.id('a_waiter'), pg_temp.id('a_cook'))), 'kitchen,service');
+    where outlet_id = pg_temp.id('a_floor') and person_id in (pg_temp.id('a_waiter'), pg_temp.id('a_cook'))), 'kitchen+ordering+receiving,ordering+receiving+service');
 select pg_temp.refused($q$select public.add_person(pg_temp.id('a_floor'), pg_temp.id('a_owner'), 'Kiran Rao', 'staff', '{cooking}', null, null)$q$,
   'unknown duty', 'a duty nobody knows is still refused');
 

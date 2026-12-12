@@ -54,7 +54,9 @@ async function staffPhone(browser: Browser, baseURL: string | undefined, person:
   await signIn(context, person);
   const page = await context.newPage();
   const problems: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text());
+  });
   page.on('pageerror', (e) => problems.push(e.message));
   return { context, page, problems };
 }
@@ -62,7 +64,11 @@ async function staffPhone(browser: Browser, baseURL: string | undefined, person:
 /** One dish row on the guest's orders: its count, name and progress word ("1 × Paneer butter masala … Ready"). */
 const guestRow = (guest: Page, dish: string): Locator => guest.locator('#orders li li').filter({ hasText: dish });
 
-test('a table’s night: the guest orders, the waiter and the cook carry it, and the bill is paid in two parts with a tip', async ({ page: guest, browser, baseURL }) => {
+test('a table’s night: the guest orders, the waiter and the cook carry it, and the bill is paid in two parts with a tip', async ({
+  page: guest,
+  browser,
+  baseURL,
+}) => {
   test.setTimeout(isLive() ? 180_000 : 120_000);
   const token = menu.tables[TABLE]!.token;
   const waiter = await staffPhone(browser, baseURL, w.people.waiter);
@@ -80,7 +86,9 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await cook.page.goto('/station');
     // A floor outlet comes with Kitchen and Bar; the first is shown.
     await expect(cook.page.getByRole('heading', { level: 1, name: 'Kitchen' })).toBeVisible();
-    await expect(cook.page.getByRole('tablist', { name: 'Stations' }).getByRole('tab', { name: 'Kitchen' })).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      cook.page.getByRole('tablist', { name: 'Stations' }).getByRole('tab', { name: 'Kitchen' }),
+    ).toHaveAttribute('aria-selected', 'true');
     await cook.page.getByRole('heading', { level: 1, name: 'Kitchen' }).click();
 
     if (isLive()) {
@@ -138,18 +146,24 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await expect(billSoFar).toContainText('₹588');
 
     // ---------------------------------------------------------------- the cook starts it and marks it ready
-    const freshTicket = cook.page.getByRole('region', { name: 'New', exact: true }).getByRole('article', { name: TABLE_NAME });
+    const freshTicket = cook.page
+      .getByRole('region', { name: 'New', exact: true })
+      .getByRole('article', { name: TABLE_NAME });
     await expect(freshTicket).toBeVisible(across());
     await expect(freshTicket).toContainText('Paneer butter masala');
     await expect(freshTicket).not.toContainText('Fresh lime soda'); // no station prepares it
     await freshTicket.getByRole('button', { name: 'Start' }).click();
-    const cooking = cook.page.getByRole('region', { name: 'Preparing', exact: true }).getByRole('article', { name: TABLE_NAME });
+    const cooking = cook.page
+      .getByRole('region', { name: 'Preparing', exact: true })
+      .getByRole('article', { name: TABLE_NAME });
     await expect(cooking).toContainText('Paneer butter masala');
     await expect(guestRow(guest, 'Paneer butter masala')).toContainText('Preparing', across());
     // The soda waits to be taken out, so the floor shows the table as Ready (the most urgent of its states).
     await expect(waiter.page.getByRole('link', { name: `${TABLE_NAME}: Ready` })).toBeVisible(across());
     await cooking.getByRole('button', { name: 'Ready' }).click();
-    await expect(cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME })).toContainText('Paneer butter masala');
+    await expect(
+      cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME }),
+    ).toContainText('Paneer butter masala');
     await expect(guestRow(guest, 'Paneer butter masala')).toContainText('Ready', across());
 
     // ---------------------------------------------------------------- the waiter serves
@@ -162,7 +176,9 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await expect(waiter.page.getByRole('link', { name: `${TABLE_NAME}: Served` })).toBeVisible();
     await expect(guestRow(guest, 'Paneer butter masala')).toContainText('Served', across());
     await expect(guestRow(guest, 'Fresh lime soda')).toContainText('Served');
-    await expect(cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME })).toHaveCount(0, across());
+    await expect(
+      cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME }),
+    ).toHaveCount(0, across());
 
     // ---------------------------------------------------------------- the guest orders more
     await guest.getByRole('button', { name: 'Add Butter naan' }).click();
@@ -182,12 +198,21 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await expect(newOrder).toHaveCount(0);
     await expect(covers).toHaveCount(0);
 
-    const naanTicket = cook.page.getByRole('region', { name: 'New', exact: true }).getByRole('article', { name: TABLE_NAME }).filter({ hasText: 'Butter naan' });
+    const naanTicket = cook.page
+      .getByRole('region', { name: 'New', exact: true })
+      .getByRole('article', { name: TABLE_NAME })
+      .filter({ hasText: 'Butter naan' });
     await expect(naanTicket).toBeVisible(across());
     await naanTicket.getByRole('button', { name: 'Start' }).click();
-    await cook.page.getByRole('region', { name: 'Preparing', exact: true }).getByRole('article', { name: TABLE_NAME }).filter({ hasText: 'Butter naan' })
-      .getByRole('button', { name: 'Ready' }).click();
-    await expect(cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME })).toContainText('Butter naan');
+    await cook.page
+      .getByRole('region', { name: 'Preparing', exact: true })
+      .getByRole('article', { name: TABLE_NAME })
+      .filter({ hasText: 'Butter naan' })
+      .getByRole('button', { name: 'Ready' })
+      .click();
+    await expect(
+      cook.page.getByRole('region', { name: 'Ready', exact: true }).getByRole('article', { name: TABLE_NAME }),
+    ).toContainText('Butter naan');
 
     await expect(ready).toContainText('Butter naan', across());
     await ready.getByRole('button', { name: 'Mark served' }).click();
@@ -242,14 +267,19 @@ test('a table’s night: the guest orders, the waiter and the cook carry it, and
     await expect(pay.getByText('Left to pay')).toContainText('₹314');
     await pay.getByRole('button', { name: 'Split' }).click();
     await expect(pay.locator('#pay-1-amount')).toHaveValue('314'); // what was left
-    await pay.getByRole('radiogroup', { name: 'Part 2: how it\'s paid' }).getByRole('radio', { name: 'UPI or transfer' }).click();
+    await pay
+      .getByRole('radiogroup', { name: "Part 2: how it's paid" })
+      .getByRole('radio', { name: 'UPI or transfer' })
+      .click();
     await expect(pay.locator('#pay-1-given')).toHaveCount(0); // cash given is only for cash
     await expect(pay.getByText('Adds up to the total')).toBeVisible();
     await expect(pay.getByText('Tips on top:')).toContainText('₹20');
     await pay.getByRole('button', { name: 'Confirm ₹714' }).click();
 
     await expect(waiter.page.getByRole('heading', { name: 'Paid: ₹714' })).toBeVisible();
-    await expect(waiter.page.getByText(new RegExp(`^Bill number [A-Z0-9]{1,3}/[0-9-]+/000001\\. ${TABLE_NAME} is free\\.$`))).toBeVisible();
+    await expect(
+      waiter.page.getByText(new RegExp(`^Bill number [A-Z0-9]{1,3}/[0-9-]+/000001\\. ${TABLE_NAME} is free\\.$`)),
+    ).toBeVisible();
     await expect(waiter.page.getByRole('status').filter({ hasText: 'Change to give back' })).toContainText('₹80');
     await waiter.page.getByRole('button', { name: 'Done' }).click();
     await expect(waiter.page.getByText('Paid', { exact: true }).first()).toBeVisible();
@@ -298,7 +328,10 @@ test('an unknown table code shows the not-found page, and its feed answers 404',
   }
 });
 
-test('the floor’s back office opens: the owner’s Menu, Tables and the QR sheet (a code per table), the accountant’s Table bills', async ({ browser, baseURL }) => {
+test('the floor’s back office opens: the owner’s Menu, Tables and the QR sheet (a code per table), the accountant’s Table bills', async ({
+  browser,
+  baseURL,
+}) => {
   const owner = await staffPhone(browser, baseURL, w.people.owner);
   const accountant = await staffPhone(browser, baseURL, w.people.accountant);
   try {
@@ -321,7 +354,8 @@ test('the floor’s back office opens: the owner’s Menu, Tables and the QR she
     await accountant.page.goto('/table-bills');
     await expect(accountant.page.getByRole('heading', { level: 1, name: 'Table bills' })).toBeVisible();
 
-    for (const phone of [owner, accountant]) expect(phone.problems, 'console errors or uncaught exceptions').toEqual([]);
+    for (const phone of [owner, accountant])
+      expect(phone.problems, 'console errors or uncaught exceptions').toEqual([]);
     await fitsTheScreen(accountant.page);
   } finally {
     await owner.context.close();
@@ -331,7 +365,8 @@ test('the floor’s back office opens: the owner’s Menu, Tables and the QR she
 
 /** docker stop/start, only ever on the Kanjō test stack's own containers. */
 function docker(action: 'stop' | 'start', container: string) {
-  if (!/^supabase_[a-z_]+_kanjo-test$/.test(container)) throw new Error(`Refusing to ${action} ${container}: only the Kanjō test stack's containers`);
+  if (!/^supabase_[a-z_]+_kanjo-test$/.test(container))
+    throw new Error(`Refusing to ${action} ${container}: only the Kanjō test stack's containers`);
   execFileSync('docker', [action, container], { stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
@@ -339,8 +374,14 @@ test.describe('with the database out of reach', () => {
   // Last in the file, alone (the live run has one worker): it takes the test stack's gateway away for everyone.
   test.describe.configure({ mode: 'serial' });
 
-  test('the guest page shows its own plain error screen, and comes back with Try again', async ({ browser, baseURL }) => {
-    test.skip(!isLive(), 'Only in the live run (npm run test:e2e:live): it stops the test stack’s gateway, so nothing may run beside it.');
+  test('the guest page shows its own plain error screen, and comes back with Try again', async ({
+    browser,
+    baseURL,
+  }) => {
+    test.skip(
+      !isLive(),
+      'Only in the live run (npm run test:e2e:live): it stops the test stack’s gateway, so nothing may run beside it.',
+    );
     test.setTimeout(150_000);
     const token = menu.tables[SPARE]!.token;
     // A browser of its own: the failures on the way are expected, and logged as console errors.

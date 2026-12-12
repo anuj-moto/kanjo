@@ -2,7 +2,9 @@ import type { GlobalSetupContext } from 'vitest/node';
 import { TEST_SECRETS, freshStack, stackEnv, waitForApi } from './stack';
 
 declare module 'vitest' {
-  export interface ProvidedContext { kanjoEnv: Record<string, string> }
+  export interface ProvidedContext {
+    kanjoEnv: Record<string, string>;
+  }
 }
 
 /** Once per run: a freshly reset test stack, and its keys handed to every test file. */

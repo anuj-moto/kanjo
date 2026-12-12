@@ -9,19 +9,52 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; message: string }
 export const no = (message: string): { ok: false; message: string } => ({ ok: false, message });
 
 /** Typed text with the spaces tidied: trimmed, runs of spaces and line breaks made one space. */
-export const tidy = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ');
+export const tidy = (v: unknown) =>
+  String(v ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
 
 /** India's states and union territories with their GST state codes (a GSTIN's first two digits), A to Z. */
-export const STATES: readonly { code: string; name: string }[] = ([
-  ['35', 'Andaman and Nicobar Islands'], ['37', 'Andhra Pradesh'], ['12', 'Arunachal Pradesh'], ['18', 'Assam'],
-  ['10', 'Bihar'], ['04', 'Chandigarh'], ['22', 'Chhattisgarh'], ['26', 'Dadra and Nagar Haveli and Daman and Diu'],
-  ['07', 'Delhi'], ['30', 'Goa'], ['24', 'Gujarat'], ['06', 'Haryana'], ['02', 'Himachal Pradesh'],
-  ['01', 'Jammu and Kashmir'], ['20', 'Jharkhand'], ['29', 'Karnataka'], ['32', 'Kerala'], ['38', 'Ladakh'],
-  ['31', 'Lakshadweep'], ['23', 'Madhya Pradesh'], ['27', 'Maharashtra'], ['14', 'Manipur'], ['17', 'Meghalaya'],
-  ['15', 'Mizoram'], ['13', 'Nagaland'], ['21', 'Odisha'], ['34', 'Puducherry'], ['03', 'Punjab'], ['08', 'Rajasthan'],
-  ['11', 'Sikkim'], ['33', 'Tamil Nadu'], ['36', 'Telangana'], ['16', 'Tripura'], ['09', 'Uttar Pradesh'],
-  ['05', 'Uttarakhand'], ['19', 'West Bengal'],
-] as const).map(([code, name]) => ({ code, name }));
+export const STATES: readonly { code: string; name: string }[] = (
+  [
+    ['35', 'Andaman and Nicobar Islands'],
+    ['37', 'Andhra Pradesh'],
+    ['12', 'Arunachal Pradesh'],
+    ['18', 'Assam'],
+    ['10', 'Bihar'],
+    ['04', 'Chandigarh'],
+    ['22', 'Chhattisgarh'],
+    ['26', 'Dadra and Nagar Haveli and Daman and Diu'],
+    ['07', 'Delhi'],
+    ['30', 'Goa'],
+    ['24', 'Gujarat'],
+    ['06', 'Haryana'],
+    ['02', 'Himachal Pradesh'],
+    ['01', 'Jammu and Kashmir'],
+    ['20', 'Jharkhand'],
+    ['29', 'Karnataka'],
+    ['32', 'Kerala'],
+    ['38', 'Ladakh'],
+    ['31', 'Lakshadweep'],
+    ['23', 'Madhya Pradesh'],
+    ['27', 'Maharashtra'],
+    ['14', 'Manipur'],
+    ['17', 'Meghalaya'],
+    ['15', 'Mizoram'],
+    ['13', 'Nagaland'],
+    ['21', 'Odisha'],
+    ['34', 'Puducherry'],
+    ['03', 'Punjab'],
+    ['08', 'Rajasthan'],
+    ['11', 'Sikkim'],
+    ['33', 'Tamil Nadu'],
+    ['36', 'Telangana'],
+    ['16', 'Tripura'],
+    ['09', 'Uttar Pradesh'],
+    ['05', 'Uttarakhand'],
+    ['19', 'West Bengal'],
+  ] as const
+).map(([code, name]) => ({ code, name }));
 
 /** GST on restaurant service: 5% for most restaurants; 18% in a hotel that charges more than ₹7,500 a night for a room. */
 export const GST_RATES = [
@@ -49,9 +82,12 @@ export function gstinProblem(gstin: string, state: string | null): string | null
   if (!gstin) return null;
   if (!GSTIN.test(gstin)) return `A GSTIN is 15 letters and digits, like ${SAMPLE_GSTIN}.`;
   const registered = STATES.find((s) => s.code === gstin.slice(0, 2));
-  if (!registered) return `A GSTIN starts with its state’s code, and ${gstin.slice(0, 2)} isn’t one. Check the first two digits.`;
-  if (gstinCheckCharacter(gstin) !== gstin[14]) return 'That GSTIN doesn’t add up. Check each character against the registration.';
-  if (state && registered.name !== state) return `That GSTIN is registered in ${registered.name}, not ${state}. Check the GSTIN or the state.`;
+  if (!registered)
+    return `A GSTIN starts with its state’s code, and ${gstin.slice(0, 2)} isn’t one. Check the first two digits.`;
+  if (gstinCheckCharacter(gstin) !== gstin[14])
+    return 'That GSTIN doesn’t add up. Check each character against the registration.';
+  if (state && registered.name !== state)
+    return `That GSTIN is registered in ${registered.name}, not ${state}. Check the GSTIN or the state.`;
   return null;
 }
 
@@ -66,8 +102,14 @@ export const REQUIRED_NUMBER = {
 
 /** The settings as the console's form sends them. The new-business form leaves out the last three. */
 export interface SettingsForm {
-  name: string; legalName: string; gstin: string; state: string; gstRate: string;
-  address?: string; serviceCharge?: string; discountLimit?: string;
+  name: string;
+  legalName: string;
+  gstin: string;
+  state: string;
+  gstRate: string;
+  address?: string;
+  serviceCharge?: string;
+  discountLimit?: string;
 }
 
 /**
@@ -76,8 +118,14 @@ export interface SettingsForm {
  * left out, so the business keeps the one it has (create_business: the column's default).
  */
 export interface Settings {
-  name: string; legal_name: string | null; gstin: string | null; state: string; address?: string | null;
-  gst_rate_bp?: number; service_charge_bp?: number; discount_limit_kobo?: number;
+  name: string;
+  legal_name: string | null;
+  gstin: string | null;
+  state: string;
+  address?: string | null;
+  gst_rate_bp?: number;
+  service_charge_bp?: number;
+  discount_limit_kobo?: number;
 }
 
 /** The typed settings, checked and in the database's shape, or the first thing wrong with them. */
@@ -112,7 +160,11 @@ export function readSettings(f: SettingsForm): Checked<Settings> {
   }
   const limit = (f.discountLimit ?? '').trim();
   if (limit) {
-    try { value.discount_limit_kobo = parseRupees(limit); } catch { return no('Give the discount limit in rupees, like 1,000.'); }
+    try {
+      value.discount_limit_kobo = parseRupees(limit);
+    } catch {
+      return no('Give the discount limit in rupees, like 1,000.');
+    }
   }
   return { ok: true, value };
 }
@@ -120,7 +172,9 @@ export function readSettings(f: SettingsForm): Checked<Settings> {
 /** An outlet's name: 2 to 60 characters, as the database asks. */
 export function readOutletName(v: string): Checked<string> {
   const name = tidy(v);
-  return name.length >= 2 && name.length <= 60 ? { ok: true, value: name } : no('Give the outlet a name of 2 to 60 characters.');
+  return name.length >= 2 && name.length <= 60
+    ? { ok: true, value: name }
+    : no('Give the outlet a name of 2 to 60 characters.');
 }
 
 /** The owner's name and phone number (stored as +91…), or what is wrong with them. */

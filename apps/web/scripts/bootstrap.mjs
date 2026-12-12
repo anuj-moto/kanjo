@@ -13,30 +13,54 @@ if (!url || !key) {
   console.error('Set SUPABASE_URL and SUPABASE_SECRET_KEY for the live project first.');
   process.exit(1);
 }
-if (/127\.0\.0\.1|localhost/.test(url)) console.warn('Note: this is a local database. The live one is your *.supabase.co project.\n');
-const headers = { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}), 'Content-Type': 'application/json' };
-const ALREADY = 'A platform admin is already set up, so there is nothing to do here. Sign in at /platform/login; another admin can be added in the database.';
+if (/127\.0\.0\.1|localhost/.test(url))
+  console.warn('Note: this is a local database. The live one is your *.supabase.co project.\n');
+const headers = {
+  apikey: key,
+  ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}),
+  'Content-Type': 'application/json',
+};
+const ALREADY =
+  'A platform admin is already set up, so there is nothing to do here. Sign in at /platform/login; another admin can be added in the database.';
 
 // Before asking anything: is there an admin already? (If this can't be read, the database still refuses at the end.)
 try {
   const res = await fetch(`${url}/rest/v1/platform_admins?select=person_id&limit=1`, { headers });
-  if (res.ok && (await res.json()).length > 0) { console.log(ALREADY); process.exit(0); }
-} catch { /* asked again by the database below */ }
+  if (res.ok && (await res.json()).length > 0) {
+    console.log(ALREADY);
+    process.exit(0);
+  }
+} catch {
+  /* asked again by the database below */
+}
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
 const ask = (q) => new Promise((resolve) => rl.question(q, (a) => resolve(a.trim())));
 // Typed but not shown: the PIN never appears on screen or in the terminal's history.
-const askHidden = (q) => new Promise((resolve) => {
-  const write = rl._writeToOutput;
-  rl._writeToOutput = (s) => { if (s.startsWith(q)) write.call(rl, q); };
-  rl.question(q, (a) => { rl._writeToOutput = write; process.stdout.write('\n'); resolve(a.trim()); });
-});
-const stop = (message) => { console.error(`${message} Nothing was created.`); rl.close(); process.exit(1); };
+const askHidden = (q) =>
+  new Promise((resolve) => {
+    const write = rl._writeToOutput;
+    rl._writeToOutput = (s) => {
+      if (s.startsWith(q)) write.call(rl, q);
+    };
+    rl.question(q, (a) => {
+      rl._writeToOutput = write;
+      process.stdout.write('\n');
+      resolve(a.trim());
+    });
+  });
+const stop = (message) => {
+  console.error(`${message} Nothing was created.`);
+  rl.close();
+  process.exit(1);
+};
 
 // The same rule the app uses (core normalizePhone): a leading + or 00 carries its own code; otherwise the country
 // code goes in front and the national trunk 0 is dropped.
 const phoneOf = (typed, dial) => {
-  const raw = typed.trim(), digits = raw.replace(/\D/g, ''), code = dial.replace(/\D/g, '');
+  const raw = typed.trim(),
+    digits = raw.replace(/\D/g, ''),
+    code = dial.replace(/\D/g, '');
   if (!raw) return null;
   let e164;
   if (raw.startsWith('+')) e164 = `+${digits}`;
@@ -57,7 +81,8 @@ const pinProblem = (pin) => {
   if (pin.length !== 6) return 'A PIN is 6 digits.';
   if (/^(\d)\1+$/.test(pin)) return 'Pick a PIN that isn’t one digit repeated.';
   const steps = [...pin].slice(1).map((d, i) => Number(d) - Number(pin[i]));
-  if (steps.every((s) => s === 1) || steps.every((s) => s === -1)) return 'Pick a PIN that isn’t a straight run like 123456.';
+  if (steps.every((s) => s === 1) || steps.every((s) => s === -1))
+    return 'Pick a PIN that isn’t a straight run like 123456.';
   if (/^(\d\d)\1\1$/.test(pin) || /^(\d{3})\1$/.test(pin)) return 'Pick a PIN that isn’t a short pattern repeated.';
   return null;
 };
@@ -76,17 +101,31 @@ const again = await askHidden('The same PIN again: ');
 if (pin !== again) stop('The two PINs aren’t the same.');
 const ok = await ask(`\nMake ${name} (${pretty(phone)}) the first platform admin? Type yes: `);
 rl.close();
-if (ok.toLowerCase() !== 'yes') { console.log('Nothing was created.'); process.exit(0); }
+if (ok.toLowerCase() !== 'yes') {
+  console.log('Nothing was created.');
+  process.exit(0);
+}
 
 const res = await fetch(`${url}/rest/v1/rpc/bootstrap_platform_admin`, {
-  method: 'POST', headers, body: JSON.stringify({ p_name: name, p_phone: phone, p_pin: pin }),
+  method: 'POST',
+  headers,
+  body: JSON.stringify({ p_name: name, p_phone: phone, p_pin: pin }),
 });
 const text = await res.text();
 if (!res.ok) {
   let msg = text;
-  try { msg = JSON.parse(text).message ?? text; } catch { /* plain text */ }
-  if (/admin/i.test(msg) && /already|exists/i.test(msg)) { console.log(ALREADY); process.exit(0); }
+  try {
+    msg = JSON.parse(text).message ?? text;
+  } catch {
+    /* plain text */
+  }
+  if (/admin/i.test(msg) && /already|exists/i.test(msg)) {
+    console.log(ALREADY);
+    process.exit(0);
+  }
   console.error(`Not created: ${msg}`);
   process.exit(1);
 }
-console.log(`\nDone. ${name} can sign in at /platform/login with ${pretty(phone)} and the PIN just typed, then set up the first business.`);
+console.log(
+  `\nDone. ${name} can sign in at /platform/login with ${pretty(phone)} and the PIN just typed, then set up the first business.`,
+);

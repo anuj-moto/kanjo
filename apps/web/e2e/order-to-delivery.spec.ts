@@ -6,10 +6,25 @@ import { serviceSelect } from '../test/support/rest';
 // approves it and marks it sent; the receiver then sees the delivery coming today.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E ordering'); });
+test.beforeAll(() => {
+  w = world('E2E ordering');
+});
 
-test("the chef's message becomes an order, the GM approves and sends it, and the receiver expects it", async ({ page, context }) => {
-  await scriptClaude('order', { groups: [{ supplier_name: w.supplierNames.veg, items: [{ item: 'Tomatoes', qty: '20', status: 'read' }, { item: 'Onions', qty: '5', status: 'read' }] }] });
+test("the chef's message becomes an order, the GM approves and sends it, and the receiver expects it", async ({
+  page,
+  context,
+}) => {
+  await scriptClaude('order', {
+    groups: [
+      {
+        supplier_name: w.supplierNames.veg,
+        items: [
+          { item: 'Tomatoes', qty: '20', status: 'read' },
+          { item: 'Onions', qty: '5', status: 'read' },
+        ],
+      },
+    ],
+  });
 
   await signIn(context, w.people.chef);
   await page.goto('/order');
@@ -20,7 +35,9 @@ test("the chef's message becomes an order, the GM approves and sends it, and the
   await page.getByRole('button', { name: 'Send to the GM' }).click();
   await expect(page.getByRole('heading', { name: 'Order sent' })).toBeVisible();
 
-  const [order] = await serviceSelect<{ id: number }>(`orders?select=id&outlet_id=eq.${w.outlet}&order=id.desc&limit=1`);
+  const [order] = await serviceSelect<{ id: number }>(
+    `orders?select=id&outlet_id=eq.${w.outlet}&order=id.desc&limit=1`,
+  );
   await signIn(context, w.people.gm);
   await page.goto('/today');
   await expect(page.getByText(/order/i).first()).toBeVisible(); // it waits for the GM on Today

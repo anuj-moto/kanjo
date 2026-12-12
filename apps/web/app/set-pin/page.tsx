@@ -14,7 +14,9 @@ export default async function SetPin() {
   return (
     <AuthShell>
       <h1 className="font-title text-2xl font-semibold text-foreground">Pick your own PIN</h1>
-      <p className="mt-1.5 mb-8 text-muted-foreground">Welcome, {plainName(v.signedIn.display_name)}. The PIN the owner gave you works once; choose one only you know.</p>
+      <p className="mt-1.5 mb-8 text-muted-foreground">
+        Welcome, {plainName(v.signedIn.display_name)}. The PIN the owner gave you works once; choose one only you know.
+      </p>
       <ChoosePinForm askOld={false} />
     </AuthShell>
   );

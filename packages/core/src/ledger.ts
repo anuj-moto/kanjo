@@ -13,13 +13,23 @@ export class Ledger {
   private byKey = new Map<string, number>();
   private unlocks = new Map<string, Date>();
 
-  constructor(private clock: () => Date = () => new Date(), private policy: Policy = DEFAULT_POLICY) {}
+  constructor(
+    private clock: () => Date = () => new Date(),
+    private policy: Policy = DEFAULT_POLICY,
+  ) {}
 
   post(e: Entry): number {
     const existing = this.byKey.get(e.idempotencyKey);
     if (existing !== undefined) return existing; // the same request twice gives the same result
     assertBalanced(e);
-    if (!acceptsEntries(e.businessDate, this.clock(), { unlockedUntil: this.unlocks.get(e.businessDate) ?? null }, this.policy)) {
+    if (
+      !acceptsEntries(
+        e.businessDate,
+        this.clock(),
+        { unlockedUntil: this.unlocks.get(e.businessDate) ?? null },
+        this.policy,
+      )
+    ) {
       throw new Error(`Business day ${e.businessDate} is locked; post to today and link it`);
     }
     for (const l of e.lines) {
@@ -34,24 +44,38 @@ export class Ledger {
     return id;
   }
 
-  unlock(businessDate: string, until: Date) { this.unlocks.set(businessDate, until); }
+  unlock(businessDate: string, until: Date) {
+    this.unlocks.set(businessDate, until);
+  }
 
   /** Debit-positive balance of an account. */
   balance(account: AccountCode): Kobo {
-    return sum(this.entries.flatMap((e) => e.lines.filter((l) => l.account === account).map((l) => kobo(l.debit - l.credit))));
+    return sum(
+      this.entries.flatMap((e) => e.lines.filter((l) => l.account === account).map((l) => kobo(l.debit - l.credit))),
+    );
   }
 
   /** What the business owes one supplier (credit-positive on accounts payable). */
   supplierBalance(supplierId: string): Kobo {
-    return sum(this.entries.flatMap((e) => e.lines.filter((l) => l.account === '2000' && l.supplierId === supplierId).map((l) => kobo(l.credit - l.debit))));
+    return sum(
+      this.entries.flatMap((e) =>
+        e.lines.filter((l) => l.account === '2000' && l.supplierId === supplierId).map((l) => kobo(l.credit - l.debit)),
+      ),
+    );
   }
 
   supplierIds(): string[] {
-    return [...new Set(this.entries.flatMap((e) => e.lines.filter((l) => l.account === '2000').map((l) => l.supplierId!)))];
+    return [
+      ...new Set(this.entries.flatMap((e) => e.lines.filter((l) => l.account === '2000').map((l) => l.supplierId!))),
+    ];
   }
 
-  payablesControl(): Kobo { return kobo(-this.balance('2000')); }
-  supplierLedgersTotal(): Kobo { return sum(this.supplierIds().map((s) => this.supplierBalance(s))); }
+  payablesControl(): Kobo {
+    return kobo(-this.balance('2000'));
+  }
+  supplierLedgersTotal(): Kobo {
+    return sum(this.supplierIds().map((s) => this.supplierBalance(s)));
+  }
 
   totals(): { debits: Kobo; credits: Kobo } {
     const lines = this.entries.flatMap((e) => e.lines);

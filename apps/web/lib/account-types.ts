@@ -4,10 +4,20 @@
 export const ACCOUNT_TYPES = ['owner', 'gm', 'accountant', 'staff'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
-export const ACCOUNT_LABEL: Record<AccountType, string> = { owner: 'Owner', gm: 'Manager', accountant: 'Accountant', staff: 'Staff' };
+export const ACCOUNT_LABEL: Record<AccountType, string> = {
+  owner: 'Owner',
+  gm: 'Manager',
+  accountant: 'Accountant',
+  staff: 'Staff',
+};
 
 /** Where each type's day starts: the same screens the app's own landing sends each role to. */
-export const ACCOUNT_HOME: Record<AccountType, string> = { owner: '/today', gm: '/today', accountant: '/ledgers', staff: '/home' };
+export const ACCOUNT_HOME: Record<AccountType, string> = {
+  owner: '/today',
+  gm: '/today',
+  accountant: '/ledgers',
+  staff: '/home',
+};
 
 /**
  * Where a staff member's day starts, from their duties at the outlet and the outlet's sales source. At an outlet that
@@ -20,4 +30,5 @@ export function staffHome(duties: readonly string[], salesSource: string | null 
   return ACCOUNT_HOME.staff;
 }
 
-export const isAccountType = (v: unknown): v is AccountType => typeof v === 'string' && (ACCOUNT_TYPES as readonly string[]).includes(v);
+export const isAccountType = (v: unknown): v is AccountType =>
+  typeof v === 'string' && (ACCOUNT_TYPES as readonly string[]).includes(v);

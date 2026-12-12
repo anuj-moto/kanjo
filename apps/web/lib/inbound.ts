@@ -4,7 +4,11 @@ import { safeEqual } from './crypto';
 export function basicAuthOk(header: string | null, user: string, pass: string): boolean {
   if (!header?.startsWith('Basic ')) return false;
   let decoded = '';
-  try { decoded = atob(header.slice(6)); } catch { return false; }
+  try {
+    decoded = atob(header.slice(6));
+  } catch {
+    return false;
+  }
   return safeEqual(decoded, `${user}:${pass}`);
 }
 
@@ -15,4 +19,5 @@ export function senderAllowed(from: string, allowed: readonly string[]): boolean
 }
 
 /** Vercel sends "Bearer <CRON_SECRET>" with every scheduled call. */
-export const bearerOk = (header: string | null, secret: string): boolean => !!header && safeEqual(header, `Bearer ${secret}`);
+export const bearerOk = (header: string | null, secret: string): boolean =>
+  !!header && safeEqual(header, `Bearer ${secret}`);

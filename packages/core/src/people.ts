@@ -40,12 +40,17 @@ export function phoneProblem(e164: string, kind: PhoneKind = 'mobile'): string |
   if (!e164.startsWith('+91')) return null;
   const national = e164.slice(3);
   if (national.length !== 10) return 'An Indian number has 10 digits after +91, like 98765 43210.';
-  if (kind === 'mobile' && !/^[6-9]/.test(national)) return 'An Indian mobile number starts with 6, 7, 8 or 9, like 98765 43210.';
+  if (kind === 'mobile' && !/^[6-9]/.test(national))
+    return 'An Indian mobile number starts with 6, 7, 8 or 9, like 98765 43210.';
   return null;
 }
 
 /** A typed number as it is stored (+919876543210), or what to fix: one rule for every screen that saves a phone. */
-export function readPhone(typed: string, dial = '91', kind: PhoneKind = 'mobile'): { ok: true; phone: string } | { ok: false; message: string } {
+export function readPhone(
+  typed: string,
+  dial = '91',
+  kind: PhoneKind = 'mobile',
+): { ok: true; phone: string } | { ok: false; message: string } {
   const e164 = normalizePhone(typed, dial);
   if (!e164) return { ok: false, message: 'The phone number looks wrong. Check the country code and the number.' };
   const problem = phoneProblem(e164, kind);
@@ -60,7 +65,9 @@ export function prettyPhone(phone: string, dial = '91'): string {
   if (national.startsWith('+')) return e164; // a country code the picker doesn't list
   const code = countryOf(iso).dial;
   if (national.length !== 10) return `+${code} ${national}`;
-  return code === '91' ? `+91 ${national.slice(0, 5)} ${national.slice(5)}` : `+${code} ${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`;
+  return code === '91'
+    ? `+91 ${national.slice(0, 5)} ${national.slice(5)}`
+    : `+${code} ${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`;
 }
 
 export const PIN_LENGTH = 6;
@@ -71,7 +78,8 @@ export function pinProblem(pin: string): string | null {
   if (pin.length !== PIN_LENGTH) return `A PIN is ${PIN_LENGTH} digits.`;
   if (/^(\d)\1+$/.test(pin)) return 'Pick a PIN that isn’t one digit repeated.';
   const steps = [...pin].slice(1).map((d, i) => Number(d) - Number(pin[i]));
-  if (steps.every((s) => s === 1) || steps.every((s) => s === -1)) return 'Pick a PIN that isn’t a straight run like 123456.';
+  if (steps.every((s) => s === 1) || steps.every((s) => s === -1))
+    return 'Pick a PIN that isn’t a straight run like 123456.';
   if (/^(\d\d)\1\1$/.test(pin) || /^(\d{3})\1$/.test(pin)) return 'Pick a PIN that isn’t a short pattern repeated.';
   return null;
 }
