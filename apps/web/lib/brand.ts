@@ -7,10 +7,10 @@ export const PRODUCT_SLUG = PRODUCT_NAME.normalize('NFD').replace(/[\u0300-\u036
 
 /**
  * How an owner reaches us: only the team that runs the product can lift a pause or reset an owner's PIN. The contact
- * (an email or a phone number) comes from NEXT_PUBLIC_KI_SUPPORT_CONTACT, read at build time; without it the line
+ * (an email or a phone number) comes from NEXT_PUBLIC_KANJO_SUPPORT_CONTACT, read at build time; without it the line
  * still names who to contact. No full stop, so it can sit inside a sentence.
  */
-const SUPPORT_CONTACT = process.env.NEXT_PUBLIC_KI_SUPPORT_CONTACT?.trim();
+const SUPPORT_CONTACT = process.env.NEXT_PUBLIC_KANJO_SUPPORT_CONTACT?.trim();
 export const SUPPORT_LINE = `contact ${PRODUCT_NAME} support${SUPPORT_CONTACT ? ` at ${SUPPORT_CONTACT}` : ''}`;
 /** "Owners: contact Kanjō support (at …)." For dead ends where staff ask the owner and the owner asks us. */
 export const OWNERS_SUPPORT = `Owners: ${SUPPORT_LINE}.`;
