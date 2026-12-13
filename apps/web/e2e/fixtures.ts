@@ -6,15 +6,20 @@ import { BASE_URL, FAKE_CLAUDE_PORT } from '../playwright.config';
 // check the page fits the screen.
 
 export const test = base.extend<{ problems: string[] }>({
-  problems: [async ({ page }, use) => {
-    const problems: string[] = [];
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
-    page.on('pageerror', (e) => problems.push(e.message));
-    await use(problems);
-    expect(problems, 'console errors or uncaught exceptions on the page').toEqual([]);
-    // And the screen the journey ended on fits: nothing pushes the page sideways.
-    if (!page.isClosed() && page.url().startsWith('http')) await fitsTheScreen(page);
-  }, { auto: true }],
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      page.on('console', (m) => {
+        if (m.type() === 'error') problems.push(m.text());
+      });
+      page.on('pageerror', (e) => problems.push(e.message));
+      await use(problems);
+      expect(problems, 'console errors or uncaught exceptions on the page').toEqual([]);
+      // And the screen the journey ended on fits: nothing pushes the page sideways.
+      if (!page.isClosed() && page.url().startsWith('http')) await fitsTheScreen(page);
+    },
+    { auto: true },
+  ],
 });
 export { expect };
 
@@ -37,12 +42,16 @@ export async function fitsTheScreen(page: Page) {
 
 /** Queues what the fake Claude says next, for calls of one kind. */
 export async function scriptClaude(kind: 'ask' | 'bill' | 'order' | 'cost', ...replies: unknown[]) {
-  const res = await fetch(`http://127.0.0.1:${FAKE_CLAUDE_PORT}/__script`, { method: 'POST', body: JSON.stringify({ kind, replies }) });
+  const res = await fetch(`http://127.0.0.1:${FAKE_CLAUDE_PORT}/__script`, {
+    method: 'POST',
+    body: JSON.stringify({ kind, replies }),
+  });
   expect(res.status).toBe(204);
 }
 
 /** A sonner toast with this text. */
-export const toast = (page: Page, text: string | RegExp) => page.locator('[data-sonner-toast]').filter({ hasText: text });
+export const toast = (page: Page, text: string | RegExp) =>
+  page.locator('[data-sonner-toast]').filter({ hasText: text });
 
 /** Waits until React has hydrated this element, so a file set on an input reaches its change handler. */
 export async function hydrated(page: Page, selector: string) {

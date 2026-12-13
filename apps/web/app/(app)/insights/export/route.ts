@@ -1,7 +1,14 @@
 import { rangeFor } from '@kanjo/core';
 import { insert } from '@/server/db';
 import { insights, supplierReport, transactions, trialBalanceAt } from '@/server/insights';
-import { summaryXlsx, suppliersXlsx, tablesXlsx, transactionsXlsx, trialXlsx, type ReportMeta } from '@/server/reports/xlsx';
+import {
+  summaryXlsx,
+  suppliersXlsx,
+  tablesXlsx,
+  transactionsXlsx,
+  trialXlsx,
+  type ReportMeta,
+} from '@/server/reports/xlsx';
 import { balanceSheetAt, gstr1For } from '@/server/month-reports';
 import { summaryPdf, suppliersPdf, transactionsPdf, trialPdf } from '@/server/reports/pdf';
 import { getViewer, has, today } from '@/server/session';
@@ -15,7 +22,10 @@ const REPORTS = ['summary', 'transactions', 'suppliers', 'trial', 'bs', 'gstr1']
 /** Reports that come as a spreadsheet only: a return or a statement the accountant works in. */
 const SHEET_ONLY: readonly string[] = ['bs', 'gstr1'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TYPES = { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf' } as const;
+const TYPES = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+} as const;
 
 /**
  * The owner's exports: a report (summary, every transaction, suppliers, trial balance) as Excel or PDF, for a period;
@@ -29,12 +39,23 @@ export async function GET(req: Request) {
   const report = REPORTS.find((r) => r === q.get('report'));
   const format = q.get('format') === 'pdf' ? 'pdf' : q.get('format') === 'xlsx' ? 'xlsx' : null;
   const day = today();
-  const from = q.get('from') ?? '', to = q.get('to') ?? '';
-  if (!report || !format || !DATE.test(from) || !DATE.test(to) || from > to) return new Response('Pick a report, a format and a period whose start comes before its end.', { status: 400 });
-  if (format === 'pdf' && SHEET_ONLY.includes(report)) return new Response('The balance sheet and the GSTR-1 come as Excel.', { status: 400 });
+  const from = q.get('from') ?? '',
+    to = q.get('to') ?? '';
+  if (!report || !format || !DATE.test(from) || !DATE.test(to) || from > to)
+    return new Response('Pick a report, a format and a period whose start comes before its end.', { status: 400 });
+  if (format === 'pdf' && SHEET_ONLY.includes(report))
+    return new Response('The balance sheet and the GSTR-1 come as Excel.', { status: 400 });
   const end = to > day ? day : to;
-  const meta: ReportMeta = { outlet: v.outlet.name, business: v.business?.name, from, to: end, by: plainName(v.signedIn.display_name), at: new Date() };
-  const me = v.person.id, outlet = v.outlet.id;
+  const meta: ReportMeta = {
+    outlet: v.outlet.name,
+    business: v.business?.name,
+    from,
+    to: end,
+    by: plainName(v.signedIn.display_name),
+    at: new Date(),
+  };
+  const me = v.person.id,
+    outlet = v.outlet.id;
 
   let body: Buffer;
   if (report === 'summary') {
@@ -55,8 +76,21 @@ export async function GET(req: Request) {
     body = format === 'xlsx' ? await trialXlsx(meta, tb) : await trialPdf(meta, tb);
   }
 
-  await insert('service', 'audit_log', { actor: v.signedIn.id, action: 'export', detail: { report, format, from, to: end, outlet } }).catch(() => { /* a record, not a gate */ });
-  const name = report === 'trial' ? `${PRODUCT_SLUG}-trial-balance-${end}` : report === 'bs' ? `${PRODUCT_SLUG}-balance-sheet-${end}` : report === 'gstr1' ? `${PRODUCT_SLUG}-gstr-1-${from}-to-${end}-draft` : `${PRODUCT_SLUG}-${report}-${from}-to-${end}`;
+  await insert('service', 'audit_log', {
+    actor: v.signedIn.id,
+    action: 'export',
+    detail: { report, format, from, to: end, outlet },
+  }).catch(() => {
+    /* a record, not a gate */
+  });
+  const name =
+    report === 'trial'
+      ? `${PRODUCT_SLUG}-trial-balance-${end}`
+      : report === 'bs'
+        ? `${PRODUCT_SLUG}-balance-sheet-${end}`
+        : report === 'gstr1'
+          ? `${PRODUCT_SLUG}-gstr-1-${from}-to-${end}-draft`
+          : `${PRODUCT_SLUG}-${report}-${from}-to-${end}`;
   return new Response(new Uint8Array(body), {
     headers: {
       'Content-Type': TYPES[format],

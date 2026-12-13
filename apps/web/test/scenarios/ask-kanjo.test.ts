@@ -20,17 +20,39 @@ beforeAll(async () => {
   other = world('Another business');
   // Waiting on the owner: the GM's own order and a supplier the GM added.
   await as(w.people.gm);
-  await placeOrders({ forDate: today(), requestId: null, note: '', groups: [{ supplierId: w.suppliers.drinks, items: [{ item: 'Soda (crate)', qty: '4' }] }] });
-  await proposeSupplier({ name: `Powai Ice ${w.outlet.slice(0, 4)}`, phone: '', contact: '', supplies: 'Ice', terms: '0' });
+  await placeOrders({
+    forDate: today(),
+    requestId: null,
+    note: '',
+    groups: [{ supplierId: w.suppliers.drinks, items: [{ item: 'Soda (crate)', qty: '4' }] }],
+  });
+  await proposeSupplier({
+    name: `Powai Ice ${w.outlet.slice(0, 4)}`,
+    phone: '',
+    contact: '',
+    supplies: 'Ice',
+    terms: '0',
+  });
 });
 
-const question = (q: string, headers: Record<string, string> = {}) => new Request('http://localhost:3000/ask', {
-  method: 'POST', headers: { 'content-type': 'application/json', host: 'localhost:3000', ...headers }, body: JSON.stringify({ question: q, history: [] }),
-});
+const question = (q: string, headers: Record<string, string> = {}) =>
+  new Request('http://localhost:3000/ask', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', host: 'localhost:3000', ...headers },
+    body: JSON.stringify({ question: q, history: [] }),
+  });
 async function events(res: Response) {
-  return (await res.text()).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { type: string; text?: string; message?: string });
+  return (await res.text())
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { type: string; text?: string; message?: string });
 }
-const answer = (es: { type: string; text?: string }[]) => es.filter((e) => e.type === 'text').map((e) => e.text).join('');
+const answer = (es: { type: string; text?: string }[]) =>
+  es
+    .filter((e) => e.type === 'text')
+    .map((e) => e.text)
+    .join('');
 
 describe('Ask Kanjō', () => {
   it("the owner asks what's waiting: it is looked up in this outlet's books and the answer streams back with what was found", async () => {
@@ -51,7 +73,14 @@ describe('Ask Kanjō', () => {
     // Two rounds with Claude: the question, then the tool's result. Only read-only tools were offered.
     const calls = claude.seen.slice(before);
     expect(calls).toHaveLength(2);
-    expect((calls[0]!.body.tools as { name: string }[]).map((t) => t.name).sort()).toEqual(['business_summary', 'day_at_outlet', 'find_transactions', 'money_owed', 'team_activity', 'whats_waiting']);
+    expect((calls[0]!.body.tools as { name: string }[]).map((t) => t.name).sort()).toEqual([
+      'business_summary',
+      'day_at_outlet',
+      'find_transactions',
+      'money_owed',
+      'team_activity',
+      'whats_waiting',
+    ]);
     // The prompt speaks of India time and names the business and its owner.
     const system = JSON.stringify(calls[0]!.body.system);
     expect(system).toContain('India time (IST)');
@@ -65,7 +94,10 @@ describe('Ask Kanjō', () => {
   });
 
   it('every question is noted in the activity log, with the prompt version it was asked under', async () => {
-    const asked = await select<{ detail: { question: string; prompt: string } }>('service', `audit_log?select=detail&actor=eq.${w.people.owner.id}&action=eq.ask`);
+    const asked = await select<{ detail: { question: string; prompt: string } }>(
+      'service',
+      `audit_log?select=detail&actor=eq.${w.people.owner.id}&action=eq.ask`,
+    );
     expect(asked.find((a) => a.detail.question === 'Anything waiting for me?')?.detail.prompt).toBe('ask-2');
   });
 
@@ -95,7 +127,9 @@ describe('Ask Kanjō', () => {
     await as(w.people.owner);
     const res = await withoutClaude(() => ask(question('Hi')));
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ message: 'Ask Kanjō isn’t switched on yet: the Claude key isn’t set on the server.' });
+    expect(await res.json()).toEqual({
+      message: 'Ask Kanjō isn’t switched on yet: the Claude key isn’t set on the server.',
+    });
   });
 
   it('when Claude is busy, the owner is told to try again rather than given a half answer', async () => {

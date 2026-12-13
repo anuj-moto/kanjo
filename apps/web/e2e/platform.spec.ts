@@ -31,7 +31,10 @@ test.beforeAll(() => {
 
 /** Phone number, then PIN, on a sign-in form; `type` picks the account type on the restaurant app's own sign-in. */
 async function enterPin(page: Page, phone: string, pin: string, type?: string) {
-  await page.evaluate(() => { localStorage.removeItem('kanjo-platform-phone'); localStorage.removeItem('kanjo-last-phone'); });
+  await page.evaluate(() => {
+    localStorage.removeItem('kanjo-platform-phone');
+    localStorage.removeItem('kanjo-last-phone');
+  });
   await page.reload();
   if (type) await page.getByRole('radio', { name: type }).click();
   await page.getByLabel('Phone number').fill(phone);
@@ -46,7 +49,10 @@ test("a restaurant's owner, signed in to the app, is sent to the console's own s
   await expect(page.getByRole('heading', { level: 1, name: 'Platform sign-in' })).toBeVisible();
 });
 
-test('a platform admin signs in, sets up a business and sees the temporary PIN once; the owner signs in with it and must choose their own', async ({ page, context }) => {
+test('a platform admin signs in, sets up a business and sees the temporary PIN once; the owner signs in with it and must choose their own', async ({
+  page,
+  context,
+}) => {
   await context.clearCookies();
   await page.goto('/platform');
   await expect(page).toHaveURL(/\/platform\/login$/);

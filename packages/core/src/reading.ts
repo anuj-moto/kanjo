@@ -7,7 +7,11 @@ import { DEFAULT_POLICY, type Policy } from './policy';
  */
 
 /** The key two spellings of one name share: "Tomatoes (Basket)" and "tomatoes basket". The database's alias_key uses the same rule. */
-export const itemKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const itemKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 /** Quantities are stored as whole thousandths (4.5 kg is 4500), so no float is ever kept. */
 export const toQtyMilli = (qty: number) => Math.round(qty * 1000);
@@ -49,14 +53,31 @@ export function parseBillDate(printed: string, today: string, policy: Policy = D
 export function matchSupplier(printed: string, known: readonly { supplierId: string; name: string }[]): string | null {
   const key = itemKey(printed);
   if (!key) return null;
-  const only = (ids: string[]) => { const u = [...new Set(ids)]; return u.length === 1 ? u[0]! : null; };
+  const only = (ids: string[]) => {
+    const u = [...new Set(ids)];
+    return u.length === 1 ? u[0]! : null;
+  };
   const exact = only(known.filter((k) => itemKey(k.name) === key).map((k) => k.supplierId));
   if (exact) return exact;
-  const within = only(known.filter((k) => { const n = itemKey(k.name); return n.length >= 4 && (key.includes(n) || n.includes(key)); }).map((k) => k.supplierId));
+  const within = only(
+    known
+      .filter((k) => {
+        const n = itemKey(k.name);
+        return n.length >= 4 && (key.includes(n) || n.includes(key));
+      })
+      .map((k) => k.supplierId),
+  );
   if (within || key.length < 4) return within;
   // A short form that skips a word, the way a chef types it: every word written appears in the name ("Bandra veg").
   const words = key.split(' ');
-  return only(known.filter((k) => { const n = itemKey(k.name).split(' '); return words.every((w) => n.includes(w)); }).map((k) => k.supplierId));
+  return only(
+    known
+      .filter((k) => {
+        const n = itemKey(k.name).split(' ');
+        return words.every((w) => n.includes(w));
+      })
+      .map((k) => k.supplierId),
+  );
 }
 
 /** The fields someone changed away from what both readings clearly agreed on. Each is named in the words a GM reads. */

@@ -37,17 +37,27 @@ const CSS = `
 /** Puts the sheet over the whole screen, with Back and Print above it; only the sheet's pages print. */
 export function PrintSheet({ count, children }: { count: number; children: ReactNode }) {
   const [body, setBody] = useState<HTMLElement | null>(null);
-  useEffect(() => { setBody(document.body); }, []);
+  useEffect(() => {
+    setBody(document.body);
+  }, []);
   if (!body) return <p className="text-muted-foreground">Preparing the sheet…</p>;
   return createPortal(
     <div className="kanjo-print-root fixed inset-0 z-[100] overflow-y-auto bg-[#e5e7eb] pb-8 text-black">
       <style>{CSS}</style>
       <div className="kanjo-print-toolbar sticky top-0 z-10 mb-6 flex items-center gap-3 border-b bg-white px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <Button asChild variant="ghost" className="text-black hover:bg-black/5">
-          <Link href="/tables"><ChevronLeft aria-hidden />Tables</Link>
+          <Link href="/tables">
+            <ChevronLeft aria-hidden />
+            Tables
+          </Link>
         </Button>
-        <p className="min-w-0 flex-1 truncate text-sm text-neutral-600">{count === 1 ? '1 code' : `${count} codes`}, six to an A4 page</p>
-        <Button onClick={() => window.print()}><Printer aria-hidden />Print</Button>
+        <p className="min-w-0 flex-1 truncate text-sm text-neutral-600">
+          {count === 1 ? '1 code' : `${count} codes`}, six to an A4 page
+        </p>
+        <Button onClick={() => window.print()}>
+          <Printer aria-hidden />
+          Print
+        </Button>
       </div>
       {children}
     </div>,

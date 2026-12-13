@@ -5,9 +5,14 @@ import { world, type World } from '../test/support/world';
 // Claude looks up what's waiting with Kanjō's own tool), and the Insights export, which hands them an Excel or PDF file.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E ask'); });
+test.beforeAll(() => {
+  w = world('E2E ask');
+});
 
-test("the owner asks Kanjō what's waiting and the answer, from their own books, appears in the panel", async ({ page, context }) => {
+test("the owner asks Kanjō what's waiting and the answer, from their own books, appears in the panel", async ({
+  page,
+  context,
+}) => {
   await signIn(context, w.people.owner);
   await page.goto('/today');
   await page.getByRole('button', { name: 'Ask Kanjō' }).first().click();
@@ -22,7 +27,10 @@ test("only the owner has Ask Kanjō: the GM's header has no Ask Kanjō button", 
   await expect(page.getByRole('button', { name: 'Ask Kanjō' })).toHaveCount(0);
 });
 
-for (const [format, label, type] of [['Excel', 'Excel file', 'spreadsheetml'], ['PDF', 'PDF', 'pdf']] as const) {
+for (const [format, label, type] of [
+  ['Excel', 'Excel file', 'spreadsheetml'],
+  ['PDF', 'PDF', 'pdf'],
+] as const) {
   test(`the owner exports the Insights summary as ${format}`, async ({ page, context }) => {
     await signIn(context, w.people.owner);
     await page.goto('/insights');

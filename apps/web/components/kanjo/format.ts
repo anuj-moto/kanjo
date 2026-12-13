@@ -2,8 +2,18 @@
 // Times of day are India time (IST, Asia/Kolkata).
 
 const DATE = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const CLOCK = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
-const DAY = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const CLOCK = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Kolkata',
+});
+const DAY = new Intl.DateTimeFormat('en-IN', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'Asia/Kolkata',
+});
 
 /** A business date ("2026-12-07"), as "Mon, 7 Dec". It is a calendar day, not an instant, so it is read as UTC midnight. */
 export const longDate = (iso: string) => DATE.format(new Date(`${iso}T00:00:00Z`));
@@ -22,6 +32,14 @@ export function initials(name: string): string {
   return w.length <= 3 && w === w.toUpperCase() ? w : w[0]!.toUpperCase();
 }
 
-export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', accountant: 'Accountant', gm: 'GM', staff: 'Staff' };
-export const roleLabel = (role: string, duties: string[] = []) =>
-  (ROLE_LABEL[role] ?? role) + (role === 'staff' && duties.length ? `, ${duties.join(', ')}` : '');
+export const ROLE_LABEL: Record<string, string> = {
+  owner: 'Owner',
+  accountant: 'Accountant',
+  gm: 'GM',
+  staff: 'Staff',
+};
+/** "Staff", or "Staff, service" with the floor duties: ordering and receiving go unsaid, every staff member has them. */
+export const roleLabel = (role: string, duties: string[] = []) => {
+  const extra = duties.filter((d) => d !== 'receiving' && d !== 'ordering');
+  return (ROLE_LABEL[role] ?? role) + (role === 'staff' && extra.length ? `, ${extra.join(', ')}` : '');
+};

@@ -10,7 +10,9 @@ import { dayLock, dayStatus } from '@/server/books';
 // A change starts with today, so it never reopens a locked day; the others are told.
 
 let w: World;
-beforeAll(() => { w = world('Day lock'); });
+beforeAll(() => {
+  w = world('Day lock');
+});
 const status = (date: string) => dayStatus({ personId: w.people.owner.id }, w.outlet, date);
 const india = (d: Date) => new Date(d.getTime() + 19_800_000).toISOString().slice(0, 16).replace('T', ' ');
 
@@ -22,7 +24,10 @@ describe('The day lock', () => {
 
   it('only the owner or the GM sets it, to a time on the list', async () => {
     await as(w.people.accountant);
-    expect(await saveDayLock(true, '09:30')).toEqual({ ok: false, message: 'Only the owner or the GM sets the day lock.' });
+    expect(await saveDayLock(true, '09:30')).toEqual({
+      ok: false,
+      message: 'Only the owner or the GM sets the day lock.',
+    });
     await as(w.people.receiver);
     expect((await saveDayLock(true, '09:30')).ok).toBe(false);
     await as(w.people.gm);

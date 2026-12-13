@@ -1,8 +1,25 @@
 'use server';
 import { PAYMENT_METHODS, type PaymentMethod } from '@kanjo/core';
 import {
-  type FloorResult, type OrderLineInput, type PaymentPart, type Refused, acceptOrder, atOutlet, cancelLine, decideDiscount, decideVoid,
-  declineOrder, floorActor, isManager, placeStaffOrder, reopenBill, requestDiscount, requestVoid, serveLines, takePayment, withdrawDiscount,
+  type FloorResult,
+  type OrderLineInput,
+  type PaymentPart,
+  type Refused,
+  acceptOrder,
+  atOutlet,
+  cancelLine,
+  decideDiscount,
+  decideVoid,
+  declineOrder,
+  floorActor,
+  isManager,
+  placeStaffOrder,
+  reopenBill,
+  requestDiscount,
+  requestVoid,
+  serveLines,
+  takePayment,
+  withdrawDiscount,
 } from '@/server/floor';
 import { UUID, canServe } from '@/server/session';
 
@@ -21,10 +38,14 @@ const reasonOk = (r: string) => r.length >= 3 && r.length <= 200;
 /** A retry key: the client makes one per order or payment, so a retry isn't sent twice. */
 const keyOk = (k: unknown) => typeof k === 'string' && UUID.test(k);
 
-export async function acceptGuestOrder(order: number, covers: number | null): Promise<FloorResult<{ visit_id: string }>> {
+export async function acceptGuestOrder(
+  order: number,
+  covers: number | null,
+): Promise<FloorResult<{ visit_id: string }>> {
   const a = await serving();
   if ('ok' in a) return a;
-  if (covers !== null && !(Number.isInteger(covers) && covers >= 1 && covers <= 99)) return bad('Guests are a number from 1 to 99.');
+  if (covers !== null && !(Number.isInteger(covers) && covers >= 1 && covers <= 99))
+    return bad('Guests are a number from 1 to 99.');
   const no = await atOutlet(a, 'order', [order]);
   if (no) return no;
   return acceptOrder(a.by, order, covers);
@@ -40,7 +61,13 @@ export async function declineGuestOrder(order: number, reason: string): Promise<
   return declineOrder(a.by, order, r);
 }
 
-export async function sendStaffOrder(input: { table: string; lines: OrderLineInput[]; covers: number | null; note: string; key: string }): Promise<FloorResult<{ order_id: number; visit_id: string }>> {
+export async function sendStaffOrder(input: {
+  table: string;
+  lines: OrderLineInput[];
+  covers: number | null;
+  note: string;
+  key: string;
+}): Promise<FloorResult<{ order_id: number; visit_id: string }>> {
   const a = await serving();
   if ('ok' in a) return a;
   // A server action can be called with anything: refuse what isn't an order like any other bad input.
@@ -57,10 +84,18 @@ export async function sendStaffOrder(input: { table: string; lines: OrderLineInp
     if (note.length > 120) return bad('Keep each dish’s note to 120 characters.');
     lines.push({ dish_id: l.dish_id, qty: l.qty, note: note || null });
   }
-  if (input.covers != null && !(Number.isInteger(input.covers) && input.covers >= 1 && input.covers <= 99)) return bad('Guests are a number from 1 to 99.');
+  if (input.covers != null && !(Number.isInteger(input.covers) && input.covers >= 1 && input.covers <= 99))
+    return bad('Guests are a number from 1 to 99.');
   const note = text(input.note);
   if (note.length > 200) return bad('Keep the order’s note to 200 characters.');
-  const checks = await Promise.all([atOutlet(a, 'table', [input.table]), atOutlet(a, 'dish', lines.map((l) => l.dish_id))]);
+  const checks = await Promise.all([
+    atOutlet(a, 'table', [input.table]),
+    atOutlet(
+      a,
+      'dish',
+      lines.map((l) => l.dish_id),
+    ),
+  ]);
   const no = checks.find(Boolean);
   if (no) return no;
   return placeStaffOrder(a.by, input.table, lines, input.covers ?? null, note || null, input.key);
@@ -88,7 +123,10 @@ export async function cancelDishes(lines: number[], reason: string): Promise<Flo
 }
 
 /** Asks for a void on each unit (a manager's own request is approved at once). */
-export async function voidDishes(lines: number[], reason: string): Promise<FloorResult<{ done: number; approved: boolean }>> {
+export async function voidDishes(
+  lines: number[],
+  reason: string,
+): Promise<FloorResult<{ done: number; approved: boolean }>> {
   const a = await serving();
   if ('ok' in a) return a;
   if (!Array.isArray(lines) || !lines.length || lines.length > 20) return bad('Choose the dish to void.');
@@ -105,7 +143,10 @@ export async function voidDishes(lines: number[], reason: string): Promise<Floor
   return out.ok ? { ...out, approved } : out;
 }
 
-async function eachLine(lines: number[], act: (line: number) => Promise<FloorResult>): Promise<FloorResult<{ done: number }>> {
+async function eachLine(
+  lines: number[],
+  act: (line: number) => Promise<FloorResult>,
+): Promise<FloorResult<{ done: number }>> {
   let done = 0;
   for (const line of [...new Set(lines)]) {
     const r = await act(line);
@@ -115,7 +156,12 @@ async function eachLine(lines: number[], act: (line: number) => Promise<FloorRes
   return { ok: true, done };
 }
 
-export async function askDiscount(visit: string, line: number | null, amountKobo: number, reason: string): Promise<FloorResult<{ status: string; needs_owner: boolean }>> {
+export async function askDiscount(
+  visit: string,
+  line: number | null,
+  amountKobo: number,
+  reason: string,
+): Promise<FloorResult<{ status: string; needs_owner: boolean }>> {
   const a = await serving();
   if ('ok' in a) return a;
   if (!kobo(amountKobo) || amountKobo <= 0) return bad('Type the discount, like 100 or 49.50.');
@@ -127,15 +173,23 @@ export async function askDiscount(visit: string, line: number | null, amountKobo
   return requestDiscount(a.by, visit, line, amountKobo, r);
 }
 
-export async function decideApproval(kind: 'void' | 'discount', approvalId: number, approve: boolean, note: string): Promise<FloorResult> {
+export async function decideApproval(
+  kind: 'void' | 'discount',
+  approvalId: number,
+  approve: boolean,
+  note: string,
+): Promise<FloorResult> {
   const a = await managing();
   if ('ok' in a) return a;
-  if ((kind !== 'void' && kind !== 'discount') || typeof approve !== 'boolean') return bad('That request isn’t on the floor.');
+  if ((kind !== 'void' && kind !== 'discount') || typeof approve !== 'boolean')
+    return bad('That request isn’t on the floor.');
   const n = text(note);
   if (n.length > 200) return bad('Keep the note to 200 characters.');
   const no = await atOutlet(a, kind, [approvalId]);
   if (no) return no;
-  return kind === 'void' ? decideVoid(a.by, approvalId, approve, n || null) : decideDiscount(a.by, approvalId, approve, n || null);
+  return kind === 'void'
+    ? decideVoid(a.by, approvalId, approve, n || null)
+    : decideDiscount(a.by, approvalId, approve, n || null);
 }
 
 /**
@@ -150,18 +204,30 @@ export async function withdrawDiscountRequest(discountId: number): Promise<Floor
   return withdrawDiscount(a.by, discountId);
 }
 
-export async function payBill(visit: string, rev: number, parts: PaymentPart[], key: string): Promise<FloorResult<{ invoice_no: string | null; total_kobo: number; change_kobo: number | null }>> {
+export async function payBill(
+  visit: string,
+  rev: number,
+  parts: PaymentPart[],
+  key: string,
+): Promise<FloorResult<{ invoice_no: string | null; total_kobo: number; change_kobo: number | null }>> {
   const a = await serving();
   if ('ok' in a) return a;
   if (!keyOk(key) || !Number.isSafeInteger(rev)) return bad('Something went wrong. Show the bill again.');
   if (!Array.isArray(parts) || parts.length > 8) return bad('Split the bill into at most 8 parts.');
   const clean: PaymentPart[] = [];
   for (const p of parts) {
-    if (!(PAYMENT_METHODS as readonly PaymentMethod[]).includes(p?.method)) return bad('Choose cash, card, or UPI or transfer for each part.');
+    if (!(PAYMENT_METHODS as readonly PaymentMethod[]).includes(p?.method))
+      return bad('Choose cash, card, or UPI or transfer for each part.');
     if (!kobo(p.amount_kobo) || p.amount_kobo <= 0) return bad('Each part needs an amount.');
     if (!kobo(p.tip_kobo)) return bad('A tip can’t be below zero.');
-    if (p.tendered_kobo !== null && (!kobo(p.tendered_kobo) || p.method !== 'cash')) return bad('Only cash has an amount given.');
-    clean.push({ method: p.method, amount_kobo: p.amount_kobo, tip_kobo: p.tip_kobo, tendered_kobo: p.method === 'cash' ? p.tendered_kobo : null });
+    if (p.tendered_kobo !== null && (!kobo(p.tendered_kobo) || p.method !== 'cash'))
+      return bad('Only cash has an amount given.');
+    clean.push({
+      method: p.method,
+      amount_kobo: p.amount_kobo,
+      tip_kobo: p.tip_kobo,
+      tendered_kobo: p.method === 'cash' ? p.tendered_kobo : null,
+    });
   }
   const no = await atOutlet(a, 'visit', [visit]);
   if (no) return no;

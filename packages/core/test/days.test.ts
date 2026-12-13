@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOCK_TIME, IST_OFFSET_MS, LOCK_TIMES, acceptsEntries, businessDateFor, canMove, ist, lockInstant, lockInstantFor, lockTimeLabel, routeEntry, type LockRule } from '../src';
+import {
+  DEFAULT_LOCK_TIME,
+  IST_OFFSET_MS,
+  LOCK_TIMES,
+  acceptsEntries,
+  businessDateFor,
+  canMove,
+  ist,
+  lockInstant,
+  lockInstantFor,
+  lockTimeLabel,
+  routeEntry,
+  type LockRule,
+} from '../src';
 
 describe('business days (India Standard Time)', () => {
   it('reads a wall-clock time as UTC+05:30', () => {
@@ -36,7 +49,8 @@ describe('business days (India Standard Time)', () => {
 });
 
 describe('the outlet’s own day lock', () => {
-  const at = (d: Date | null) => (d ? new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ') : 'by hand');
+  const at = (d: Date | null) =>
+    d ? new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ') : 'by hand';
   it('offers every half hour from 6:30 am to 11:30 pm', () => {
     expect(LOCK_TIMES[0]).toBe('06:30');
     expect(LOCK_TIMES.at(-1)).toBe('23:30');
@@ -53,7 +67,10 @@ describe('the outlet’s own day lock', () => {
     expect(at(lockInstantFor('2026-12-06', rules))).toBe('2026-12-07 11:00');
   });
   it('off means by hand, until it is turned on again', () => {
-    const off: LockRule[] = [{ fromDate: '2026-12-08', auto: true, time: '14:00' }, { fromDate: '2026-12-10', auto: false, time: '14:00' }];
+    const off: LockRule[] = [
+      { fromDate: '2026-12-08', auto: true, time: '14:00' },
+      { fromDate: '2026-12-10', auto: false, time: '14:00' },
+    ];
     expect(at(lockInstantFor('2026-12-09', off))).toBe('2026-12-10 14:00');
     expect(at(lockInstantFor('2026-12-11', off))).toBe('by hand');
     const back = [...off, { fromDate: '2026-12-14', auto: true, time: '10:00' }];
@@ -61,6 +78,11 @@ describe('the outlet’s own day lock', () => {
     expect(at(lockInstantFor('2026-12-14', back))).toBe('2026-12-15 10:00');
   });
   it('reads a time the way the app writes clocks', () => {
-    expect([lockTimeLabel('11:00'), lockTimeLabel('14:30'), lockTimeLabel('12:00'), lockTimeLabel('06:30')]).toEqual(['11:00 am', '2:30 pm', '12:00 pm', '6:30 am']);
+    expect([lockTimeLabel('11:00'), lockTimeLabel('14:30'), lockTimeLabel('12:00'), lockTimeLabel('06:30')]).toEqual([
+      '11:00 am',
+      '2:30 pm',
+      '12:00 pm',
+      '6:30 am',
+    ]);
   });
 });

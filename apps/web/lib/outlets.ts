@@ -2,7 +2,12 @@
 
 export const OUTLET_KINDS = ['restaurant', 'bar', 'lounge', 'cafe'] as const;
 export type OutletKind = (typeof OUTLET_KINDS)[number];
-export const KIND_LABEL: Record<OutletKind, string> = { restaurant: 'Restaurant', bar: 'Bar', lounge: 'Lounge', cafe: 'Café' };
+export const KIND_LABEL: Record<OutletKind, string> = {
+  restaurant: 'Restaurant',
+  bar: 'Bar',
+  lounge: 'Lounge',
+  cafe: 'Café',
+};
 
 /** A maps search for the address, opened in the phone's own maps app or the browser. */
 export const mapsLink = (address: string | null, city: string | null) => {

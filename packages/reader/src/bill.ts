@@ -20,10 +20,10 @@ export const BillSchema = z.object({
   lines: z.array(z.object({ item: Field, qty: Field, unit_price: Field, amount: Field })),
   subtotal: Field,
   discount: Field,
-  tax: Field,                                                   // a printed total of tax, only when the bill prints one
+  tax: Field, // a printed total of tax, only when the bill prints one
   tax_lines: z.array(z.object({ label: Field, amount: Field })), // each printed tax line (CGST, SGST, IGST, cess, VAT): code adds them
   freight: Field,
-  round_off: Field,                                             // a printed "Round off" line
+  round_off: Field, // a printed "Round off" line
   total: Field,
 });
 export type BillFields = z.infer<typeof BillSchema>;
@@ -53,10 +53,10 @@ Rules:
 export const BILL_PROMPTS = {
   1: {
     version: 'bill_read.a@3',
-    text: 'Read this bill from top to bottom: the supplier\'s name at the top, the invoice number, the date, each line in printed order, then the totals: subtotal, discount, each tax line, freight, any round-off and the amount payable.',
+    text: "Read this bill from top to bottom: the supplier's name at the top, the invoice number, the date, each line in printed order, then the totals: subtotal, discount, each tax line, freight, any round-off and the amount payable.",
   },
   2: {
     version: 'bill_read.b@3',
-    text: 'Start at the bottom of this bill: find the amount payable first, then any round-off, tax lines, tax total, freight, discount and subtotal above it. Then read the lines from the last one upwards, but list them in printed order. Finish with the invoice number, the date and the supplier\'s name at the top.',
+    text: "Start at the bottom of this bill: find the amount payable first, then any round-off, tax lines, tax total, freight, discount and subtotal above it. Then read the lines from the last one upwards, but list them in printed order. Finish with the invoice number, the date and the supplier's name at the top.",
   },
 } as const;

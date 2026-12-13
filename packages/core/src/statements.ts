@@ -15,12 +15,43 @@ const dmy = (iso: string) => iso.split('-').reverse().join('/');
 
 /** GST state codes, the first two digits of a GSTIN: the place of supply is written "27-Maharashtra". */
 export const GST_STATES: Record<string, string> = {
-  '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana',
-  '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland',
-  '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
-  '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu',
-  '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry',
-  '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other Territory',
+  '01': 'Jammu and Kashmir',
+  '02': 'Himachal Pradesh',
+  '03': 'Punjab',
+  '04': 'Chandigarh',
+  '05': 'Uttarakhand',
+  '06': 'Haryana',
+  '07': 'Delhi',
+  '08': 'Rajasthan',
+  '09': 'Uttar Pradesh',
+  '10': 'Bihar',
+  '11': 'Sikkim',
+  '12': 'Arunachal Pradesh',
+  '13': 'Nagaland',
+  '14': 'Manipur',
+  '15': 'Mizoram',
+  '16': 'Tripura',
+  '17': 'Meghalaya',
+  '18': 'Assam',
+  '19': 'West Bengal',
+  '20': 'Jharkhand',
+  '21': 'Odisha',
+  '22': 'Chhattisgarh',
+  '23': 'Madhya Pradesh',
+  '24': 'Gujarat',
+  '26': 'Dadra and Nagar Haveli and Daman and Diu',
+  '27': 'Maharashtra',
+  '29': 'Karnataka',
+  '30': 'Goa',
+  '31': 'Lakshadweep',
+  '32': 'Kerala',
+  '33': 'Tamil Nadu',
+  '34': 'Puducherry',
+  '35': 'Andaman and Nicobar Islands',
+  '36': 'Telangana',
+  '37': 'Andhra Pradesh',
+  '38': 'Ladakh',
+  '97': 'Other Territory',
 };
 export const placeOfSupply = (gstin: string | null | undefined) => {
   const code = gstin?.trim().slice(0, 2) ?? '';
@@ -31,7 +62,11 @@ export const placeOfSupply = (gstin: string | null | undefined) => {
 const RATES = [5, 12, 18, 28] as const;
 /** The SAC for a restaurant's service: eating places, takeaway and delivery. */
 export const RESTAURANT_SAC = '996331';
-const PLATFORMS = [['1110', 'Swiggy'], ['1120', 'Zomato'], ['1130', 'District']] as const;
+const PLATFORMS = [
+  ['1110', 'Swiggy'],
+  ['1120', 'Zomato'],
+  ['1130', 'District'],
+] as const;
 
 /** The rate a day's tax was charged at, when it is plainly one of the GST rates (within half a percent). */
 function rateOf(tax: number, base: number): number | null {
@@ -41,9 +76,17 @@ function rateOf(tax: number, base: number): number | null {
   return Math.abs(near - raw) <= 0.5 ? near : null;
 }
 
-export interface Gstr1RateLine { rate: number; taxable: number; cgst: number; sgst: number }
+export interface Gstr1RateLine {
+  rate: number;
+  taxable: number;
+  cgst: number;
+  sgst: number;
+}
 export interface Gstr1 {
-  gstin: string | null; placeOfSupply: string | null; from: string; to: string;
+  gstin: string | null;
+  placeOfSupply: string | null;
+  from: string;
+  to: string;
   /** Table 7: sales to guests (no GSTIN), within the state, by rate. */
   b2c: Gstr1RateLine[];
   /** Table 8: supplies outside GST, the liquor sold under the state's VAT. */
@@ -70,34 +113,46 @@ export function gstr1(i: {
   days: readonly { date: string; lines: readonly BookLine[] }[];
   /** The report's bill count for each day, when it gave one. */
   bills: readonly { date: string; bills: number | null }[];
-  gstin: string | null; from: string; to: string;
+  gstin: string | null;
+  from: string;
+  to: string;
 }): Gstr1 {
   const days = i.days.map((d) => {
     const ls = d.lines;
     const base = ledgerNetSales(ls) + serviceCharge(ls);
-    const cgst = creditNet(ls, ['2310']), sgst = creditNet(ls, ['2320']), vat = creditNet(ls, ['2330']);
+    const cgst = creditNet(ls, ['2310']),
+      sgst = creditNet(ls, ['2320']),
+      vat = creditNet(ls, ['2330']);
     const unsplit = creditNet(ls, ['2300']);
     const split = unsplit ? splitGst(unsplit) : { cgst: 0, sgst: 0 };
     return { date: d.date, ls, base, vat, unsplit, cgst: cgst + split.cgst, sgst: sgst + split.sgst };
   });
   // The outlet's own rate: the one its plain days (no liquor) were charged at most often; 5% when there are none.
   const seen = new Map<number, number>();
-  for (const d of days) { if (!d.vat) { const r = rateOf(d.cgst + d.sgst, d.base); if (r) seen.set(r, (seen.get(r) ?? 0) + 1); } }
+  for (const d of days) {
+    if (!d.vat) {
+      const r = rateOf(d.cgst + d.sgst, d.base);
+      if (r) seen.set(r, (seen.get(r) ?? 0) + 1);
+    }
+  }
   const usual = [...seen.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 5;
 
   const b2c = new Map<number, Gstr1RateLine>();
   const platforms = new Map<string, number>(PLATFORMS.map(([code]) => [code, 0]));
   const platformTaxable = new Map<string, number>(PLATFORMS.map(([code]) => [code, 0]));
-  let nonGst = 0, unsure = 0;
+  let nonGst = 0,
+    unsure = 0;
   const platformTax = { cgst: 0, sgst: 0 };
   for (const d of days) {
     const gst = d.cgst + d.sgst;
     if (d.base <= 0 && gst === 0) continue;
-    const rate = d.vat ? usual : rateOf(gst, d.base) ?? (gst === 0 ? 0 : usual);
+    const rate = d.vat ? usual : (rateOf(gst, d.base) ?? (gst === 0 ? 0 : usual));
     if (!d.vat && gst !== 0 && rateOf(gst, d.base) === null) unsure++;
     const gstBase = d.vat ? (rate ? Math.round((gst * 100) / rate) : 0) : d.base;
     nonGst += Math.max(0, d.base - gstBase);
-    let ownBase = gstBase, ownCgst = d.cgst, ownSgst = d.sgst;
+    let ownBase = gstBase,
+      ownCgst = d.cgst,
+      ownSgst = d.sgst;
     for (const [code] of PLATFORMS) {
       const paid = debitNet(d.ls, [code]);
       if (paid <= 0) continue;
@@ -105,11 +160,16 @@ export function gstr1(i: {
       const t = splitGst(paid - taxable);
       platforms.set(code, platforms.get(code)! + paid);
       platformTaxable.set(code, platformTaxable.get(code)! + taxable);
-      ownBase -= taxable; ownCgst -= t.cgst; ownSgst -= t.sgst;
-      platformTax.cgst += t.cgst; platformTax.sgst += t.sgst;
+      ownBase -= taxable;
+      ownCgst -= t.cgst;
+      ownSgst -= t.sgst;
+      platformTax.cgst += t.cgst;
+      platformTax.sgst += t.sgst;
     }
     const line = b2c.get(rate) ?? { rate, taxable: 0, cgst: 0, sgst: 0 };
-    line.taxable += ownBase; line.cgst += ownCgst; line.sgst += ownSgst;
+    line.taxable += ownBase;
+    line.cgst += ownCgst;
+    line.sgst += ownSgst;
     b2c.set(rate, line);
   }
   const lines = [...b2c.values()].filter((l) => l.taxable || l.cgst || l.sgst).sort((a, b) => a.rate - b.rate);
@@ -117,20 +177,53 @@ export function gstr1(i: {
   const pos = placeOfSupply(i.gstin);
 
   const notes: string[] = [];
-  if (!pos) notes.push('No GSTIN on the outlet, so no place of supply: add it in Outlet settings. Every sale is taken as within the state.');
-  notes.push('Every sale is to a guest without a GSTIN (B2C). A bill made out to a business with its GSTIN goes in table 4A instead: move it there by hand.');
-  if (nonGst) notes.push('Liquor is under the state’s VAT, not GST: its sales are in table 8 as non-GST supplies, and the VAT is filed with the state.');
-  if ([...platforms.values()].some((v) => v)) notes.push('Platform orders are in table 14 at their value before tax: the platform pays their GST under section 9(5). Add each platform’s GSTIN in your state, from its payout statement.');
-  if (days.some((d) => d.unsplit)) notes.push('Some days’ tax was posted before the CGST and SGST split: it is split evenly here.');
-  if (unsure) notes.push(`${unsure} ${unsure === 1 ? 'day’s' : 'days’'} tax doesn’t match a GST rate plainly; those days are taken at ${usual}%. Check them in the sales register.`);
-  if (i.days.length > counted.length) notes.push(`${i.days.length - counted.length} ${i.days.length - counted.length === 1 ? 'day has' : 'days have'} no bill count from the POS, so table 13 is short by those days.`);
-  notes.push('Bill serial numbers (from and to) for table 13 come from the POS: the books keep each day’s count, not the numbers.');
+  if (!pos)
+    notes.push(
+      'No GSTIN on the outlet, so no place of supply: add it in Outlet settings. Every sale is taken as within the state.',
+    );
+  notes.push(
+    'Every sale is to a guest without a GSTIN (B2C). A bill made out to a business with its GSTIN goes in table 4A instead: move it there by hand.',
+  );
+  if (nonGst)
+    notes.push(
+      'Liquor is under the state’s VAT, not GST: its sales are in table 8 as non-GST supplies, and the VAT is filed with the state.',
+    );
+  if ([...platforms.values()].some((v) => v))
+    notes.push(
+      'Platform orders are in table 14 at their value before tax: the platform pays their GST under section 9(5). Add each platform’s GSTIN in your state, from its payout statement.',
+    );
+  if (days.some((d) => d.unsplit))
+    notes.push('Some days’ tax was posted before the CGST and SGST split: it is split evenly here.');
+  if (unsure)
+    notes.push(
+      `${unsure} ${unsure === 1 ? 'day’s' : 'days’'} tax doesn’t match a GST rate plainly; those days are taken at ${usual}%. Check them in the sales register.`,
+    );
+  if (i.days.length > counted.length)
+    notes.push(
+      `${i.days.length - counted.length} ${i.days.length - counted.length === 1 ? 'day has' : 'days have'} no bill count from the POS, so table 13 is short by those days.`,
+    );
+  notes.push(
+    'Bill serial numbers (from and to) for table 13 come from the POS: the books keep each day’s count, not the numbers.',
+  );
   return {
-    gstin: i.gstin, placeOfSupply: pos, from: i.from, to: i.to, b2c: lines, nonGst,
+    gstin: i.gstin,
+    placeOfSupply: pos,
+    from: i.from,
+    to: i.to,
+    b2c: lines,
+    nonGst,
     hsn: lines.map((l) => ({ ...l, sac: RESTAURANT_SAC, total: l.taxable + l.cgst + l.sgst })),
-    documents: { bills: counted.reduce((t, b) => t + (b.bills ?? 0), 0), daysWithoutCount: i.days.length - counted.length },
+    documents: {
+      bills: counted.reduce((t, b) => t + (b.bills ?? 0), 0),
+      daysWithoutCount: i.days.length - counted.length,
+    },
     platformTax,
-    platforms: PLATFORMS.filter(([code]) => platforms.get(code)).map(([code, name]) => ({ name, account: code, value: platforms.get(code)!, taxable: platformTaxable.get(code)! })),
+    platforms: PLATFORMS.filter(([code]) => platforms.get(code)).map(([code, name]) => ({
+      name,
+      account: code,
+      value: platforms.get(code)!,
+      taxable: platformTaxable.get(code)!,
+    })),
     notes,
   };
 }
@@ -140,21 +233,68 @@ export function gstr1Table(g: Gstr1): ReportTable {
   const pos = g.placeOfSupply ?? '';
   const blank = { pos: null, rate: null, taxable: null, igst: null, cgst: null, sgst: null, cess: null, count: null };
   const rows = [
-    ...g.b2c.map((l) => ({ ...blank, table: '7', line: 'B2C (others): sales to guests, within the state', pos, rate: l.rate, taxable: l.taxable, igst: 0, cgst: l.cgst, sgst: l.sgst, cess: 0 })),
-    ...(g.nonGst ? [{ ...blank, table: '8', line: 'Non-GST supplies (liquor, under VAT), to guests within the state', taxable: g.nonGst }] : []),
-    ...g.hsn.map((h) => ({ ...blank, table: '12', line: `HSN summary, B2C: SAC ${h.sac}, restaurant service. UQC NA. Total value ${(h.total / 100).toFixed(2)}`, rate: h.rate, taxable: h.taxable, igst: 0, cgst: h.cgst, sgst: h.sgst, cess: 0 })),
-    { ...blank, table: '13', line: 'Documents issued: invoices for outward supply (serial numbers from the POS)', count: g.documents.bills },
-    ...g.platforms.map((p) => ({ ...blank, table: '14', line: `Through ${p.name}, which pays the GST under section 9(5) (add its GSTIN)`, pos, taxable: p.taxable })),
+    ...g.b2c.map((l) => ({
+      ...blank,
+      table: '7',
+      line: 'B2C (others): sales to guests, within the state',
+      pos,
+      rate: l.rate,
+      taxable: l.taxable,
+      igst: 0,
+      cgst: l.cgst,
+      sgst: l.sgst,
+      cess: 0,
+    })),
+    ...(g.nonGst
+      ? [
+          {
+            ...blank,
+            table: '8',
+            line: 'Non-GST supplies (liquor, under VAT), to guests within the state',
+            taxable: g.nonGst,
+          },
+        ]
+      : []),
+    ...g.hsn.map((h) => ({
+      ...blank,
+      table: '12',
+      line: `HSN summary, B2C: SAC ${h.sac}, restaurant service. UQC NA. Total value ${(h.total / 100).toFixed(2)}`,
+      rate: h.rate,
+      taxable: h.taxable,
+      igst: 0,
+      cgst: h.cgst,
+      sgst: h.sgst,
+      cess: 0,
+    })),
+    {
+      ...blank,
+      table: '13',
+      line: 'Documents issued: invoices for outward supply (serial numbers from the POS)',
+      count: g.documents.bills,
+    },
+    ...g.platforms.map((p) => ({
+      ...blank,
+      table: '14',
+      line: `Through ${p.name}, which pays the GST under section 9(5) (add its GSTIN)`,
+      pos,
+      taxable: p.taxable,
+    })),
     ...g.notes.map((n) => ({ ...blank, table: '', line: n })),
   ];
   return {
-    name: 'gstr-1', title: `GSTR-1, ${dmy(g.from)} to ${dmy(g.to)}${g.gstin ? `, GSTIN ${g.gstin}` : ''} (draft for the accountant)`,
+    name: 'gstr-1',
+    title: `GSTR-1, ${dmy(g.from)} to ${dmy(g.to)}${g.gstin ? `, GSTIN ${g.gstin}` : ''} (draft for the accountant)`,
     columns: [
-      { key: 'table', header: 'Table', kind: 'text', width: 7 }, { key: 'line', header: 'Line', kind: 'text', width: 60 },
-      { key: 'pos', header: 'Place of supply', kind: 'text', width: 18 }, { key: 'rate', header: 'Rate %', kind: 'int', width: 8 },
-      { key: 'taxable', header: 'Taxable value', kind: 'money', width: 15 }, { key: 'igst', header: 'IGST', kind: 'money', width: 12 },
-      { key: 'cgst', header: 'CGST', kind: 'money', width: 12 }, { key: 'sgst', header: 'SGST', kind: 'money', width: 12 },
-      { key: 'cess', header: 'Cess', kind: 'money', width: 10 }, { key: 'count', header: 'Count', kind: 'int', width: 9 },
+      { key: 'table', header: 'Table', kind: 'text', width: 7 },
+      { key: 'line', header: 'Line', kind: 'text', width: 60 },
+      { key: 'pos', header: 'Place of supply', kind: 'text', width: 18 },
+      { key: 'rate', header: 'Rate %', kind: 'int', width: 8 },
+      { key: 'taxable', header: 'Taxable value', kind: 'money', width: 15 },
+      { key: 'igst', header: 'IGST', kind: 'money', width: 12 },
+      { key: 'cgst', header: 'CGST', kind: 'money', width: 12 },
+      { key: 'sgst', header: 'SGST', kind: 'money', width: 12 },
+      { key: 'cess', header: 'Cess', kind: 'money', width: 10 },
+      { key: 'count', header: 'Count', kind: 'int', width: 9 },
     ],
     rows,
   };
@@ -162,7 +302,11 @@ export function gstr1Table(g: Gstr1): ReportTable {
 
 // ---------------------------------------------------------------- the balance sheet
 
-export interface AccountBalance { account_code: string; debit_kobo: number; credit_kobo: number }
+export interface AccountBalance {
+  account_code: string;
+  debit_kobo: number;
+  credit_kobo: number;
+}
 
 /** India's financial year starts on 1 April: the one a day falls in. */
 export const financialYearStart = (day: string) => {
@@ -181,12 +325,14 @@ const profitIn = (balances: readonly AccountBalance[]) =>
   balances.filter((b) => kindOf(b.account_code) === 'pnl').reduce((t, b) => t + b.credit_kobo - b.debit_kobo, 0);
 
 export interface BalanceSheet {
-  asOf: string; yearFrom: string;
+  asOf: string;
+  yearFrom: string;
   assets: { code: string; name: string; amount: number }[];
   liabilities: { code: string; name: string; amount: number }[];
   equity: { code: string; name: string; amount: number }[];
   /** Profit of earlier years not yet moved to retained earnings, and this financial year's to the day. */
-  earlierProfit: number; yearProfit: number;
+  earlierProfit: number;
+  yearProfit: number;
   totals: { assets: number; liabilities: number; equity: number };
   /** Assets less liabilities and equity: 0 whenever the books balance. */
   difference: number;
@@ -198,19 +344,43 @@ export interface BalanceSheet {
  * financial year's is shown as the year's profit, and anything from before it as profit not yet moved to retained
  * earnings. Assets always equal liabilities and equity when the books balance.
  */
-export function balanceSheet(i: { closing: readonly AccountBalance[]; beforeYear: readonly AccountBalance[]; asOf: string }): BalanceSheet {
-  const of = (kind: 'asset' | 'liability' | 'equity', sign: 1 | -1) => i.closing
-    .filter((b) => kindOf(b.account_code) === kind)
-    .map((b) => ({ code: b.account_code, name: accountName(b.account_code), amount: sign * (b.debit_kobo - b.credit_kobo) }))
-    .filter((r) => r.amount !== 0)
-    .sort((a, b) => a.code.localeCompare(b.code));
-  const assets = of('asset', 1), liabilities = of('liability', -1), equity = of('equity', -1);
+export function balanceSheet(i: {
+  closing: readonly AccountBalance[];
+  beforeYear: readonly AccountBalance[];
+  asOf: string;
+}): BalanceSheet {
+  const of = (kind: 'asset' | 'liability' | 'equity', sign: 1 | -1) =>
+    i.closing
+      .filter((b) => kindOf(b.account_code) === kind)
+      .map((b) => ({
+        code: b.account_code,
+        name: accountName(b.account_code),
+        amount: sign * (b.debit_kobo - b.credit_kobo),
+      }))
+      .filter((r) => r.amount !== 0)
+      .sort((a, b) => a.code.localeCompare(b.code));
+  const assets = of('asset', 1),
+    liabilities = of('liability', -1),
+    equity = of('equity', -1);
   const earlierProfit = profitIn(i.beforeYear);
   const yearProfit = profitIn(i.closing) - earlierProfit;
   const sum = (rs: { amount: number }[]) => rs.reduce((t, r) => t + r.amount, 0);
-  const totals = { assets: sum(assets), liabilities: sum(liabilities), equity: sum(equity) + earlierProfit + yearProfit };
-  return { asOf: i.asOf, yearFrom: financialYearStart(i.asOf), assets, liabilities, equity, earlierProfit, yearProfit, totals,
-    difference: totals.assets - totals.liabilities - totals.equity };
+  const totals = {
+    assets: sum(assets),
+    liabilities: sum(liabilities),
+    equity: sum(equity) + earlierProfit + yearProfit,
+  };
+  return {
+    asOf: i.asOf,
+    yearFrom: financialYearStart(i.asOf),
+    assets,
+    liabilities,
+    equity,
+    earlierProfit,
+    yearProfit,
+    totals,
+    difference: totals.assets - totals.liabilities - totals.equity,
+  };
 }
 
 /**
@@ -231,14 +401,22 @@ const LIABILITY_GROUPS: readonly { label: string; codes: readonly string[] }[] =
 ];
 
 /** Lines of one side, in their groups: each group a heading, its ledgers, and its total. */
-function grouped(lines: readonly { code: string; name: string; amount: number }[], groups: readonly { label: string; codes: readonly string[] }[], other: string) {
+function grouped(
+  lines: readonly { code: string; name: string; amount: number }[],
+  groups: readonly { label: string; codes: readonly string[] }[],
+  other: string,
+) {
   const named = new Set(groups.flatMap((g) => g.codes));
-  const all = [...groups.map((g) => ({ label: g.label, lines: lines.filter((l) => g.codes.includes(l.code)) })),
-    { label: other, lines: lines.filter((l) => !named.has(l.code)) }];
-  return all.filter((g) => g.lines.length).flatMap((g) => [
-    { section: null, line: g.label, ledger: null, amount: g.lines.reduce((t, l) => t + l.amount, 0) },
-    ...g.lines.map((l) => ({ section: null, line: null, ledger: l.name, detail: l.amount, amount: null })),
-  ]);
+  const all = [
+    ...groups.map((g) => ({ label: g.label, lines: lines.filter((l) => g.codes.includes(l.code)) })),
+    { label: other, lines: lines.filter((l) => !named.has(l.code)) },
+  ];
+  return all
+    .filter((g) => g.lines.length)
+    .flatMap((g) => [
+      { section: null, line: g.label, ledger: null, amount: g.lines.reduce((t, l) => t + l.amount, 0) },
+      ...g.lines.map((l) => ({ section: null, line: null, ledger: l.name, detail: l.amount, amount: null })),
+    ]);
 }
 
 /**
@@ -251,7 +429,9 @@ export function balanceSheetTable(s: BalanceSheet): ReportTable {
   const capital = s.equity.filter((e) => e.code === '3000');
   const reserves = [
     ...s.equity.filter((e) => e.code !== '3000'),
-    ...(s.earlierProfit ? [{ code: '', name: 'Profit of earlier years, not yet moved to retained earnings', amount: s.earlierProfit }] : []),
+    ...(s.earlierProfit
+      ? [{ code: '', name: 'Profit of earlier years, not yet moved to retained earnings', amount: s.earlierProfit }]
+      : []),
     { code: '', name: `Profit this financial year, from ${dmy(s.yearFrom)}`, amount: s.yearProfit },
   ];
   const sum = (rs: { amount: number }[]) => rs.reduce((t, r) => t + r.amount, 0);
@@ -273,7 +453,8 @@ export function balanceSheetTable(s: BalanceSheet): ReportTable {
     ...(s.difference ? [total('Out of balance by (the books don’t balance: tell support)', s.difference)] : []),
   ];
   return {
-    name: 'balance-sheet', title: `Balance sheet as at ${dmy(s.asOf)} (draft for the accountant)`,
+    name: 'balance-sheet',
+    title: `Balance sheet as at ${dmy(s.asOf)} (draft for the accountant)`,
     columns: [
       { key: 'section', header: 'Section', kind: 'text', width: 24 },
       { key: 'line', header: 'Particulars', kind: 'text', width: 34 },

@@ -14,14 +14,35 @@ const TONE: Record<Tone, { cls: string; icon: LucideIcon }> = {
 };
 
 /** A message in the flow of a screen: an error after a submit, a confirmation, a heads-up. Keeps its live-region role. */
-export function Notice({ tone = 'info', title, children, icon, role, className }: { tone?: Tone; title?: ReactNode; children?: ReactNode; icon?: LucideIcon | false; role?: 'alert' | 'status'; className?: string }) {
+export function Notice({
+  tone = 'info',
+  title,
+  children,
+  icon,
+  role,
+  className,
+}: {
+  tone?: Tone;
+  title?: ReactNode;
+  children?: ReactNode;
+  icon?: LucideIcon | false;
+  role?: 'alert' | 'status';
+  className?: string;
+}) {
   const t = TONE[tone];
-  const Icon = icon === false ? null : icon ?? t.icon;
+  const Icon = icon === false ? null : (icon ?? t.icon);
   return (
-    <Alert role={role ?? (tone === 'stop' ? 'alert' : 'status')} className={cn('rounded-xl border-0 px-4 py-3', t.cls, className)}>
+    <Alert
+      role={role ?? (tone === 'stop' ? 'alert' : 'status')}
+      className={cn('rounded-xl border-0 px-4 py-3', t.cls, className)}
+    >
       {Icon ? <Icon aria-hidden /> : null}
       {title ? <AlertTitle className="font-semibold">{title}</AlertTitle> : null}
-      {children ? <AlertDescription className={cn('text-current', !title && 'font-medium', title && 'opacity-90')}>{children}</AlertDescription> : null}
+      {children ? (
+        <AlertDescription className={cn('text-current', !title && 'font-medium', title && 'opacity-90')}>
+          {children}
+        </AlertDescription>
+      ) : null}
     </Alert>
   );
 }

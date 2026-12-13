@@ -8,7 +8,10 @@ const etagOf = (rev: string) => `"${rev.replace(/[^\x21\x23-\x7e]/g, '')}"`;
 /** Whether an If-None-Match header names this ETag: one of its list, weak or strong, or `*`. */
 function matches(ifNoneMatch: string | null, etag: string): boolean {
   if (!ifNoneMatch) return false;
-  return ifNoneMatch.split(',').map((t) => t.trim().replace(/^W\//, '')).some((t) => t === '*' || t === etag);
+  return ifNoneMatch
+    .split(',')
+    .map((t) => t.trim().replace(/^W\//, ''))
+    .some((t) => t === '*' || t === etag);
 }
 
 /** 304 when the client already has `rev`; otherwise the JSON of `await body()`. Both carry the ETag and `no-store`. */

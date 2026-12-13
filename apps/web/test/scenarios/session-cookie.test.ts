@@ -10,7 +10,9 @@ import { getViewer } from '@/server/session';
 // shape are no session, even when their signature is right.
 
 let w: World;
-beforeAll(() => { w = world('Session cookie'); });
+beforeAll(() => {
+  w = world('Session cookie');
+});
 
 /** Whether a request carrying this `kanjo_session` value is signed in as the owner. */
 async function signedInWith(cookie: string): Promise<boolean> {
@@ -31,8 +33,14 @@ describe('The session cookie', () => {
   });
 
   it('a console cookie value is not a session', async () => {
-    const [p] = await serviceSelect<{ session_version: number }>(`people?select=session_version&id=eq.${w.people.owner.id}`);
-    expect(await signedInWith(await sign(`platform:${w.people.owner.id}:${p!.session_version}:${Math.floor(Date.now() / 1000)}`))).toBe(false);
+    const [p] = await serviceSelect<{ session_version: number }>(
+      `people?select=session_version&id=eq.${w.people.owner.id}`,
+    );
+    expect(
+      await signedInWith(
+        await sign(`platform:${w.people.owner.id}:${p!.session_version}:${Math.floor(Date.now() / 1000)}`),
+      ),
+    ).toBe(false);
   });
 
   it('a signed value that is not exactly <id>:<version from 1> is not a session', async () => {
@@ -45,7 +53,9 @@ describe('The session cookie', () => {
   });
 
   it('a properly signed <id>:<stored version> signs in', async () => {
-    const [p] = await serviceSelect<{ session_version: number }>(`people?select=session_version&id=eq.${w.people.owner.id}`);
+    const [p] = await serviceSelect<{ session_version: number }>(
+      `people?select=session_version&id=eq.${w.people.owner.id}`,
+    );
     expect(await signedInWith(await sign(`${w.people.owner.id}:${p!.session_version}`))).toBe(true);
   });
 });

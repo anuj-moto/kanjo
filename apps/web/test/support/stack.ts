@@ -15,7 +15,8 @@ export const API_URL = 'http://127.0.0.1:55321';
 // browser run) and the gateway in front of them.
 const EXCLUDE = 'imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,studio,postgres-meta';
 
-const cli = (args: string[]) => execFileSync('supabase', [...args, '--workdir', WORKDIR], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const cli = (args: string[]) =>
+  execFileSync('supabase', [...args, '--workdir', WORKDIR], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** Fixed stand-ins for the app's other secrets. They mean nothing outside this test stack. */
 export const TEST_SECRETS = {
@@ -32,8 +33,15 @@ export const TEST_SECRETS = {
 export function up(container: string): boolean {
   if (!/^supabase_[a-z_]+_kanjo-test$/.test(container)) throw new Error(`Not a test stack container: ${container}`);
   try {
-    return execFileSync('docker', ['inspect', '-f', '{{.State.Running}}', container], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
-  } catch { return false; }
+    return (
+      execFileSync('docker', ['inspect', '-f', '{{.State.Running}}', container], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() === 'true'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export const running = () => up(DB_CONTAINER);
@@ -46,8 +54,16 @@ export const running = () => up(DB_CONTAINER);
  */
 export function freshStack() {
   // A stack stopped with its data kept starts on its old database, without the migrations added since: reset it too.
-  if (!running()) { cli(['start', '-x', EXCLUDE]); cli(['db', 'reset']); return; }
-  try { execFileSync('docker', ['start', GATEWAY_CONTAINER], { stdio: 'ignore' }); } catch { /* not there: the restart below brings it */ }
+  if (!running()) {
+    cli(['start', '-x', EXCLUDE]);
+    cli(['db', 'reset']);
+    return;
+  }
+  try {
+    execFileSync('docker', ['start', GATEWAY_CONTAINER], { stdio: 'ignore' });
+  } catch {
+    /* not there: the restart below brings it */
+  }
   if (!up(REALTIME_CONTAINER) || !up(GATEWAY_CONTAINER)) {
     cli(['stop', '--no-backup']);
     cli(['start', '-x', EXCLUDE]);
@@ -66,8 +82,14 @@ export async function waitForRealtime() {
   const { SUPABASE_PUBLISHABLE_KEY: key } = stackEnv();
   const deadline = Date.now() + 90_000;
   for (let good = 0; good < 2;) {
-    if (Date.now() > deadline) throw new Error(`Realtime on the test stack at ${API_URL}/realtime/v1/ did not come up. Is it enabled in supabase/test-stack/supabase/config.toml?`);
-    const ok = await fetch(`${API_URL}/realtime/v1/`, { headers: { apikey: key } }).then((r) => r.status < 500, () => false);
+    if (Date.now() > deadline)
+      throw new Error(
+        `Realtime on the test stack at ${API_URL}/realtime/v1/ did not come up. Is it enabled in supabase/test-stack/supabase/config.toml?`,
+      );
+    const ok = await fetch(`${API_URL}/realtime/v1/`, { headers: { apikey: key } }).then(
+      (r) => r.status < 500,
+      () => false,
+    );
     good = ok ? good + 1 : 0;
     await new Promise((r) => setTimeout(r, ok ? 300 : 1000));
   }
@@ -82,9 +104,14 @@ export async function waitForApi() {
   const { SUPABASE_SECRET_KEY: key } = stackEnv();
   const deadline = Date.now() + 60_000;
   for (let good = 0; good < 3;) {
-    if (Date.now() > deadline) throw new Error(`The test stack's REST interface at ${API_URL} did not come back after the reset`);
-    const ok = await fetch(`${API_URL}/rest/v1/outlets?select=id&limit=1`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
-      .then((r) => r.ok, () => false);
+    if (Date.now() > deadline)
+      throw new Error(`The test stack's REST interface at ${API_URL} did not come back after the reset`);
+    const ok = await fetch(`${API_URL}/rest/v1/outlets?select=id&limit=1`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    }).then(
+      (r) => r.ok,
+      () => false,
+    );
     good = ok ? good + 1 : 0;
     await new Promise((r) => setTimeout(r, ok ? 300 : 1000));
   }
@@ -98,11 +125,21 @@ export function stopStack() {
 export function stackEnv(): Record<string, string> {
   const s = JSON.parse(cli(['status', '-o', 'json'])) as Record<string, string>;
   if (s.API_URL !== API_URL) throw new Error(`The tests run only on the test stack at ${API_URL}`);
-  for (const k of ['PUBLISHABLE_KEY', 'SECRET_KEY', 'JWT_SECRET']) if (!s[k]) throw new Error(`The test stack didn't report ${k}`);
-  return { SUPABASE_URL: API_URL, SUPABASE_PUBLISHABLE_KEY: s.PUBLISHABLE_KEY!, SUPABASE_SECRET_KEY: s.SECRET_KEY!, SUPABASE_JWT_SECRET: s.JWT_SECRET! };
+  for (const k of ['PUBLISHABLE_KEY', 'SECRET_KEY', 'JWT_SECRET'])
+    if (!s[k]) throw new Error(`The test stack didn't report ${k}`);
+  return {
+    SUPABASE_URL: API_URL,
+    SUPABASE_PUBLISHABLE_KEY: s.PUBLISHABLE_KEY!,
+    SUPABASE_SECRET_KEY: s.SECRET_KEY!,
+    SUPABASE_JWT_SECRET: s.JWT_SECRET!,
+  };
 }
 
 /** Runs SQL as the database owner on the test stack, for setting up a situation; the app's own code never comes this way. */
 export function psql(sql: string): string {
-  return execFileSync('docker', ['exec', '-i', DB_CONTAINER, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'], { input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  return execFileSync(
+    'docker',
+    ['exec', '-i', DB_CONTAINER, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-qAt'],
+    { input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
+  ).trim();
 }

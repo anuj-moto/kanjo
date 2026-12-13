@@ -18,11 +18,20 @@ export const PLATFORM_COOKIE = 'kanjo_platform';
 const MAX_AGE_SECONDS = 8 * 60 * 60;
 /** How far ahead of this server's clock an issue time may be (another server's clock running fast). */
 const CLOCK_SKEW_SECONDS = 5 * 60;
-const session = { httpOnly: true, sameSite: 'strict' as const, path: '/platform', secure: process.env.NODE_ENV === 'production', maxAge: MAX_AGE_SECONDS };
+const session = {
+  httpOnly: true,
+  sameSite: 'strict' as const,
+  path: '/platform',
+  secure: process.env.NODE_ENV === 'production',
+  maxAge: MAX_AGE_SECONDS,
+};
 const SESSION_VALUE = /^platform:([0-9a-f-]{36}):(\d{1,9}):(\d{1,12})$/i;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-export interface PlatformAdmin { id: string; name: string }
+export interface PlatformAdmin {
+  id: string;
+  name: string;
+}
 
 /** The same words for an unknown number and a wrong PIN, so the page never says which numbers have accounts. */
 const WRONG = 'That phone number or PIN is wrong.';
@@ -37,9 +46,14 @@ type Answer = { ok?: boolean; reason?: string; until?: string; person_id?: strin
  */
 function refusal(r: Answer): string {
   switch (r?.reason) {
-    case 'locked': return r?.until ? `Too many wrong PINs. Try again after ${clock(r.until)}.` : 'Too many wrong PINs. Try again later.';
-    case 'not_admin': return 'This account can’t open the platform. Restaurant teams sign in on the main sign-in page.';
-    default: return WRONG; // 'wrong', and anything new
+    case 'locked':
+      return r?.until
+        ? `Too many wrong PINs. Try again after ${clock(r.until)}.`
+        : 'Too many wrong PINs. Try again later.';
+    case 'not_admin':
+      return 'This account can’t open the platform. Restaurant teams sign in on the main sign-in page.';
+    default:
+      return WRONG; // 'wrong', and anything new
   }
 }
 
@@ -82,7 +96,10 @@ export const currentPlatformAdmin = cache(async (): Promise<PlatformAdmin | null
   const age = nowSeconds() - Number(m[3]);
   if (age > MAX_AGE_SECONDS || age < -CLOCK_SKEW_SECONDS) return null;
   const id = m[1]!.toLowerCase();
-  const [person] = await select<{ display_name: string; session_version: number }>('service', `people?select=display_name,session_version&id=eq.${id}`);
+  const [person] = await select<{ display_name: string; session_version: number }>(
+    'service',
+    `people?select=display_name,session_version&id=eq.${id}`,
+  );
   if (!person || person.session_version !== Number(m[2])) return null;
   // A plain read of platform_admins with the server's key, the only key that can see it.
   const [admin] = await select<{ person_id: string }>('service', `platform_admins?select=person_id&person_id=eq.${id}`);

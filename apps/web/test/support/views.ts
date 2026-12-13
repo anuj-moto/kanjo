@@ -24,4 +24,5 @@ export async function told(w: World, role: RoleKey, pattern: RegExp) {
 
 /** Today's business date in India (the day turns at 06:00 IST). */
 export const today = () => businessToday();
-export const plusDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+export const plusDays = (date: string, n: number) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

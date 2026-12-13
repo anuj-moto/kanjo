@@ -43,7 +43,7 @@ select pg_temp.is('a typed bill never posts by itself: it waits for the GM, with
    from public.documents d join public.exceptions x on x.document_id = d.id where d.id = (select id from t where name = 'typed')), 'exception,typed,gm,0');
 select pg_temp.is('the GM''s typed bill waits for the owner',
   (pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000003', 'typed:gm', 'TYP-2', 1000000))->>'assigned_role', 'owner');
-select pg_temp.refused($q$select pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000006', 'typed:chef', 'TYP-3', 1000000)$q$, '%can''t receive bills%', 'the chef can''t type a bill in');
+select pg_temp.refused($q$select pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000002', 'typed:acct', 'TYP-3', 1000000)$q$, '%can''t receive bills%', 'the accountant can''t type a bill in');
 select pg_temp.refused($q$select pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000004', 'typed:again', 'TYP-1', 2500000)$q$, '%already in the books%', 'a typed bill can''t repeat an invoice already waiting');
 select pg_temp.refused($q$select pg_temp.typed('aaaaaaaa-0000-0000-0000-000000000004', 'typed:one', 'TYP-9', 2500000)$q$, '%already sent%', 'the same typed bill sent twice is refused');
 

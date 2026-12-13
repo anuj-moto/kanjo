@@ -20,7 +20,11 @@ const GUEST_COOKIE = 'kanjo_guest';
 // `guest:<device id>`, signed: the prefix keeps it from standing in for the view-as cookie (a bare signed person id).
 const PREFIX = 'guest:';
 const COOKIE = {
-  httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' as const, path: '/t', maxAge: 60 * 60 * 12,
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/t',
+  maxAge: 60 * 60 * 12,
 };
 const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/; // crypto.randomUUID()'s shape
 
@@ -65,11 +69,24 @@ export const isTableCode = (token: string) => /^[A-Za-z0-9_-]{22}$/.test(token);
 
 /** One unit of a dish on an order (the page groups identical ones). */
 export interface GuestLine {
-  id: number; name: string; price_kobo: number; note: string | null; status: LineStatus; prep_minutes: number;
-  started_at: string | null; due_at: string | null; ready_at: string | null; served_at: string | null;
+  id: number;
+  name: string;
+  price_kobo: number;
+  note: string | null;
+  status: LineStatus;
+  prep_minutes: number;
+  started_at: string | null;
+  due_at: string | null;
+  ready_at: string | null;
+  served_at: string | null;
 }
 export interface GuestOrder {
-  id: number; status: OrderStatus; mine: boolean; placed_at: string; decline_reason: string | null; lines: GuestLine[];
+  id: number;
+  status: OrderStatus;
+  mine: boolean;
+  placed_at: string;
+  decline_reason: string | null;
+  lines: GuestLine[];
 }
 /** The guest page's whole state, exactly as `guest_view` returns it (contract §5). */
 export interface GuestView {
@@ -91,12 +108,20 @@ export interface GuestView {
 
 export type Diet = 'veg' | 'non_veg' | 'egg';
 export interface MenuDish {
-  id: string; name: string; description: string | null; price_kobo: number; diet: Diet | null;
+  id: string;
+  name: string;
+  description: string | null;
+  price_kobo: number;
+  diet: Diet | null;
   /** The photo's public address, or null. */
   photo: string | null;
   prep_minutes: number;
 }
-export interface MenuCategory { id: string; name: string; dishes: MenuDish[] }
+export interface MenuCategory {
+  id: string;
+  name: string;
+  dishes: MenuDish[];
+}
 
 /** The public address of a menu photo or logo: the `menu` storage bucket is public. */
 export function menuImage(path: string | null): string | null {
@@ -127,14 +152,22 @@ export async function menu(outletId: string, menuRev: number): Promise<MenuCateg
   type CategoryRow = { id: string; name: string };
   type DishRow = Omit<MenuDish, 'photo'> & { category_id: string; photo_path: string | null };
   const [rows, dishes] = await Promise.all([
-    select<CategoryRow>('service', `menu_categories?select=id,name&outlet_id=eq.${outletId}&active=is.true&order=sort.asc,name.asc`),
-    select<DishRow>('service', `dishes?select=id,category_id,name,description,price_kobo,diet,photo_path,prep_minutes&outlet_id=eq.${outletId}&active=is.true&available=is.true&order=sort.asc,name.asc`),
+    select<CategoryRow>(
+      'service',
+      `menu_categories?select=id,name&outlet_id=eq.${outletId}&active=is.true&order=sort.asc,name.asc`,
+    ),
+    select<DishRow>(
+      'service',
+      `dishes?select=id,category_id,name,description,price_kobo,diet,photo_path,prep_minutes&outlet_id=eq.${outletId}&active=is.true&available=is.true&order=sort.asc,name.asc`,
+    ),
   ]);
   const categories = rows
     .map((c) => ({
       id: c.id,
       name: c.name,
-      dishes: dishes.filter((d) => d.category_id === c.id).map(({ category_id: _, photo_path, ...d }) => ({ ...d, photo: menuImage(photo_path) })),
+      dishes: dishes
+        .filter((d) => d.category_id === c.id)
+        .map(({ category_id: _, photo_path, ...d }) => ({ ...d, photo: menuImage(photo_path) })),
     }))
     .filter((c) => c.dishes.length > 0);
 
@@ -147,12 +180,27 @@ export async function menu(outletId: string, menuRev: number): Promise<MenuCateg
 // ---------------------------------------------------------------- what a phone does
 
 /** A dish as the phone asks for it: which one, how many, and a note for the kitchen. The database prices it. */
-export interface GuestLineInput { dish_id: string; qty: number; note: string | null }
+export interface GuestLineInput {
+  dish_id: string;
+  qty: number;
+  note: string | null;
+}
 
 /** Sends an order to the waiter; the same key again (a retry) answers the same order without a second one. */
-export async function order(token: string, device: string, ip: string | null, lines: GuestLineInput[], key: string): Promise<number> {
+export async function order(
+  token: string,
+  device: string,
+  ip: string | null,
+  lines: GuestLineInput[],
+  key: string,
+): Promise<number> {
   const out = await rpc<{ order_id: number; pings?: string[] }>('service', 'place_guest_order', {
-    p_token: token, p_device: device, p_ip: ip, p_lines: lines, p_note: null, p_key: key,
+    p_token: token,
+    p_device: device,
+    p_ip: ip,
+    p_lines: lines,
+    p_note: null,
+    p_key: key,
   });
   ping(out.pings ?? []);
   return out.order_id;
@@ -160,7 +208,11 @@ export async function order(token: string, device: string, ip: string | null, li
 
 /** Takes back one of this phone's own orders while it still waits for the waiter. */
 export async function cancel(token: string, device: string, orderId: number): Promise<void> {
-  const out = await rpc<{ pings?: string[] }>('service', 'cancel_guest_order', { p_token: token, p_device: device, p_order: orderId });
+  const out = await rpc<{ pings?: string[] }>('service', 'cancel_guest_order', {
+    p_token: token,
+    p_device: device,
+    p_order: orderId,
+  });
   ping(out.pings ?? []);
 }
 

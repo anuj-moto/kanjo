@@ -14,15 +14,21 @@ export function useAct() {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
-  const run = (work: () => Promise<ActResult>, success: string | null, after: () => void = () => {}) => start(async () => {
-    setProblem(null);
-    try {
-      const r = await work();
-      if (!r.ok) { setProblem(r.message); return; }
-      if (success) toast.success(success);
-      after();
-      router.refresh();
-    } catch { toast.error(UNREACHABLE); }
-  });
+  const run = (work: () => Promise<ActResult>, success: string | null, after: () => void = () => {}) =>
+    start(async () => {
+      setProblem(null);
+      try {
+        const r = await work();
+        if (!r.ok) {
+          setProblem(r.message);
+          return;
+        }
+        if (success) toast.success(success);
+        after();
+        router.refresh();
+      } catch {
+        toast.error(UNREACHABLE);
+      }
+    });
   return { busy, problem, setProblem, run };
 }

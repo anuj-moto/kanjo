@@ -7,11 +7,17 @@ export const today = () => businessDateFor(new Date());
 export const calendarDate = () => new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
 
 /** A membership's access dates: its first and last day (business dates) and the minute it was switched off, if it was. */
-export interface AccessDates { active_from: string; active_to: string | null; ended_at: string | null }
+export interface AccessDates {
+  active_from: string;
+  active_to: string | null;
+  ended_at: string | null;
+}
 
 /**
  * The one access-dates rule: within its first and last day on the business date `on` (today by default), and not yet
  * switched off. A switch-off ends access at that minute, not at the end of the day.
  */
 export const withinDates = (m: AccessDates, on: string = today(), now: Date = new Date()) =>
-  m.active_from <= on && (m.active_to === null || m.active_to >= on) && (m.ended_at === null || Date.parse(m.ended_at) > now.getTime());
+  m.active_from <= on &&
+  (m.active_to === null || m.active_to >= on) &&
+  (m.ended_at === null || Date.parse(m.ended_at) > now.getTime());

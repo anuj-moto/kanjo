@@ -8,8 +8,19 @@ import type { FloorWorld } from './world';
 
 export type StationName = 'Kitchen' | 'Bar';
 /** A dish as the owner types it: price in paise, minutes to prepare (0: nothing to prepare, no station). */
-export interface DishSpec { category: string; name: string; price_kobo: number; prep_minutes: number; station: StationName | null; diet?: 'veg' | 'non_veg' | 'egg' }
-export interface FloorTable { id: string; label: string; token: string }
+export interface DishSpec {
+  category: string;
+  name: string;
+  price_kobo: number;
+  prep_minutes: number;
+  station: StationName | null;
+  diet?: 'veg' | 'non_veg' | 'egg';
+}
+export interface FloorTable {
+  id: string;
+  label: string;
+  token: string;
+}
 export interface FloorMenu {
   stations: Record<StationName, string>;
   /** Dish ids by name. */
@@ -21,7 +32,9 @@ export interface FloorMenu {
 /** The outlet's stations (Kitchen and Bar come with a floor outlet), categories, dishes and tables `1`…`tables`. */
 export async function setUpFloor(w: FloorWorld, dishes: DishSpec[], tables: number): Promise<FloorMenu> {
   const by = w.people.owner.id;
-  const stationRows = await serviceSelect<{ id: string; name: string }>(`stations?select=id,name&outlet_id=eq.${w.outlet}`);
+  const stationRows = await serviceSelect<{ id: string; name: string }>(
+    `stations?select=id,name&outlet_id=eq.${w.outlet}`,
+  );
   const station = (n: StationName) => {
     const s = stationRows.find((r) => r.name === n);
     if (!s) throw new Error(`The floor outlet has no ${n} station`);
@@ -31,22 +44,46 @@ export async function setUpFloor(w: FloorWorld, dishes: DishSpec[], tables: numb
 
   const categories = new Map<string, string>();
   for (const name of [...new Set(dishes.map((d) => d.category))]) {
-    const r = await serviceRpc<{ id: string }>('save_category', { p_outlet: w.outlet, p_by: by, p_id: null, p_name: name, p_sort: categories.size + 1, p_active: true });
+    const r = await serviceRpc<{ id: string }>('save_category', {
+      p_outlet: w.outlet,
+      p_by: by,
+      p_id: null,
+      p_name: name,
+      p_sort: categories.size + 1,
+      p_active: true,
+    });
     categories.set(name, r.id);
   }
   const ids: Record<string, string> = {};
   for (const [i, d] of dishes.entries()) {
     const r = await serviceRpc<{ id: string }>('save_dish', {
-      p_outlet: w.outlet, p_by: by, p_id: null,
+      p_outlet: w.outlet,
+      p_by: by,
+      p_id: null,
       p_dish: {
-        category_id: categories.get(d.category), name: d.name, description: null, price_kobo: d.price_kobo, prep_minutes: d.prep_minutes,
-        station_id: d.station ? stations[d.station] : null, diet: d.diet ?? 'veg', sort: i + 1, active: true,
+        category_id: categories.get(d.category),
+        name: d.name,
+        description: null,
+        price_kobo: d.price_kobo,
+        prep_minutes: d.prep_minutes,
+        station_id: d.station ? stations[d.station] : null,
+        diet: d.diet ?? 'veg',
+        sort: i + 1,
+        active: true,
       },
     });
     ids[d.name] = r.id;
   }
   for (let n = 1; n <= tables; n++) {
-    await serviceRpc('save_table', { p_outlet: w.outlet, p_by: by, p_id: null, p_label: String(n), p_seats: 4, p_sort: n, p_active: true });
+    await serviceRpc('save_table', {
+      p_outlet: w.outlet,
+      p_by: by,
+      p_id: null,
+      p_label: String(n),
+      p_seats: 4,
+      p_sort: n,
+      p_active: true,
+    });
   }
   const rows = await serviceSelect<FloorTable>(`dining_tables?select=id,label,token&outlet_id=eq.${w.outlet}`);
   return { stations, dishes: ids, tables: Object.fromEntries(rows.map((t) => [t.label, t])) };

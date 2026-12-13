@@ -28,10 +28,13 @@ readerOffInThisFile();
 let w: World;
 beforeAll(async () => {
   w = world('Busy day');
-  const order = (supplierId: string, item: string, qty: string) => placeOrders({ forDate: today(), requestId: null, note: '', groups: [{ supplierId, items: [{ item, qty }] }] });
+  const order = (supplierId: string, item: string, qty: string) =>
+    placeOrders({ forDate: today(), requestId: null, note: '', groups: [{ supplierId, items: [{ item, qty }] }] });
 
-  await as(w.people.chef); await order(w.suppliers.veg, 'Tomatoes (crate)', '10');         // waits for the GM
-  await as(w.people.gm); await order(w.suppliers.drinks, 'Soda (crate)', '4');                // waits for the owner
+  await as(w.people.chef);
+  await order(w.suppliers.veg, 'Tomatoes (crate)', '10'); // waits for the GM
+  await as(w.people.gm);
+  await order(w.suppliers.drinks, 'Soda (crate)', '4'); // waits for the owner
   // A delivery expected today: approved and sent.
   await as(w.people.owner);
   const sent = await order(w.suppliers.fish, 'Pomfret (kg)', '6');
@@ -41,42 +44,115 @@ beforeAll(async () => {
   await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.veg, lines: [['Onions (bag)', 5, 1800]] });
   await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.drinks, lines: [['Whisky (case)', 2, 18000]] });
   // A bill due tomorrow.
-  const { documentId } = await receiveBill({ by: w.people.receiver, supplierId: w.suppliers.fish, lines: [['Prawns (kg)', 20, 450]] });
-  await as(w.people.gm); await changeDueDate(documentId, plusDays(today(), 1), '');
+  const { documentId } = await receiveBill({
+    by: w.people.receiver,
+    supplierId: w.suppliers.fish,
+    lines: [['Prawns (kg)', 20, 450]],
+  });
+  await as(w.people.gm);
+  await changeDueDate(documentId, plusDays(today(), 1), '');
   // Requests: the chef's for the GM, the GM's for the owner.
-  await as(w.people.chef); await sendRequest({ kind: 'food', title: 'More basmati', details: '', estimate: '', neededBy: today() });
-  await as(w.people.gm); await sendRequest({ kind: 'maintenance', title: 'Fix the walk-in door', details: '', estimate: '', neededBy: today() });
+  await as(w.people.chef);
+  await sendRequest({ kind: 'food', title: 'More basmati', details: '', estimate: '', neededBy: today() });
+  await as(w.people.gm);
+  await sendRequest({
+    kind: 'maintenance',
+    title: 'Fix the walk-in door',
+    details: '',
+    estimate: '',
+    neededBy: today(),
+  });
   // For the owner alone: a new supplier, a cost and an adjustment.
   await as(w.people.gm);
-  await proposeSupplier({ name: `Bandra Ice ${w.outlet.slice(0, 4)}`, phone: '', contact: '', supplies: 'Ice', terms: '0' });
-  await sendCost({ line: 'diesel 3000 cash', what: 'Diesel', amount: '3000', head: '6100', headSource: 'words', paidBy: 'cash' });
+  await proposeSupplier({
+    name: `Bandra Ice ${w.outlet.slice(0, 4)}`,
+    phone: '',
+    contact: '',
+    supplies: 'Ice',
+    terms: '0',
+  });
+  await sendCost({
+    line: 'diesel 3000 cash',
+    what: 'Diesel',
+    amount: '3000',
+    head: '6100',
+    headSource: 'words',
+    paidBy: 'cash',
+  });
   await as(w.people.accountant);
-  await propose('Card fee missed on Monday', [{ account: '6700', supplierId: '', debit: '1500', credit: '' }, { account: '1020', supplierId: '', debit: '', credit: '1500' }]);
+  await propose('Card fee missed on Monday', [
+    { account: '6700', supplierId: '', debit: '1500', credit: '' },
+    { account: '1020', supplierId: '', debit: '', credit: '1500' },
+  ]);
   // For the books: a bank balance that doesn't agree.
   await saveBankBalance(today(), '99,99,000', '');
 });
 
 const counts = async (role: 'owner' | 'gm' | 'accountant') => {
   const x = await waitingFor(w, role);
-  return { orders: x.orders.length, bills: x.bills.length, billsElsewhere: x.billsElsewhere.length, requests: x.requests.length, deliveries: x.deliveries.length,
-    suppliers: x.suppliers.length, costs: x.costs.length, adjustments: x.adjustments.length, differences: x.differences.length, due: x.due.length };
+  return {
+    orders: x.orders.length,
+    bills: x.bills.length,
+    billsElsewhere: x.billsElsewhere.length,
+    requests: x.requests.length,
+    deliveries: x.deliveries.length,
+    suppliers: x.suppliers.length,
+    costs: x.costs.length,
+    adjustments: x.adjustments.length,
+    differences: x.differences.length,
+    due: x.due.length,
+  };
 };
 
 describe('Today on a busy day', () => {
   it("the owner's list holds what only the owner decides, and knows what waits for the GM", async () => {
-    expect(await counts('owner')).toEqual({ orders: 1, bills: 1, billsElsewhere: 1, requests: 1, deliveries: 1, suppliers: 1, costs: 1, adjustments: 1, differences: 1, due: 1 });
+    expect(await counts('owner')).toEqual({
+      orders: 1,
+      bills: 1,
+      billsElsewhere: 1,
+      requests: 1,
+      deliveries: 1,
+      suppliers: 1,
+      costs: 1,
+      adjustments: 1,
+      differences: 1,
+      due: 1,
+    });
   });
 
   it("the GM's list holds what the GM decides, and none of the owner's approvals", async () => {
-    expect(await counts('gm')).toEqual({ orders: 1, bills: 1, billsElsewhere: 1, requests: 1, deliveries: 1, suppliers: 0, costs: 0, adjustments: 0, differences: 0, due: 1 });
+    expect(await counts('gm')).toEqual({
+      orders: 1,
+      bills: 1,
+      billsElsewhere: 1,
+      requests: 1,
+      deliveries: 1,
+      suppliers: 0,
+      costs: 0,
+      adjustments: 0,
+      differences: 0,
+      due: 1,
+    });
   });
 
   it("the accountant's list is the books' differences, not the GM's or the owner's decisions", async () => {
-    expect(await counts('accountant')).toEqual({ orders: 0, bills: 0, billsElsewhere: 0, requests: 0, deliveries: 0, suppliers: 0, costs: 0, adjustments: 0, differences: 1, due: 0 });
+    expect(await counts('accountant')).toEqual({
+      orders: 0,
+      bills: 0,
+      billsElsewhere: 0,
+      requests: 0,
+      deliveries: 0,
+      suppliers: 0,
+      costs: 0,
+      adjustments: 0,
+      differences: 1,
+      due: 0,
+    });
   });
 
   it('nobody is told about what they did themselves', async () => {
-    const chef = await noticesOf(w, 'chef');
+    // Every staff member receives, so the chef is told when someone else's order is confirmed: that is a delivery to take.
+    const chef = (await noticesOf(w, 'chef')).filter((n) => n.title !== 'Order confirmed with the supplier');
     expect(chef.some((n) => /order|request/i.test(n.title))).toBe(false);
     const gm = await noticesOf(w, 'gm');
     expect(gm.some((n) => /supplier|cost/i.test(n.title))).toBe(false);
@@ -102,13 +178,30 @@ describe('Today on a busy day', () => {
 
 /** A day's POS report with no voids: ₹1,61,700 paid after ₹3,300 of discounts, ₹52,200 of it by card, ₹31,500 in cash. */
 const REPORT: ReportInput = {
-  source: 'typed', raw: '', gross: '1,65,000', discounts: '3,300', cgst: '3,850', sgst: '3,850', vat: '', service: '', covers: '142', bills: '58',
-  card: '52,200', cash: '31,500', upi: '', transfer: '78,000', guestCredit: '', voids: [],
+  source: 'typed',
+  raw: '',
+  gross: '1,65,000',
+  discounts: '3,300',
+  cgst: '3,850',
+  sgst: '3,850',
+  vat: '',
+  service: '',
+  covers: '142',
+  bills: '58',
+  card: '52,200',
+  cash: '31,500',
+  upi: '',
+  transfer: '78,000',
+  guestCredit: '',
+  voids: [],
 };
 
 /** The props of every element in what a page returns, and of the elements inside those props. */
 function* propsIn(node: unknown): Generator<Record<string, unknown>> {
-  if (Array.isArray(node)) { for (const n of node) yield* propsIn(n); return; }
+  if (Array.isArray(node)) {
+    for (const n of node) yield* propsIn(n);
+    return;
+  }
   if (!node || typeof node !== 'object' || !('props' in node)) return;
   const props = (node as { props: Record<string, unknown> }).props;
   yield props;
@@ -138,13 +231,18 @@ describe('Today grades the cash by the limits the business signed', () => {
     expect(await proposeLimits(version, day, { cashTolerance: '₹100' }, 'Count to the rupee')).toEqual({ ok: true });
     await as(c.people.owner);
     expect(await signLimits(version)).toEqual({ ok: true });
-    expect(await activePolicy(c.outlet)).toMatchObject({ version, cashTolerance: 10_000, cashGmLimit: DEFAULT_POLICY.cashGmLimit });
+    expect(await activePolicy(c.outlet)).toMatchObject({
+      version,
+      cashTolerance: 10_000,
+      cashGmLimit: DEFAULT_POLICY.cashGmLimit,
+    });
     expect(DEFAULT_POLICY.cashTolerance).toBe(50_000); // what Today would grade by if it ignored the signed limits
 
     // The GM closes the day with the cash ₹300 short. The close holds the day to ₹100 too, so the GM says why first.
     await as(c.people.gm);
     const fd = new FormData();
-    fd.set('input', JSON.stringify(REPORT)); fd.set('date', day);
+    fd.set('input', JSON.stringify(REPORT));
+    fd.set('date', day);
     expect(await saveSalesReport(fd)).toMatchObject({ ok: true });
     expect(await saveSlip(day, '52,200')).toMatchObject({ ok: true });
     const expected = await rpc<number>('service', 'expected_cash', { p_outlet: c.outlet, p_date: day });

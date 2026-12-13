@@ -1,4 +1,3 @@
-
 import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
 import { accountHref } from '@/lib/links';
@@ -20,10 +19,22 @@ export default async function Ledgers() {
 
   return (
     <>
-      <PageHeader wide title="Trial balance" subtitle={debits === credits
-        ? <Status tone="ok">Debits equal credits</Status>
-        : <Status tone="stop">Out of balance by <Money kobo={debits - credits} /></Status>} />
-      {shown.length === 0 ? <EmptyState icon={BookOpen}>No balances yet.</EmptyState> : (
+      <PageHeader
+        wide
+        title="Trial balance"
+        subtitle={
+          debits === credits ? (
+            <Status tone="ok">Debits equal credits</Status>
+          ) : (
+            <Status tone="stop">
+              Out of balance by <Money kobo={debits - credits} />
+            </Status>
+          )
+        }
+      />
+      {shown.length === 0 ? (
+        <EmptyState icon={BookOpen}>No balances yet.</EmptyState>
+      ) : (
         <Card className="gap-0 overflow-hidden py-0">
           {/* A phone shows one balance per account, marked Dr or Cr, so the names have room; wider screens show both columns. */}
           <Table className="text-[0.9375rem] sm:text-base">
@@ -39,13 +50,25 @@ export default async function Ledgers() {
               {shown.map((r) => (
                 <TableRow key={r.account_code}>
                   <TableCell className="px-4 py-3 whitespace-normal">
-                    <Link href={accountHref(r.account_code)} className="hover:underline"><span className="figures block text-xs text-muted-foreground sm:mr-2 sm:inline sm:text-sm">{r.account_code}</span>{r.name}</Link>
+                    <Link href={accountHref(r.account_code)} className="hover:underline">
+                      <span className="block text-xs text-muted-foreground figures sm:mr-2 sm:inline sm:text-sm">
+                        {r.account_code}
+                      </span>
+                      {r.name}
+                    </Link>
                   </TableCell>
                   <TableCell className="px-4 py-3 text-right align-bottom sm:hidden">
-                    <Money kobo={Math.abs(r.net)} /><span className="ml-1.5 inline-block w-5 text-left text-xs font-medium text-muted-foreground">{r.net > 0 ? 'Dr' : 'Cr'}</span>
+                    <Money kobo={Math.abs(r.net)} />
+                    <span className="ml-1.5 inline-block w-5 text-left text-xs font-medium text-muted-foreground">
+                      {r.net > 0 ? 'Dr' : 'Cr'}
+                    </span>
                   </TableCell>
-                  <TableCell className="hidden py-3 text-right sm:table-cell">{r.net > 0 ? <Money kobo={r.net} /> : null}</TableCell>
-                  <TableCell className="hidden px-4 py-3 text-right sm:table-cell">{r.net < 0 ? <Money kobo={-r.net} /> : null}</TableCell>
+                  <TableCell className="hidden py-3 text-right sm:table-cell">
+                    {r.net > 0 ? <Money kobo={r.net} /> : null}
+                  </TableCell>
+                  <TableCell className="hidden px-4 py-3 text-right sm:table-cell">
+                    {r.net < 0 ? <Money kobo={-r.net} /> : null}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -53,12 +76,30 @@ export default async function Ledgers() {
               <TableRow className="font-semibold hover:bg-transparent">
                 <TableCell className="px-4 py-3.5 align-top">Totals</TableCell>
                 <TableCell className="space-y-2 px-4 py-3.5 text-right sm:hidden">
-                  {[['Dr', debits], ['Cr', credits]].map(([side, k]) => (
-                    <span key={side} className="block"><span className="total-rule inline-block py-1"><Money kobo={k as number} /></span><span className="ml-1.5 inline-block w-5 text-left text-xs font-medium text-muted-foreground">{side}</span></span>
+                  {[
+                    ['Dr', debits],
+                    ['Cr', credits],
+                  ].map(([side, k]) => (
+                    <span key={side} className="block">
+                      <span className="inline-block py-1 total-rule">
+                        <Money kobo={k as number} />
+                      </span>
+                      <span className="ml-1.5 inline-block w-5 text-left text-xs font-medium text-muted-foreground">
+                        {side}
+                      </span>
+                    </span>
                   ))}
                 </TableCell>
-                <TableCell className="hidden py-3.5 text-right sm:table-cell"><span className="total-rule inline-block py-1"><Money kobo={debits} /></span></TableCell>
-                <TableCell className="hidden px-4 py-3.5 text-right sm:table-cell"><span className="total-rule inline-block py-1"><Money kobo={credits} /></span></TableCell>
+                <TableCell className="hidden py-3.5 text-right sm:table-cell">
+                  <span className="inline-block py-1 total-rule">
+                    <Money kobo={debits} />
+                  </span>
+                </TableCell>
+                <TableCell className="hidden px-4 py-3.5 text-right sm:table-cell">
+                  <span className="inline-block py-1 total-rule">
+                    <Money kobo={credits} />
+                  </span>
+                </TableCell>
               </TableRow>
             </TableFooter>
           </Table>

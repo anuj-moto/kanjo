@@ -3,14 +3,26 @@ import { cancel, guestDevice, isTableCode, order } from '@/server/guest';
 import { GONE, NOT_HERE, UNCLEAR, clientIp, failed, readJson, refuse, reply, sameOrigin } from '../guard';
 
 // The same limits as place_guest_order's: up to 30 dishes, 20 of one dish and 40 in all, a note of up to 120 characters.
-const Place = z.object({
-  key: z.uuid(), // one per press of Place order, sent again on a retry
-  lines: z.array(z.object({
-    dish_id: z.uuid(),
-    qty: z.number().int().min(1).max(20),
-    note: z.string().trim().max(120).nullish().transform((n) => n || null),
-  })).min(1).max(30),
-}).refine((b) => b.lines.reduce((t, l) => t + l.qty, 0) <= 40);
+const Place = z
+  .object({
+    key: z.uuid(), // one per press of Place order, sent again on a retry
+    lines: z
+      .array(
+        z.object({
+          dish_id: z.uuid(),
+          qty: z.number().int().min(1).max(20),
+          note: z
+            .string()
+            .trim()
+            .max(120)
+            .nullish()
+            .transform((n) => n || null),
+        }),
+      )
+      .min(1)
+      .max(30),
+  })
+  .refine((b) => b.lines.reduce((t, l) => t + l.qty, 0) <= 40);
 
 const Cancel = z.object({ order_id: z.number().int().positive() });
 

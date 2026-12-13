@@ -7,7 +7,6 @@ import { fontVariables } from './fonts';
 import { PRODUCT_NAME } from '@/lib/brand';
 import './globals.css';
 
-
 export const metadata: Metadata = {
   title: { default: PRODUCT_NAME, template: `%s · ${PRODUCT_NAME}` },
   description: 'Financial control for restaurants: bills, orders, the day’s close and the books',

@@ -2,7 +2,11 @@
 // turns that text into blocks to draw, and nothing else: there are no links, images or HTML, so an answer can't fetch
 // anything or send anything anywhere. A markdown link keeps its words and loses its address; a web address stays text.
 
-export interface Inline { text: string; bold?: boolean; money?: boolean }
+export interface Inline {
+  text: string;
+  bold?: boolean;
+  money?: boolean;
+}
 export type Block = { kind: 'p'; parts: Inline[] } | { kind: 'ul' | 'ol'; items: Inline[][] };
 
 const MONEY = /(−?-?₹\s?\d[\d,]*(?:\.\d{1,2})?(?:\s?(?:k|m|bn|million|billion|lakh|lakhs|crore|crores)\b)?)/;
@@ -32,21 +36,33 @@ const NUMBER = /^\s*\d+[.)]\s+(.*)$/;
 export function blocks(text: string): Block[] {
   const out: Block[] = [];
   let para: string[] = [];
-  const flush = () => { if (para.length) out.push({ kind: 'p', parts: inline(para.join(' ')) }); para = []; };
+  const flush = () => {
+    if (para.length) out.push({ kind: 'p', parts: inline(para.join(' ')) });
+    para = [];
+  };
   for (const raw of text.replace(/\r/g, '').split('\n')) {
     const line = raw.trimEnd();
-    if (!line.trim() || /^\s*(?:-{3,}|\|?[\s:|-]+\|[\s:|-]*)$/.test(line)) { flush(); continue; }
-    const b = BULLET.exec(line), n = b ? null : NUMBER.exec(line);
+    if (!line.trim() || /^\s*(?:-{3,}|\|?[\s:|-]+\|[\s:|-]*)$/.test(line)) {
+      flush();
+      continue;
+    }
+    const b = BULLET.exec(line),
+      n = b ? null : NUMBER.exec(line);
     if (b || n) {
       flush();
       const kind = b ? 'ul' : 'ol';
       const last = out.at(-1);
       const item = inline((b ?? n)![1]!);
-      if (last && last.kind === kind) last.items.push(item); else out.push({ kind, items: [item] });
+      if (last && last.kind === kind) last.items.push(item);
+      else out.push({ kind, items: [item] });
       continue;
     }
     const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
-    if (heading) { flush(); out.push({ kind: 'p', parts: inline(`**${heading[1]!.replace(/\*\*/g, '')}**`) }); continue; }
+    if (heading) {
+      flush();
+      out.push({ kind: 'p', parts: inline(`**${heading[1]!.replace(/\*\*/g, '')}**`) });
+      continue;
+    }
     para.push(line.trim());
   }
   flush();

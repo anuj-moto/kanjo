@@ -31,8 +31,8 @@ select pg_temp.refused($q$select public.add_person('22222222-2222-2222-2222-2222
 insert into t values ('cook', public.add_person('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'Anjali (cook)', 'staff', '{receiving}'));
 select pg_temp.is('a new receiver can receive at once', public.can_receive('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook'))::text, 'true');
 select public.set_duties('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook'), 'aaaaaaaa-0000-0000-0000-000000000001', '{ordering}');
-select pg_temp.is('changing duties changes what they can do',
-  public.can_receive('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook'))::text || ',' || public.can_order('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook')), 'false,true');
+select pg_temp.is('every staff member still orders and receives, whatever duties are set',
+  public.can_receive('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook'))::text || ',' || public.can_order('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook')), 'true,true');
 select pg_temp.refused($q$select public.switch_off('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'Testing')$q$,
   '%yourself%', 'the owner can''t switch themselves off');
 select public.switch_off('22222222-2222-2222-2222-222222222222', (select id from t where name = 'cook'), 'aaaaaaaa-0000-0000-0000-000000000001', 'Left on 10 January');

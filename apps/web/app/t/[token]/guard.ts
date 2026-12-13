@@ -13,7 +13,8 @@ export const UNCLEAR = 'Something in that didn’t look right. Try again.';
 const TOO_BIG = 'That’s too much to send at once.';
 const BROKE = 'Something went wrong. Try again.';
 
-export const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+export const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const refuse = (status: number, error: string) => reply({ error }, status);
 
 /**
@@ -35,7 +36,9 @@ export function sameOrigin(request: Request, originRequired: boolean): boolean {
 }
 
 /** The JSON body, refused as too large (413) past 8 kB, before it is parsed, or as unclear (400) when it isn't JSON. */
-export async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
+export async function readJson(
+  request: Request,
+): Promise<{ ok: true; value: unknown } | { ok: false; response: Response }> {
   const tooBig = { ok: false as const, response: refuse(413, TOO_BIG) };
   const unclear = { ok: false as const, response: refuse(400, UNCLEAR) };
   const declared = Number(request.headers.get('content-length') ?? '0');
@@ -58,7 +61,10 @@ export async function readJson(request: Request): Promise<{ ok: true; value: unk
   }
   const bytes = new Uint8Array(size);
   let at = 0;
-  for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
+  for (const c of chunks) {
+    bytes.set(c, at);
+    at += c.byteLength;
+  }
   try {
     return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) };
   } catch {
@@ -76,7 +82,8 @@ export function clientIp(request: Request): string | null {
 // A refusal raised by a guest function comes back from PostgREST as a 400 with the function's own words. Postgres's own
 // errors can also come back as 400s (bad input, a broken check), and their messages name columns, constraints or values
 // in quotes: those are never shown.
-const POSTGRES_WORDING = /["\\]|violates|syntax|invalid input|out of range|value too long|null value|permission denied|json/i;
+const POSTGRES_WORDING =
+  /["\\]|violates|syntax|invalid input|out of range|value too long|null value|permission denied|json/i;
 
 /**
  * The answer when a guest database call fails: the database's refusal as a sentence (409), or else a plain line (500),

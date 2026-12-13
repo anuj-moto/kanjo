@@ -5,7 +5,16 @@ import { cn } from 'cn';
 import { DishControl, GuestTable } from '@/components/kanjo/guest/guest-table';
 import { Money } from '@/components/kanjo/money';
 import { PRODUCT_NAME } from '@/lib/brand';
-import { NO_DEVICE, isTableCode, knownDevice, menu, menuImage, view, type MenuCategory, type MenuDish } from '@/server/guest';
+import {
+  NO_DEVICE,
+  isTableCode,
+  knownDevice,
+  menu,
+  menuImage,
+  view,
+  type MenuCategory,
+  type MenuDish,
+} from '@/server/guest';
 import { DietMark } from '@/components/kanjo/menu/diet-mark';
 import { liveConfig } from '@/server/live';
 import { tableName } from '@/components/kanjo/floor/lines';
@@ -30,7 +39,12 @@ const NOINDEX = { index: false, follow: false };
 // the page body's own read then throws into this segment's error screen ("The menu didn't load"), not the global one.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   let got: Awaited<ReturnType<typeof load>>;
-  try { got = await load((await params).token); } catch (e) { unstable_rethrow(e); return { title: { absolute: PRODUCT_NAME }, robots: NOINDEX }; }
+  try {
+    got = await load((await params).token);
+  } catch (e) {
+    unstable_rethrow(e);
+    return { title: { absolute: PRODUCT_NAME }, robots: NOINDEX };
+  }
   if (!got) return { title: { absolute: 'Not found' }, robots: NOINDEX };
   const name = got.state.outlet.name;
   return {
@@ -44,7 +58,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The phone's browser bar in the restaurant's colour. */
 export async function generateViewport({ params }: Props): Promise<Viewport> {
   let got: Awaited<ReturnType<typeof load>>;
-  try { got = await load((await params).token); } catch (e) { unstable_rethrow(e); return {}; }
+  try {
+    got = await load((await params).token);
+  } catch (e) {
+    unstable_rethrow(e);
+    return {};
+  }
   return got ? { themeColor: brand(got.state.outlet.brand_colour).bg } : {};
 }
 
@@ -84,7 +103,16 @@ export default async function GuestPage({ params }: Props) {
       <header className="bg-[var(--g-brand)] px-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-5 text-[var(--g-on-brand)]">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {/* At the top of the page, so not lazy. */}
-          {logo ? <img src={logo} alt={`${state.outlet.name} logo`} width={48} height={48} className="size-12 shrink-0 rounded-xl bg-white object-contain p-1" /> : null}
+          {logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a public storage address, not set up for next/image
+            <img
+              src={logo}
+              alt={`${state.outlet.name} logo`}
+              width={48}
+              height={48}
+              className="size-12 shrink-0 rounded-xl bg-white object-contain p-1"
+            />
+          ) : null}
           <div className="min-w-0">
             <h1 className="font-title text-xl leading-tight font-semibold break-words">{state.outlet.name}</h1>
             <p className="mt-0.5 text-[0.9375rem] font-medium opacity-90">{tableName(state.table.label)}</p>
@@ -109,14 +137,29 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 function Menu({ categories }: { categories: MenuCategory[] }) {
   return (
     <section id="menu" aria-labelledby="menu-title" className="mt-8 scroll-mt-2">
-      <h2 id="menu-title" className="font-title text-lg leading-tight font-medium">Menu</h2>
-      {categories.length === 0 ? <p className="mt-3 text-muted-foreground">The menu isn’t ready yet. Please ask your waiter.</p> : null}
+      <h2 id="menu-title" className="font-title text-lg leading-tight font-medium">
+        Menu
+      </h2>
+      {categories.length === 0 ? (
+        <p className="mt-3 text-muted-foreground">The menu isn’t ready yet. Please ask your waiter.</p>
+      ) : null}
       {categories.length > 1 ? (
-        <nav aria-label="Menu sections" className="sticky top-0 z-20 -mx-4 mt-2 bg-background/95 px-4 py-2 backdrop-blur-md">
-          <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        <nav
+          aria-label="Menu sections"
+          className="sticky top-0 z-20 -mx-4 mt-2 bg-background/95 px-4 py-2 backdrop-blur-md"
+        >
+          <ul className="flex [scrollbar-width:none] gap-2 overflow-x-auto">
             {categories.map((c) => (
               <li key={c.id} className="shrink-0">
-                <a href={`#c-${c.id}`} className={cn('inline-flex h-11 items-center rounded-md border bg-card px-4 text-sm font-semibold whitespace-nowrap', FOCUS)}>{c.name}</a>
+                <a
+                  href={`#c-${c.id}`}
+                  className={cn(
+                    'inline-flex h-11 items-center rounded-md border bg-card px-4 text-sm font-semibold whitespace-nowrap',
+                    FOCUS,
+                  )}
+                >
+                  {c.name}
+                </a>
               </li>
             ))}
           </ul>
@@ -124,9 +167,15 @@ function Menu({ categories }: { categories: MenuCategory[] }) {
       ) : null}
       {categories.map((c) => (
         <section key={c.id} id={`c-${c.id}`} aria-labelledby={`h-${c.id}`} className="scroll-mt-16 pt-5">
-          <h3 id={`h-${c.id}`} className="font-title text-xl leading-tight font-medium">{c.name}</h3>
+          <h3 id={`h-${c.id}`} className="font-title text-xl leading-tight font-medium">
+            {c.name}
+          </h3>
           <ul className="mt-3 divide-y rounded-2xl bg-card">
-            {c.dishes.map((d) => <li key={d.id}><Dish dish={d} /></li>)}
+            {c.dishes.map((d) => (
+              <li key={d.id}>
+                <Dish dish={d} />
+              </li>
+            ))}
           </ul>
         </section>
       ))}
@@ -143,16 +192,26 @@ function Dish({ dish }: { dish: MenuDish }) {
         {dish.description ? <p className="mt-1 text-sm text-muted-foreground">{dish.description}</p> : null}
         <p className="mt-2">
           <Money kobo={dish.price_kobo} className="font-semibold" />
-          {dish.prep_minutes > 0 ? <span className="text-sm text-muted-foreground"> · About {dish.prep_minutes} min</span> : null}
+          {dish.prep_minutes > 0 ? (
+            <span className="text-sm text-muted-foreground"> · About {dish.prep_minutes} min</span>
+          ) : null}
         </p>
       </div>
       <div className="flex shrink-0 flex-col items-end justify-between gap-3">
         {dish.photo ? (
-          <img src={dish.photo} alt={dish.name} width={96} height={96} loading="lazy" decoding="async" className="size-24 rounded-xl bg-muted object-cover" />
+          // eslint-disable-next-line @next/next/no-img-element -- a public storage address, not set up for next/image
+          <img
+            src={dish.photo}
+            alt={dish.name}
+            width={96}
+            height={96}
+            loading="lazy"
+            decoding="async"
+            className="size-24 rounded-xl bg-muted object-cover"
+          />
         ) : null}
         <DishControl id={dish.id} name={dish.name} />
       </div>
     </div>
   );
 }
-

@@ -27,11 +27,25 @@ export default function Home() {
       <h1 className="mt-6 font-title text-xl font-medium">{PRODUCT_NAME}</h1>
       <p className="mt-1.5 text-muted-foreground">Phase 0 check: app → database → Claude.</p>
       <div className="mt-6">
-        <Label htmlFor="token" className="sr-only">Admin token</Label>
-        <Input id="token" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Admin token" type="password" />
+        <Label htmlFor="token" className="sr-only">
+          Admin token
+        </Label>
+        <Input
+          id="token"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder="Admin token"
+          type="password"
+        />
       </div>
-      <Button size="lg" className="mt-3" disabled={busy} onClick={run}>{busy ? <Spinner aria-hidden /> : <PlugZap aria-hidden />}Run check</Button>
-      {out ? <Card className="mt-6 p-4"><pre className="text-sm whitespace-pre-wrap">{out}</pre></Card> : null}
+      <Button size="lg" className="mt-3" disabled={busy} onClick={run}>
+        {busy ? <Spinner aria-hidden /> : <PlugZap aria-hidden />}Run check
+      </Button>
+      {out ? (
+        <Card className="mt-6 p-4">
+          <pre className="text-sm whitespace-pre-wrap">{out}</pre>
+        </Card>
+      ) : null}
     </main>
   );
 }

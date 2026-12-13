@@ -70,7 +70,7 @@ select pg_temp.is('and across the whole database nobody has places in two',
 select public.set_access(pg_temp.id('a_staff'), pg_temp.id('a_outlet2'), pg_temp.id('a_owner'), 'staff', '{ordering}');
 select pg_temp.is('an owner gives their own person a place at their second outlet',
   (select string_agg(role || ':' || array_to_string(duties, '+'), ',') from public.memberships where person_id = pg_temp.id('a_staff') and outlet_id = pg_temp.id('a_outlet2')),
-  'staff:ordering');
+  'staff:ordering+receiving');
 
 -- ---------------------------------------------------------------- an owner acts only on their own business's people
 select pg_temp.refused($q$select public.assert_manages(pg_temp.id('b_staff'), pg_temp.id('a_owner'))$q$,

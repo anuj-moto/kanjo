@@ -17,10 +17,16 @@ export function DietMark({ diet, labelled, className }: { diet: Diet | null; lab
   if (!diet) return null;
   const m = MARK[diet];
   return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground', className)}>
+    <span
+      className={cn('inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground', className)}
+    >
       <svg viewBox="0 0 16 16" className="size-3.5" role="img" aria-label={DIET_LABEL[diet]}>
         <rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke={m.colour} strokeWidth="1.6" />
-        {m.shape === 'dot' ? <circle cx="8" cy="8" r="3.6" fill={m.colour} /> : <path d="M8 4.2 12 11.4H4z" fill={m.colour} />}
+        {m.shape === 'dot' ? (
+          <circle cx="8" cy="8" r="3.6" fill={m.colour} />
+        ) : (
+          <path d="M8 4.2 12 11.4H4z" fill={m.colour} />
+        )}
       </svg>
       {labelled ? <span aria-hidden>{DIET_LABEL[diet]}</span> : null}
     </span>

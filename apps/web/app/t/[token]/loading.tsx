@@ -5,7 +5,9 @@ export default function GuestLoading() {
       <div className="h-[calc(env(safe-area-inset-top)+5.75rem)] bg-muted" />
       <div className="mx-auto max-w-xl space-y-3 px-4 pt-8">
         <div className="h-6 w-24 animate-pulse rounded-md bg-muted" />
-        {[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted" />)}
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted" />
+        ))}
       </div>
     </div>
   );

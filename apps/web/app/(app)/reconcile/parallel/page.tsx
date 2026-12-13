@@ -1,4 +1,3 @@
-
 import { FileSpreadsheet } from 'lucide-react';
 import { personNames } from '@/server/books';
 import { NEEDED_CLEAN_DAYS, parallelView } from '@/server/parallel';
@@ -27,43 +26,91 @@ export default async function Parallel() {
 
       <div className="rounded-2xl bg-card p-5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="font-semibold">{p.streak} clean {p.streak === 1 ? 'day' : 'days'} in a row</span>
+          <span className="font-semibold">
+            {p.streak} clean {p.streak === 1 ? 'day' : 'days'} in a row
+          </span>
           <span className="text-sm text-muted-foreground">{NEEDED_CLEAN_DAYS} needed</span>
         </div>
-        <Progress value={Math.min(100, (p.streak / NEEDED_CLEAN_DAYS) * 100)} aria-label={`${p.streak} of ${NEEDED_CLEAN_DAYS} clean days`} className="mt-2 h-2 bg-primary/15" />
-        <p className="mt-2 text-sm text-muted-foreground">A clean day: the sheet’s credit and cash purchases equal the books to the rupee. An explained difference is recorded, but the count starts again.</p>
+        <Progress
+          value={Math.min(100, (p.streak / NEEDED_CLEAN_DAYS) * 100)}
+          aria-label={`${p.streak} of ${NEEDED_CLEAN_DAYS} clean days`}
+          className="mt-2 h-2 bg-primary/15"
+        />
+        <p className="mt-2 text-sm text-muted-foreground">
+          A clean day: the sheet’s credit and cash purchases equal the books to the rupee. An explained difference is
+          recorded, but the count starts again.
+        </p>
         {p.signoff ? (
           <p className="mt-3 rounded-xl bg-success-soft px-4 py-3 text-sm font-medium text-success">
-            Signed off by {plainName(names.get(p.signoff.signed_by) ?? 'the accountant')} on {dayOf(new Date(p.signoff.signed_at))}: {p.signoff.clean_days} clean days to {longDate(p.signoff.through_day)}.
+            Signed off by {plainName(names.get(p.signoff.signed_by) ?? 'the accountant')} on{' '}
+            {dayOf(new Date(p.signoff.signed_at))}: {p.signoff.clean_days} clean days to{' '}
+            {longDate(p.signoff.through_day)}.
           </p>
-        ) : has(v, 'accountant') && !v.readOnly ? <SignRun streak={p.streak} needed={NEEDED_CLEAN_DAYS} /> : null}
+        ) : has(v, 'accountant') && !v.readOnly ? (
+          <SignRun streak={p.streak} needed={NEEDED_CLEAN_DAYS} />
+        ) : null}
       </div>
 
-      {!v.readOnly ? <Section title="Paste the old sheet"><SheetPaste month={month} /></Section> : null}
+      {!v.readOnly ? (
+        <Section title="Paste the old sheet">
+          <SheetPaste month={month} />
+        </Section>
+      ) : null}
 
-      <Section title="Day by day" aside={p.rows.length ? `${p.rows.filter((r) => r.clean).length} of ${p.rows.length} clean` : undefined}>
+      <Section
+        title="Day by day"
+        aside={p.rows.length ? `${p.rows.filter((r) => r.clean).length} of ${p.rows.length} clean` : undefined}
+      >
         {p.rows.length ? (
           <ul className="space-y-2">
             {p.rows.map((r) => (
               <li key={r.day} className="rounded-2xl bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{longDate(r.day)}</span>
-                  {r.clean ? <StatusBadge tone="ok">Clean</StatusBadge> : r.explanation ? <StatusBadge tone="wait">Explained</StatusBadge> : <StatusBadge tone="stop">Differs</StatusBadge>}
+                  {r.clean ? (
+                    <StatusBadge tone="ok">Clean</StatusBadge>
+                  ) : r.explanation ? (
+                    <StatusBadge tone="wait">Explained</StatusBadge>
+                  ) : (
+                    <StatusBadge tone="stop">Differs</StatusBadge>
+                  )}
                 </div>
                 <div className="mt-1.5 grid grid-cols-3 gap-2 text-sm">
                   <span className="text-muted-foreground" />
                   <span className="text-muted-foreground">Sheet</span>
                   <span className="text-muted-foreground">Books</span>
-                  <span>Credit</span><Money kobo={r.sheet_credit_kobo} /><Money kobo={r.app_credit_kobo} className={r.sheet_credit_kobo !== r.app_credit_kobo ? 'font-semibold text-destructive' : undefined} />
-                  <span>Cash</span><Money kobo={r.sheet_cash_kobo} /><Money kobo={r.app_cash_kobo} className={r.sheet_cash_kobo !== r.app_cash_kobo ? 'font-semibold text-destructive' : undefined} />
+                  <span>Credit</span>
+                  <Money kobo={r.sheet_credit_kobo} />
+                  <Money
+                    kobo={r.app_credit_kobo}
+                    className={r.sheet_credit_kobo !== r.app_credit_kobo ? 'font-semibold text-destructive' : undefined}
+                  />
+                  <span>Cash</span>
+                  <Money kobo={r.sheet_cash_kobo} />
+                  <Money
+                    kobo={r.app_cash_kobo}
+                    className={r.sheet_cash_kobo !== r.app_cash_kobo ? 'font-semibold text-destructive' : undefined}
+                  />
                 </div>
-                {r.explanation ? <p className="mt-1.5 text-sm text-muted-foreground">“{r.explanation}”</p> : !r.clean && !v.readOnly ? <ExplainDay day={r.day} /> : null}
+                {r.explanation ? (
+                  <p className="mt-1.5 text-sm text-muted-foreground">“{r.explanation}”</p>
+                ) : !r.clean && !v.readOnly ? (
+                  <ExplainDay day={r.day} />
+                ) : null}
               </li>
             ))}
           </ul>
-        ) : <EmptyState icon={FileSpreadsheet} title="No sheet pasted yet">Paste the old purchases sheet for a month to compare it with the books, day by day.</EmptyState>}
+        ) : (
+          <EmptyState icon={FileSpreadsheet} title="No sheet pasted yet">
+            Paste the old purchases sheet for a month to compare it with the books, day by day.
+          </EmptyState>
+        )}
       </Section>
-      {p.sheets.length ? <p className="mt-4 text-xs text-muted-foreground">Sheets pasted: {p.sheets.map((s) => `${s.month.slice(0, 7)} (${s.lines} rows)`).join(', ')}.</p> : null}
+      {p.sheets.length ? (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Sheets pasted: {p.sheets.map((s) => `${s.month.slice(0, 7)} (${s.lines} rows)`).join(', ')}.
+        </p>
+      ) : null}
     </div>
   );
 }

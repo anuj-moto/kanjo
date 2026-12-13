@@ -3,7 +3,10 @@ import lightBulbs from '@/public/photos/light-bulbs.jpg';
 import barista from '@/public/photos/barista.jpg';
 import vintageTavern from '@/public/photos/vintage-tavern.jpg';
 
-export interface Photo { src: StaticImageData; position: string }
+export interface Photo {
+  src: StaticImageData;
+  position: string;
+}
 
 /**
  * The photographs around signing in. Each is CC0 (public domain), from Wikimedia Commons, so none needs a credit on the

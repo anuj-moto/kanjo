@@ -26,5 +26,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     notifications: w.unread + (isOwner ? w.due.length : 0),
   };
   const badges = Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
-  return <AppShell viewer={{ ...v, outlet: v.outlet }} badges={badges}>{children}</AppShell>;
+  return (
+    <AppShell viewer={{ ...v, outlet: v.outlet }} badges={badges}>
+      {children}
+    </AppShell>
+  );
 }

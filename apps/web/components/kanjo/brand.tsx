@@ -8,9 +8,25 @@ import { Avatar as AvatarRoot, AvatarFallback } from '@/components/ui/avatar';
  * the macron of the ō in the brand's blue. `animated` lets it rise into place (the splash). Sized with a text-* class;
  * its capitals stand as tall as capitals of that size would.
  */
-export function Wordmark({ className, animated, title = PRODUCT_NAME }: { className?: string; animated?: boolean; title?: string }) {
+export function Wordmark({
+  className,
+  animated,
+  title = PRODUCT_NAME,
+}: {
+  className?: string;
+  animated?: boolean;
+  title?: string;
+}) {
   return (
-    <span role="img" aria-label={title} className={cn('inline-block text-2xl leading-none whitespace-nowrap select-none', animated && 'animate-rise', className)}>
+    <span
+      role="img"
+      aria-label={title}
+      className={cn(
+        'inline-block text-2xl leading-none whitespace-nowrap select-none',
+        animated && 'animate-rise',
+        className,
+      )}
+    >
       <svg aria-hidden viewBox={WORDMARK.viewBox} className="block h-[0.91em] w-auto overflow-visible">
         <path d={WORDMARK.letters} fill="currentColor" />
         <path d={WORDMARK.macron} className="fill-wordmark-bar" />
@@ -20,9 +36,21 @@ export function Wordmark({ className, animated, title = PRODUCT_NAME }: { classN
 }
 
 /** The lockup: the wordmark alone, sized for where it sits. */
-export function Lockup({ size = 'md', className, tone = 'ink' }: { size?: 'sm' | 'md' | 'lg'; className?: string; tone?: 'ink' | 'light' }) {
+export function Lockup({
+  size = 'md',
+  className,
+  tone = 'ink',
+}: {
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+  tone?: 'ink' | 'light';
+}) {
   const text = { sm: 'text-[1.875rem]', md: 'text-[2.25rem]', lg: 'text-[3.5rem]' }[size];
-  return <Wordmark className={cn(text, tone === 'light' ? 'text-white [--wordmark-bar:#5b8cff]' : 'text-foreground', className)} />;
+  return (
+    <Wordmark
+      className={cn(text, tone === 'light' ? 'text-white [--wordmark-bar:#5b8cff]' : 'text-foreground', className)}
+    />
+  );
 }
 
 /** The mark as a tile: black, a white k under the blue macron. The app icon is the same picture. */
@@ -38,12 +66,26 @@ export function KanjoMark({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg
   );
 }
 
-export function Avatar({ text, muted, size = 'md', className }: { text: string; muted?: boolean; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+export function Avatar({
+  text,
+  muted,
+  size = 'md',
+  className,
+}: {
+  text: string;
+  muted?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  className?: string;
+}) {
   const s = { sm: 'size-8', md: 'size-10', lg: 'size-14' }[size];
   const t = { sm: 'text-xs', md: 'text-sm', lg: 'text-lg' }[size];
   return (
     <AvatarRoot aria-hidden className={cn(s, className)}>
-      <AvatarFallback className={cn('font-semibold', t, muted ? 'bg-muted text-muted-foreground' : 'bg-mint text-foreground')}>{text}</AvatarFallback>
+      <AvatarFallback
+        className={cn('font-semibold', t, muted ? 'bg-muted text-muted-foreground' : 'bg-mint text-foreground')}
+      >
+        {text}
+      </AvatarFallback>
     </AvatarRoot>
   );
 }

@@ -38,15 +38,15 @@ inventing a name. Plan: `/Users/anuj/.claude/plans/the-whole-app-seems-cosmic-st
 
 Amounts stay integers in minor units (1/100 of a rupee: paise). The type stays `Kobo`; add `export type Paise = Kobo`.
 
-| Name | Behaviour |
-|---|---|
-| `kobo(n)` | unchanged (asserts an integer) |
-| `inr(rupees: number): Kobo` | whole rupees → minor units (replaces the old currency's helper) |
-| `formatRupees(minor: number): string` | `₹1,23,456`; `₹1,23,456.50` (decimals only when not zero); `₹0`; negative `−₹500` (U+2212). Indian grouping (en-IN) |
-| `parseRupees(input: string): Kobo` | accepts an optional `₹`, `Rs`, `Rs.` or `INR` prefix (any case, optional space), Indian grouping (`1,23,456.50`), western grouping (`123,456.50`) or none (`123456`); 0 or 2 decimals; refuses `12.5`, negatives and anything else with `Error('Unclear amount: "<input>"')` |
-| `compactRupees(minor: number): string` | chart axes: under ₹1,000 `₹950`; under ₹1 lakh `₹12.5K`; under ₹1 crore `₹1.2L`; else `₹3.4Cr` (at most one decimal, trailing `.0` dropped) |
-| `moneyParts(minor: number)` | `{ sign: '' \| '−', symbol: '₹', whole: '1,23,456', fraction: '' \| '50' }` (what `<Money>` renders) |
-| `plainRupees(minor: number): string` | Indian grouping without the ₹, for a value put back into a field: `4,80,000`, `45.50`, negative with `-` (final fix wave) |
+| Name                                   | Behaviour                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kobo(n)`                              | unchanged (asserts an integer)                                                                                                                                                                                                                                               |
+| `inr(rupees: number): Kobo`            | whole rupees → minor units (replaces the old currency's helper)                                                                                                                                                                                                              |
+| `formatRupees(minor: number): string`  | `₹1,23,456`; `₹1,23,456.50` (decimals only when not zero); `₹0`; negative `−₹500` (U+2212). Indian grouping (en-IN)                                                                                                                                                          |
+| `parseRupees(input: string): Kobo`     | accepts an optional `₹`, `Rs`, `Rs.` or `INR` prefix (any case, optional space), Indian grouping (`1,23,456.50`), western grouping (`123,456.50`) or none (`123456`); 0 or 2 decimals; refuses `12.5`, negatives and anything else with `Error('Unclear amount: "<input>"')` |
+| `compactRupees(minor: number): string` | chart axes: under ₹1,000 `₹950`; under ₹1 lakh `₹12.5K`; under ₹1 crore `₹1.2L`; else `₹3.4Cr` (at most one decimal, trailing `.0` dropped)                                                                                                                                  |
+| `moneyParts(minor: number)`            | `{ sign: '' \| '−', symbol: '₹', whole: '1,23,456', fraction: '' \| '50' }` (what `<Money>` renders)                                                                                                                                                                         |
+| `plainRupees(minor: number): string`   | Indian grouping without the ₹, for a value put back into a field: `4,80,000`, `45.50`, negative with `-` (final fix wave)                                                                                                                                                    |
 
 The old currency's formatter, parser and amount helper were kept as deprecated aliases during the sweep and are
 deleted (A7b).
@@ -60,19 +60,19 @@ deleted (A7b).
 - `Policy`: the old city-named cutoff and lock keys become `cutoffHour` (6) and `lockHour` (11).
 - India default limits (`DEFAULT_POLICY` in core, and `default_policy_body()` in SQL, identical):
 
-| Key | Value | Meaning |
-|---|---|---|
-| `unitPriceTolerancePct` | 10 | price rise the GM can clear |
-| `ownerApprovalPricePct` | 15 | above this the owner approves |
-| `orderTotalTolerancePct` | 5 | bill against its order |
-| `noOrderLimit` | 2500000 | ₹25,000: biggest bill without an order |
-| `maxBillAgeDays` | 7 | oldest bill date accepted |
-| `lineRounding` | 100 | ₹1 |
-| `cashTolerance` | 50000 | ₹500: cash difference that posts without a note |
-| `cashGmLimit` | 200000 | ₹2,000: cash difference the GM can explain |
-| `duplicateWindowMinutes` | 10 | same supplier and amount |
-| `cutoffHour` | 6 | business day turns at 06:00 IST |
-| `lockHour` | 11 | the previous day locks at 11:00 IST |
+| Key                      | Value   | Meaning                                         |
+| ------------------------ | ------- | ----------------------------------------------- |
+| `unitPriceTolerancePct`  | 10      | price rise the GM can clear                     |
+| `ownerApprovalPricePct`  | 15      | above this the owner approves                   |
+| `orderTotalTolerancePct` | 5       | bill against its order                          |
+| `noOrderLimit`           | 2500000 | ₹25,000: biggest bill without an order          |
+| `maxBillAgeDays`         | 7       | oldest bill date accepted                       |
+| `lineRounding`           | 100     | ₹1                                              |
+| `cashTolerance`          | 50000   | ₹500: cash difference that posts without a note |
+| `cashGmLimit`            | 200000  | ₹2,000: cash difference the GM can explain      |
+| `duplicateWindowMinutes` | 10      | same supplier and amount                        |
+| `cutoffHour`             | 6       | business day turns at 06:00 IST                 |
+| `lockHour`               | 11      | the previous day locks at 11:00 IST             |
 
 ## Phones (`packages/core/src/people.ts`, `countries.ts`)
 
@@ -152,69 +152,69 @@ carries the same names.
 **Signatures** (all `SECURITY DEFINER` functions that are new or redefined: `revoke execute … from public, anon,
 authenticated; grant execute … to service_role;` unless today they are deliberately callable by `authenticated`):
 
-| Function | Notes |
-|---|---|
-| `business_date_for(p_at timestamptz) returns date` | body now Asia/Kolkata, cutoff 6 |
-| `lock_instant(p_date date) returns timestamptz` | next day 11:00 Asia/Kolkata |
-| `money_text(p_minor bigint) returns text` | exactly `formatRupees`; replaces the old currency's formatter, which is dropped once no function calls it |
-| `membership_live(p_outlet uuid, p_from date, p_to date, p_ended timestamptz) returns boolean` | dates live on today's IST business date AND the outlet's business is `active`; replaces the 3-argument version (dropped) |
-| `default_policy_body() returns jsonb` | the India defaults above |
-| `policy_in_force(p_business uuid, p_on date) returns policies` | signed by an owner and an accountant of that business; replaces `policy_in_force(date)` (dropped) |
-| `policy_value(p_outlet uuid, p_key text) returns bigint` | replaces `policy_value(text)` (dropped) |
-| `outlet_business(p_outlet uuid) returns uuid` | helper |
-| `person_business(p_person uuid) returns uuid` | helper: the business of the person's live memberships |
-| `platform_admins` table | `person_id uuid pk references people`, `added_by uuid references people`, `added_at timestamptz not null default now()`; RLS on, no policies |
-| `is_platform_admin(p_person uuid) returns boolean`, `assert_platform_admin(p_person uuid)` | |
-| `bootstrap_platform_admin(p_name text, p_phone text, p_pin text) returns uuid` | refused once any platform admin exists |
-| `pin_attempt(p_phone text, p_pin text) returns jsonb` | shared lookup, lock and compare |
-| `sign_in_with_pin(p_phone text, p_pin text) returns jsonb` | as today plus `business_id`, and reason `suspended` |
-| `sign_in_platform(p_phone text, p_pin text) returns jsonb` | `{ok, reason?, until?, person_id, session_version}` for platform admins only; reasons exactly `wrong` (unknown phone or wrong PIN), `locked` (with `until`), `not_admin` (right PIN, not a platform admin) |
-| `create_business(p_by uuid, p_name text, p_settings jsonb, p_outlet_name text, p_owner_name text, p_owner_phone text, p_pin text) returns jsonb` | `{business_id, outlet_id, owner_id}`; settings keys: `legal_name`, `gstin`, `address`, `state`, `gst_rate_bp`, `service_charge_bp`, `discount_limit_kobo`; owner's PIN is temporary; limits = `default_policy_body()` as policy-1.0, with `proposed_by` null (set up by Kanjō) |
-| `update_business_settings(p_by uuid, p_business uuid, p_settings jsonb)` | settings keys above plus `name`; only keys present change; a text key (`legal_name`, `gstin`, `address`, `state`) sent as null or blank is cleared; `name` can't be cleared; a numeric key (`gst_rate_bp`, `service_charge_bp`, `discount_limit_kobo`) sent as null is refused. `create_business`: keys left out take the column defaults |
-| `set_business_status(p_by uuid, p_business uuid, p_status text, p_reason text)` | |
-| `platform_add_outlet(p_by uuid, p_business uuid, p_name text, p_sales_source text default 'pos_report') returns uuid` | |
-| `platform_set_outlet_setting(p_by uuid, p_outlet uuid, p_key text, p_value text)` | key `sales_source` (M2 adds more) |
-| `platform_set_pin(p_by uuid, p_person uuid, p_pin text)` | temporary PIN for a locked-out owner |
+| Function                                                                                                                                         | Notes                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `business_date_for(p_at timestamptz) returns date`                                                                                               | body now Asia/Kolkata, cutoff 6                                                                                                                                                                                                                                                                                                           |
+| `lock_instant(p_date date) returns timestamptz`                                                                                                  | next day 11:00 Asia/Kolkata                                                                                                                                                                                                                                                                                                               |
+| `money_text(p_minor bigint) returns text`                                                                                                        | exactly `formatRupees`; replaces the old currency's formatter, which is dropped once no function calls it                                                                                                                                                                                                                                 |
+| `membership_live(p_outlet uuid, p_from date, p_to date, p_ended timestamptz) returns boolean`                                                    | dates live on today's IST business date AND the outlet's business is `active`; replaces the 3-argument version (dropped)                                                                                                                                                                                                                  |
+| `default_policy_body() returns jsonb`                                                                                                            | the India defaults above                                                                                                                                                                                                                                                                                                                  |
+| `policy_in_force(p_business uuid, p_on date) returns policies`                                                                                   | signed by an owner and an accountant of that business; replaces `policy_in_force(date)` (dropped)                                                                                                                                                                                                                                         |
+| `policy_value(p_outlet uuid, p_key text) returns bigint`                                                                                         | replaces `policy_value(text)` (dropped)                                                                                                                                                                                                                                                                                                   |
+| `outlet_business(p_outlet uuid) returns uuid`                                                                                                    | helper                                                                                                                                                                                                                                                                                                                                    |
+| `person_business(p_person uuid) returns uuid`                                                                                                    | helper: the business of the person's live memberships                                                                                                                                                                                                                                                                                     |
+| `platform_admins` table                                                                                                                          | `person_id uuid pk references people`, `added_by uuid references people`, `added_at timestamptz not null default now()`; RLS on, no policies                                                                                                                                                                                              |
+| `is_platform_admin(p_person uuid) returns boolean`, `assert_platform_admin(p_person uuid)`                                                       |                                                                                                                                                                                                                                                                                                                                           |
+| `bootstrap_platform_admin(p_name text, p_phone text, p_pin text) returns uuid`                                                                   | refused once any platform admin exists                                                                                                                                                                                                                                                                                                    |
+| `pin_attempt(p_phone text, p_pin text) returns jsonb`                                                                                            | shared lookup, lock and compare                                                                                                                                                                                                                                                                                                           |
+| `sign_in_with_pin(p_phone text, p_pin text) returns jsonb`                                                                                       | as today plus `business_id`, and reason `suspended`                                                                                                                                                                                                                                                                                       |
+| `sign_in_platform(p_phone text, p_pin text) returns jsonb`                                                                                       | `{ok, reason?, until?, person_id, session_version}` for platform admins only; reasons exactly `wrong` (unknown phone or wrong PIN), `locked` (with `until`), `not_admin` (right PIN, not a platform admin)                                                                                                                                |
+| `create_business(p_by uuid, p_name text, p_settings jsonb, p_outlet_name text, p_owner_name text, p_owner_phone text, p_pin text) returns jsonb` | `{business_id, outlet_id, owner_id}`; settings keys: `legal_name`, `gstin`, `address`, `state`, `gst_rate_bp`, `service_charge_bp`, `discount_limit_kobo`; owner's PIN is temporary; limits = `default_policy_body()` as policy-1.0, with `proposed_by` null (set up by Kanjō)                                                            |
+| `update_business_settings(p_by uuid, p_business uuid, p_settings jsonb)`                                                                         | settings keys above plus `name`; only keys present change; a text key (`legal_name`, `gstin`, `address`, `state`) sent as null or blank is cleared; `name` can't be cleared; a numeric key (`gst_rate_bp`, `service_charge_bp`, `discount_limit_kobo`) sent as null is refused. `create_business`: keys left out take the column defaults |
+| `set_business_status(p_by uuid, p_business uuid, p_status text, p_reason text)`                                                                  |                                                                                                                                                                                                                                                                                                                                           |
+| `platform_add_outlet(p_by uuid, p_business uuid, p_name text, p_sales_source text default 'pos_report') returns uuid`                            |                                                                                                                                                                                                                                                                                                                                           |
+| `platform_set_outlet_setting(p_by uuid, p_outlet uuid, p_key text, p_value text)`                                                                | key `sales_source` (M2 adds more)                                                                                                                                                                                                                                                                                                         |
+| `platform_set_pin(p_by uuid, p_person uuid, p_pin text)`                                                                                         | temporary PIN for a locked-out owner                                                                                                                                                                                                                                                                                                      |
 
 `bootstrap_owner` is dropped. Every platform function writes an audit row with `business_id` and
 `detail.platform = true`.
 
 ## Wording (users must never see the old client)
 
-| Old | New |
-|---|---|
-| the previous owner's name (mid-sentence) | the owner |
-| the previous owner's name (sentence start) | The owner |
-| the previous owner's name with 's | the owner's |
-| his / him (meaning the previous owner) | their / them |
-| a label or chip with the previous owner's name | `Owner` |
-| `With` and the previous owner's name | `With the owner` |
-| `Ask` and the previous owner's name | `Ask the owner` |
-| Ask Kanjō's instructions addressing the previous owner | address the person asking as "you" |
-| a notice where the owner's real name helps | their display name from the data (e.g. `person_name(p_by)`) |
-| Ask Kanjō | `ASSISTANT_NAME` (Ask Kanjō) |
-| the previous client's restaurant name | the business's or outlet's own name, or drop it |
-| the previous client's bank (slip, settlement, card clearing) | card (card slip, card settlement, card clearing) |
-| the old currency's name and symbol | rupees, ₹ |
-| kobo (in anything a user reads) | paise |
-| the old city's time | India time (IST) |
-| the previous client's examples (names, suppliers, places, phone numbers) | Indian ones (e.g. Ravi, Priya, "Fresh Farm Vegetables", Bandra, `98765 43210`) |
-| VAT (on sales) | GST (a bar's state VAT on alcohol is the exception: it posts with GST, to 2300 GST and VAT payable) |
+| Old                                                                      | New                                                                                                 |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| the previous owner's name (mid-sentence)                                 | the owner                                                                                           |
+| the previous owner's name (sentence start)                               | The owner                                                                                           |
+| the previous owner's name with 's                                        | the owner's                                                                                         |
+| his / him (meaning the previous owner)                                   | their / them                                                                                        |
+| a label or chip with the previous owner's name                           | `Owner`                                                                                             |
+| `With` and the previous owner's name                                     | `With the owner`                                                                                    |
+| `Ask` and the previous owner's name                                      | `Ask the owner`                                                                                     |
+| Ask Kanjō's instructions addressing the previous owner                   | address the person asking as "you"                                                                  |
+| a notice where the owner's real name helps                               | their display name from the data (e.g. `person_name(p_by)`)                                         |
+| Ask Kanjō                                                                | `ASSISTANT_NAME` (Ask Kanjō)                                                                        |
+| the previous client's restaurant name                                    | the business's or outlet's own name, or drop it                                                     |
+| the previous client's bank (slip, settlement, card clearing)             | card (card slip, card settlement, card clearing)                                                    |
+| the old currency's name and symbol                                       | rupees, ₹                                                                                           |
+| kobo (in anything a user reads)                                          | paise                                                                                               |
+| the old city's time                                                      | India time (IST)                                                                                    |
+| the previous client's examples (names, suppliers, places, phone numbers) | Indian ones (e.g. Ravi, Priya, "Fresh Farm Vegetables", Bandra, `98765 43210`)                      |
+| VAT (on sales)                                                           | GST (a bar's state VAT on alcohol is the exception: it posts with GST, to 2300 GST and VAT payable) |
 
 Comments are reworded in the same pass. Old migrations, the old stress-test report and specs are history and stay as
 they are.
 
 ## File ownership
 
-| Package | Owns |
-|---|---|
-| A1 India building blocks | `packages/core/src/{money,days,policy,countries,people,brand,index}.ts`, `packages/core/test/{money,days}.test.ts`, `apps/web/lib/{brand,duties}.ts` |
-| A2 Database | `supabase/**` (migrations, seed, tests, demo), `apps/web/test/support/world.ts`, `apps/web/test/sim/week.sim.ts` |
-| A3 App foundation | `apps/web/server/{session,dates,policy,auth,people}.ts`, `apps/web/app/actions.ts`, `apps/web/components/kanjo/{money.tsx,money-input.tsx,phone-field.tsx,format.ts}` |
-| A4-S1 | `apps/web/app/(app)/` folders starting a–m |
-| A4-S2 | `apps/web/app/(app)/` folders starting n–z, other files directly in `apps/web/app/(app)/`, and root app files (`apps/web/app/*` except `actions.ts`, `page.tsx`, `login/`, `platform/`, `loading.tsx`, `icon.svg`, `apple-icon.tsx`, `app-icon/`) including `layout.tsx`, `manifest.ts` |
-| A4-S3 | `apps/web/server/**` (except A3's files and `server/platform/`), `apps/web/lib/**` (except `brand.ts`, `duties.ts`, `signed-cookie.ts`) |
-| A4-S4 | `apps/web/components/**` (except A3's files, `components/kanjo/auth/`, `components/kanjo/brand.tsx`, `components/kanjo/wordmark-paths.ts`), `packages/core/src/**` (except A1's files), `packages/reader/src/**` |
+| Package                       | Owns                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1 India building blocks      | `packages/core/src/{money,days,policy,countries,people,brand,index}.ts`, `packages/core/test/{money,days}.test.ts`, `apps/web/lib/{brand,duties}.ts`                                                                                                                                                             |
+| A2 Database                   | `supabase/**` (migrations, seed, tests, demo), `apps/web/test/support/world.ts`, `apps/web/test/sim/week.sim.ts`                                                                                                                                                                                                 |
+| A3 App foundation             | `apps/web/server/{session,dates,policy,auth,people}.ts`, `apps/web/app/actions.ts`, `apps/web/components/kanjo/{money.tsx,money-input.tsx,phone-field.tsx,format.ts}`                                                                                                                                            |
+| A4-S1                         | `apps/web/app/(app)/` folders starting a–m                                                                                                                                                                                                                                                                       |
+| A4-S2                         | `apps/web/app/(app)/` folders starting n–z, other files directly in `apps/web/app/(app)/`, and root app files (`apps/web/app/*` except `actions.ts`, `page.tsx`, `login/`, `platform/`, `loading.tsx`, `icon.svg`, `apple-icon.tsx`, `app-icon/`) including `layout.tsx`, `manifest.ts`                          |
+| A4-S3                         | `apps/web/server/**` (except A3's files and `server/platform/`), `apps/web/lib/**` (except `brand.ts`, `duties.ts`, `signed-cookie.ts`)                                                                                                                                                                          |
+| A4-S4                         | `apps/web/components/**` (except A3's files, `components/kanjo/auth/`, `components/kanjo/brand.tsx`, `components/kanjo/wordmark-paths.ts`), `packages/core/src/**` (except A1's files), `packages/reader/src/**`                                                                                                 |
 | A5 Platform console and brand | `apps/web/app/platform/**`, `apps/web/server/platform/**`, `apps/web/lib/signed-cookie.ts`, `apps/web/components/kanjo/auth/**`, `apps/web/components/kanjo/{brand.tsx,wordmark-paths.ts}`, `apps/web/app/{login/**,page.tsx,loading.tsx,icon.svg,apple-icon.tsx,app-icon/**}`, `apps/web/scripts/bootstrap.mjs` |
-| A6 Tests | `apps/web/test/**` (except `support/world.ts` and `sim/`), `apps/web/e2e/**`, `packages/core/test/**` (except A1's two files), `packages/reader/test/**` |
-| Me (integration) | this contract, `README.md`, `.github/**`, `package.json` files, and anything unassigned |
+| A6 Tests                      | `apps/web/test/**` (except `support/world.ts` and `sim/`), `apps/web/e2e/**`, `packages/core/test/**` (except A1's two files), `packages/reader/test/**`                                                                                                                                                         |
+| Me (integration)              | this contract, `README.md`, `.github/**`, `package.json` files, and anything unassigned                                                                                                                                                                                                                          |

@@ -9,7 +9,9 @@ import { plain } from '../test/support/names';
 // with nothing they can change.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E admin'); });
+test.beforeAll(() => {
+  w = world('E2E admin');
+});
 
 /** Her ten-digit mobile number as typed, with India (+91) picked. */
 const phone = `9022${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`;
@@ -26,7 +28,10 @@ async function signInWithPin(page: Page, type: string, pin: string) {
   await page.getByLabel('PIN, 6 digits').fill(pin);
 }
 
-test('the owner adds a receiver and sets a temporary PIN; she signs in with it and chooses her own', async ({ page, context }) => {
+test('the owner adds a receiver and sets a temporary PIN; she signs in with it and chooses her own', async ({
+  page,
+  context,
+}) => {
   await signIn(context, w.people.owner);
   await page.goto('/people');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -58,7 +63,10 @@ test('the owner adds a receiver and sets a temporary PIN; she signs in with it a
   await expect(page).toHaveURL(/\/home$/);
 });
 
-test('viewing the app as the GM shows the GM’s screens, read only, until the owner stops', async ({ page, context }) => {
+test('viewing the app as the GM shows the GM’s screens, read only, until the owner stops', async ({
+  page,
+  context,
+}) => {
   await signIn(context, w.people.owner);
   await page.goto('/view-as');
   await page.getByRole('button', { name: w.people.gm.name }).click();

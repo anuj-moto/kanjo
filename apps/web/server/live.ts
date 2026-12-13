@@ -38,10 +38,13 @@ async function broadcast(channels: string[]): Promise<void> {
       method: 'POST',
       cache: 'no-store',
       headers: { ...(await headers('service')), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: channels.map((topic) => ({ topic, event: EVENT, payload: {}, private: false })) }),
+      body: JSON.stringify({
+        messages: channels.map((topic) => ({ topic, event: EVENT, payload: {}, private: false })),
+      }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
-    if (!res.ok) console.error(`Live update not sent (${res.status})`, (await res.text().catch(() => '')).slice(0, 200));
+    if (!res.ok)
+      console.error(`Live update not sent (${res.status})`, (await res.text().catch(() => '')).slice(0, 200));
   } catch (e) {
     console.error('Live update not sent', e);
   }
@@ -53,11 +56,18 @@ async function broadcast(channels: string[]): Promise<void> {
  */
 export function ping(channels: string[]): void {
   try {
-    const wanted = [...new Set((Array.isArray(channels) ? channels : []).filter((c): c is string => typeof c === 'string' && c.length > 0))];
+    const wanted = [
+      ...new Set(
+        (Array.isArray(channels) ? channels : []).filter((c): c is string => typeof c === 'string' && c.length > 0),
+      ),
+    ];
     if (!wanted.length) return;
     const mode = liveMode();
     if (mode === 'off') return;
-    if (mode === 'record') { livePings.push(...wanted); return; }
+    if (mode === 'record') {
+      livePings.push(...wanted);
+      return;
+    }
     try {
       after(() => broadcast(wanted));
     } catch {

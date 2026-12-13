@@ -15,13 +15,15 @@ export function tallyVoucherType(e: Pick<BookEntry, 'entry_type' | 'journal_line
   const money = e.journal_lines.filter((l) => MONEY_ACCOUNTS.has(l.account_code));
   if (!money.length) return 'Journal';
   if (money.length === e.journal_lines.length) return 'Contra';
-  const out = money.some((l) => l.credit_kobo > 0), into = money.some((l) => l.debit_kobo > 0);
+  const out = money.some((l) => l.credit_kobo > 0),
+    into = money.some((l) => l.debit_kobo > 0);
   if (out && !into) return 'Payment';
   if (into && !out) return 'Receipt';
   return 'Journal';
 }
 
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+const xml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 export interface TallyNames {
   /** The Tally ledger for an account; falls back to the account's own name. */
@@ -31,8 +33,11 @@ export interface TallyNames {
 }
 
 export const tallyLedgerFor = (l: BookLine, names: TallyNames) =>
-  (l.supplier_id && (l.account_code === '2000' || l.account_code === '1400') ? names.supplier(l.supplier_id) : undefined)
-  ?? names.ledger(l.account_code) ?? accountName(l.account_code);
+  (l.supplier_id && (l.account_code === '2000' || l.account_code === '1400')
+    ? names.supplier(l.supplier_id)
+    : undefined) ??
+  names.ledger(l.account_code) ??
+  accountName(l.account_code);
 
 /** One entry as a Tally voucher. */
 export function tallyVoucher(e: BookEntry, names: TallyNames): string {

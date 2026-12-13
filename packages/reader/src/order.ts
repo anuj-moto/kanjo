@@ -24,7 +24,12 @@ const Item = z.object({ item: z.string(), qty: z.string(), status: z.enum(['read
 export const OrderSchema = z.object({ groups: z.array(z.object({ supplier_name: z.string(), items: z.array(Item) })) });
 export type OrderFields = z.infer<typeof OrderSchema>;
 
-export interface OrderReading { outcome: 'ok' | 'refused' | 'truncated' | 'invalid'; fields: OrderFields | null; model: string; promptVersion: string }
+export interface OrderReading {
+  outcome: 'ok' | 'refused' | 'truncated' | 'invalid';
+  fields: OrderFields | null;
+  model: string;
+  promptVersion: string;
+}
 
 export async function readOrder(text: string, client: Anthropic = readerClient()): Promise<OrderReading> {
   const model = textModel();
@@ -40,27 +45,46 @@ export async function readOrder(text: string, client: Anthropic = readerClient()
     if (res.stop_reason === 'refusal') return { ...base, outcome: 'refused', fields: null };
     if (res.stop_reason === 'max_tokens') return { ...base, outcome: 'truncated', fields: null };
     const parsed = OrderSchema.safeParse(res.parsed_output);
-    return parsed.success ? { ...base, model: res.model || model, outcome: 'ok', fields: parsed.data } : { ...base, outcome: 'invalid', fields: null };
+    return parsed.success
+      ? { ...base, model: res.model || model, outcome: 'ok', fields: parsed.data }
+      : { ...base, outcome: 'invalid', fields: null };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ReaderError('misconfigured', 'The Claude API key was refused');
-    if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.APIConnectionError) throw new ReaderError('unavailable', 'Claude is busy or unreachable');
-    if (e instanceof Anthropic.BadRequestError) throw new ReaderError('failed', `Claude couldn't take this message: ${e.message}`);
-    if (e instanceof Anthropic.APIError) throw new ReaderError('unavailable', `Claude answered ${e.status ?? 'with an error'}`);
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
+      throw new ReaderError('misconfigured', 'The Claude API key was refused');
+    if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.APIConnectionError)
+      throw new ReaderError('unavailable', 'Claude is busy or unreachable');
+    if (e instanceof Anthropic.BadRequestError)
+      throw new ReaderError('failed', `Claude couldn't take this message: ${e.message}`);
+    if (e instanceof Anthropic.APIError)
+      throw new ReaderError('unavailable', `Claude answered ${e.status ?? 'with an error'}`);
     if (e instanceof Anthropic.AnthropicError) return { ...base, outcome: 'invalid', fields: null };
     throw e;
   }
 }
 
-export interface SplitGroup { supplierId: string | null; printed: string; items: { item: string; qty: string; unclear: boolean }[] }
+export interface SplitGroup {
+  supplierId: string | null;
+  printed: string;
+  items: { item: string; qty: string; unclear: boolean }[];
+}
 
 /** The groups in the engine's terms: each printed supplier name matched by code to the list, or left for the chef to pick. */
-export function splitGroups(fields: OrderFields | null, known: readonly { supplierId: string; name: string }[]): SplitGroup[] {
+export function splitGroups(
+  fields: OrderFields | null,
+  known: readonly { supplierId: string; name: string }[],
+): SplitGroup[] {
   if (!fields) return [];
   return fields.groups
     .map((g) => ({
       supplierId: g.supplier_name.trim() ? matchSupplier(g.supplier_name, known) : null,
       printed: g.supplier_name.trim(),
-      items: g.items.filter((i) => i.item.trim()).map((i) => ({ item: i.item.trim(), qty: i.qty.trim(), unclear: i.status !== 'read' || !/^\d+(\.\d{1,3})?$/.test(i.qty.trim()) })),
+      items: g.items
+        .filter((i) => i.item.trim())
+        .map((i) => ({
+          item: i.item.trim(),
+          qty: i.qty.trim(),
+          unclear: i.status !== 'read' || !/^\d+(\.\d{1,3})?$/.test(i.qty.trim()),
+        })),
     }))
     .filter((g) => g.items.length);
 }

@@ -3,7 +3,11 @@ import { PRODUCT_NAME } from '@kanjo/core';
 export { PRODUCT_NAME, ASSISTANT_NAME, ASSISTANT_SHORT } from '@kanjo/core';
 
 /** The product's name as plain ASCII for file names ("Kanjō" → "kanjo"). */
-export const PRODUCT_SLUG = PRODUCT_NAME.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+export const PRODUCT_SLUG = PRODUCT_NAME.normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '');
 
 /**
  * How an owner reaches us: only the team that runs the product can lift a pause or reset an owner's PIN. The contact

@@ -10,7 +10,10 @@ const SHEET = `DAY,DESCRIPTION,AMOUNT,REMARKS
 ,TOTAL CREDIT,"2,74,900",
 ,TOTAL CASH,"42,300",
 ,TOTAL PURCHASE,"3,17,200",`;
-const known = [{ supplierId: 'veg', name: 'Fresh Farm Vegetables' }, { supplierId: 'fish', name: 'Konkan Coast Seafood' }];
+const known = [
+  { supplierId: 'veg', name: 'Fresh Farm Vegetables' },
+  { supplierId: 'fish', name: 'Konkan Coast Seafood' },
+];
 
 describe('reading the old purchases sheet', () => {
   it('tells credit from cash by the TOTAL CREDIT line when there are no headings', () => {
@@ -20,13 +23,25 @@ describe('reading the old purchases sheet', () => {
     expect(totalsByDay(s.lines).get('2026-10-26')).toEqual({ credit: inr(2_62_500), cash: inr(42_300) });
   });
   it('uses CREDIT and CASH headings when the sheet has them, and says when totals don’t add up', () => {
-    const s = parseOldSheet('CREDIT,,,\n26/10/2026,Fresh Farm Vegetables INV-4471,86500,\nCASH,,,\n26/10/2026,Bandra supermarket,42300,\n,TOTAL CREDIT,90000,');
+    const s = parseOldSheet(
+      'CREDIT,,,\n26/10/2026,Fresh Farm Vegetables INV-4471,86500,\nCASH,,,\n26/10/2026,Bandra supermarket,42300,\n,TOTAL CREDIT,90000,',
+    );
     expect(s.lines.map((l) => l.mode)).toEqual(['credit', 'cash']);
     expect(s.problems[0]).toMatch(/Credit rows add up to 86500/);
   });
   it('reads back what the app exports', () => {
-    const exported = sheetCsv(purchasesSheet([{ day: '2026-10-26', description: 'Fresh Farm Vegetables INV-4471', amount: inr(86_500), mode: 'credit', remarks: '' },
-      { day: '2026-10-26', description: 'Bandra supermarket', amount: inr(42_300), mode: 'cash', remarks: '' }]).rows);
+    const exported = sheetCsv(
+      purchasesSheet([
+        {
+          day: '2026-10-26',
+          description: 'Fresh Farm Vegetables INV-4471',
+          amount: inr(86_500),
+          mode: 'credit',
+          remarks: '',
+        },
+        { day: '2026-10-26', description: 'Bandra supermarket', amount: inr(42_300), mode: 'cash', remarks: '' },
+      ]).rows,
+    );
     expect(parseOldSheet(exported).totals).toEqual({ credit: inr(86_500), cash: inr(42_300), purchase: inr(1_28_800) });
   });
 });
@@ -40,9 +55,18 @@ describe('the parallel run', () => {
     expect(r.unmatched).toEqual([]);
   });
   it('lists credit rows whose supplier it can’t find', () => {
-    expect(replaySheet(parseOldSheet('CREDIT,,,\n26/10/2026,Mumbai Market,1000,'), known).unmatched).toEqual(['Mumbai Market']);
+    expect(replaySheet(parseOldSheet('CREDIT,,,\n26/10/2026,Mumbai Market,1000,'), known).unmatched).toEqual([
+      'Mumbai Market',
+    ]);
   });
   it('counts clean days back from the latest, stopping at the first difference', () => {
-    expect(cleanStreak([{ day: '2026-10-01', clean: true }, { day: '2026-10-02', clean: false }, { day: '2026-10-03', clean: true }, { day: '2026-10-04', clean: true }])).toBe(2);
+    expect(
+      cleanStreak([
+        { day: '2026-10-01', clean: true },
+        { day: '2026-10-02', clean: false },
+        { day: '2026-10-03', clean: true },
+        { day: '2026-10-04', clean: true },
+      ]),
+    ).toBe(2);
   });
 });

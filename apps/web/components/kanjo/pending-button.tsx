@@ -5,11 +5,22 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
 /** A submit button that shows its form is on its way, so nobody taps twice. */
-export function PendingButton({ children, pendingText, ...props }: ComponentProps<typeof Button> & { pendingText?: string }) {
+export function PendingButton({
+  children,
+  pendingText,
+  ...props
+}: ComponentProps<typeof Button> & { pendingText?: string }) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" {...props} disabled={pending || props.disabled} aria-busy={pending}>
-      {pending ? <><Spinner aria-hidden />{pendingText ?? children}</> : children}
+      {pending ? (
+        <>
+          <Spinner aria-hidden />
+          {pendingText ?? children}
+        </>
+      ) : (
+        children
+      )}
     </Button>
   );
 }

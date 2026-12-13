@@ -14,7 +14,10 @@ if (!project || running.stdout.trim() !== 'true') {
   process.exit(1);
 }
 const sql = readFileSync(`${root}supabase/demo/insights_demo.sql`, 'utf8');
-const r = spawnSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], { input: sql, encoding: 'utf8' });
+const r = spawnSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], {
+  input: sql,
+  encoding: 'utf8',
+});
 process.stdout.write(r.stdout.replace(/^.*NOTICE:\s*/gm, ''));
 process.stderr.write(r.stderr.replace(/^.*NOTICE:\s*/gm, ''));
 process.exit(r.status ?? 1);

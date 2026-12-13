@@ -9,7 +9,11 @@ export const metadata = { title: 'Station' };
  * The kitchen's and the bar's screen, made for a tablet on the wall: tickets by station, Start and Ready. The station
  * chosen stays in the address (`?station=`), so a tablet can be left on its own station.
  */
-export default async function StationPage({ searchParams }: { searchParams: Promise<{ station?: string | string[] }> }) {
+export default async function StationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ station?: string | string[] }>;
+}) {
   const v = await requireFloor(canCook);
   const { station } = await searchParams;
   const [board, channels] = await Promise.all([stationBoard(v), floorChannels(v.outlet.id)]);

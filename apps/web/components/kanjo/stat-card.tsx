@@ -7,7 +7,22 @@ import { cn } from 'cn';
  * The one figure a screen leads with, on the cover: a graphite card lit from one corner, the figure large and light in
  * the app's one face, its label in muted ivory. One per screen, so the eye lands on the page's main number first.
  */
-export function HeroCard({ label, badge, children, foot, href, className, sheet }: { label: string; badge?: ReactNode; children: ReactNode; foot?: ReactNode; href?: string; className?: string; /** White, not the cover: for a second leading figure on a screen that already has the cover. */ sheet?: boolean }) {
+export function HeroCard({
+  label,
+  badge,
+  children,
+  foot,
+  href,
+  className,
+}: {
+  label: string;
+  badge?: ReactNode;
+  children: ReactNode;
+  foot?: ReactNode;
+  href?: string;
+  className?: string;
+  /** White, not the cover: for a second leading figure on a screen that already has the cover. */ sheet?: boolean;
+}) {
   return (
     <div className={cn('relative overflow-hidden rounded-xl border px-5 pt-5 pb-5', className)}>
       {href ? <EntriesLink href={href} label={label} /> : null}
@@ -22,11 +37,31 @@ export function HeroCard({ label, badge, children, foot, href, className, sheet 
 }
 
 /** A figure on a sheet of its own: what it is in small type, the figure, a short line under it. */
-export function StatCard({ label, icon: Icon, children, note, className, href }: { label: string; icon?: LucideIcon; children: ReactNode; note?: ReactNode; className?: string; href?: string }) {
+export function StatCard({
+  label,
+  icon: Icon,
+  children,
+  note,
+  className,
+  href,
+}: {
+  label: string;
+  icon?: LucideIcon;
+  children: ReactNode;
+  note?: ReactNode;
+  className?: string;
+  href?: string;
+}) {
   return (
-    <div className={cn('relative min-w-0 rounded-xl border p-4 sm:p-5', href && 'transition-colors hover:bg-accent/50', className)}>
+    <div
+      className={cn(
+        'relative min-w-0 rounded-xl border p-4 sm:p-5',
+        href && 'transition-colors hover:bg-accent/50',
+        className,
+      )}
+    >
       {href ? <EntriesLink href={href} label={label} /> : null}
-      <div className="label-caps flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2 label-caps">
         <span>{label}</span>
         {Icon ? <Icon aria-hidden className="size-4 shrink-0 opacity-70" strokeWidth={1.6} /> : null}
       </div>
@@ -38,5 +73,11 @@ export function StatCard({ label, icon: Icon, children, note, className, href }:
 
 /** The whole card opens the entries behind its figure. */
 function EntriesLink({ href, label }: { href: string; label: string }) {
-  return <Link href={href} aria-label={`${label}: the entries behind it`} className="absolute inset-0 z-10 rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />;
+  return (
+    <Link
+      href={href}
+      aria-label={`${label}: the entries behind it`}
+      className="absolute inset-0 z-10 rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    />
+  );
 }

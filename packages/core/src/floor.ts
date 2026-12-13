@@ -22,29 +22,82 @@ export type ApprovalStatus = 'requested' | 'approved' | 'refused';
 export type PaymentMethod = 'cash' | 'card' | 'upi_transfer';
 
 export const VISIT_STATUSES = ['open', 'paid', 'empty'] as const satisfies readonly VisitStatus[];
-export const ORDER_STATUSES = ['waiting', 'accepted', 'declined', 'cancelled'] as const satisfies readonly OrderStatus[];
-export const LINE_STATUSES = ['waiting', 'new', 'preparing', 'ready', 'served', 'cancelled', 'voided'] as const satisfies readonly LineStatus[];
+export const ORDER_STATUSES = [
+  'waiting',
+  'accepted',
+  'declined',
+  'cancelled',
+] as const satisfies readonly OrderStatus[];
+export const LINE_STATUSES = [
+  'waiting',
+  'new',
+  'preparing',
+  'ready',
+  'served',
+  'cancelled',
+  'voided',
+] as const satisfies readonly LineStatus[];
 export const TICKET_STATUSES = ['new', 'preparing', 'ready', 'served'] as const satisfies readonly TicketStatus[];
 export const APPROVAL_STATUSES = ['requested', 'approved', 'refused'] as const satisfies readonly ApprovalStatus[];
 export const PAYMENT_METHODS = ['cash', 'card', 'upi_transfer'] as const satisfies readonly PaymentMethod[];
 
-export const VISIT_STATUS_LABEL: Record<VisitStatus, string> = { open: 'Open', paid: 'Paid', empty: 'Closed, nothing ordered' };
-export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = { waiting: 'Waiting', accepted: 'Accepted', declined: 'Declined', cancelled: 'Cancelled' };
-export const LINE_STATUS_LABEL: Record<LineStatus, string> = {
-  waiting: 'Waiting', new: 'New', preparing: 'Preparing', ready: 'Ready', served: 'Served', cancelled: 'Cancelled', voided: 'Voided',
+export const VISIT_STATUS_LABEL: Record<VisitStatus, string> = {
+  open: 'Open',
+  paid: 'Paid',
+  empty: 'Closed, nothing ordered',
 };
-export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = { new: 'New', preparing: 'Preparing', ready: 'Ready', served: 'Served' };
-export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = { requested: 'Waiting for approval', approved: 'Approved', refused: 'Refused' };
-export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { cash: 'Cash', card: 'Card', upi_transfer: 'UPI or transfer' };
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  waiting: 'Waiting',
+  accepted: 'Accepted',
+  declined: 'Declined',
+  cancelled: 'Cancelled',
+};
+export const LINE_STATUS_LABEL: Record<LineStatus, string> = {
+  waiting: 'Waiting',
+  new: 'New',
+  preparing: 'Preparing',
+  ready: 'Ready',
+  served: 'Served',
+  cancelled: 'Cancelled',
+  voided: 'Voided',
+};
+export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
+  new: 'New',
+  preparing: 'Preparing',
+  ready: 'Ready',
+  served: 'Served',
+};
+export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
+  requested: 'Waiting for approval',
+  approved: 'Approved',
+  refused: 'Refused',
+};
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  card: 'Card',
+  upi_transfer: 'UPI or transfer',
+};
 
 /** A live line counts toward the bill and the kitchen: anything but waiting for a waiter, cancelled or voided. */
 export const isLiveLine = (status: LineStatus) => status !== 'waiting' && status !== 'cancelled' && status !== 'voided';
 
 /** What a table shows on the Floor board. */
 export type TableState = 'free' | 'order_waiting' | 'preparing' | 'ready' | 'served' | 'bill_asked';
-export const TABLE_STATES = ['free', 'order_waiting', 'preparing', 'ready', 'served', 'bill_asked'] as const satisfies readonly TableState[];
+export const TABLE_STATES = [
+  'free',
+  'order_waiting',
+  'preparing',
+  'ready',
+  'served',
+  'bill_asked',
+] as const satisfies readonly TableState[];
 export const TABLE_STATE_LABEL: Record<TableState, string> = {
-  free: 'Free', order_waiting: 'Order waiting', preparing: 'Preparing', ready: 'Ready', served: 'Served', bill_asked: 'Asked for the bill',
+  free: 'Free',
+  order_waiting: 'Order waiting',
+  preparing: 'Preparing',
+  ready: 'Ready',
+  served: 'Served',
+  bill_asked: 'Asked for the bill',
 };
 
 export interface TableStateInput {

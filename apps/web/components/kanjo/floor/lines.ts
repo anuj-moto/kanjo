@@ -4,10 +4,23 @@ import { parseRupees, type LineStatus } from '@kanjo/core';
 // the way a screen shows them, a table's name, an amount as typed, and a fresh idempotency key.
 
 /** One unit of a dish on an order, as the database keeps it (one line per unit). */
-export interface UnitLine { id: number; name: string; price_kobo: number; note: string | null; status: LineStatus }
+export interface UnitLine {
+  id: number;
+  name: string;
+  price_kobo: number;
+  note: string | null;
+  status: LineStatus;
+}
 
 /** Identical units shown together: "3 × Butter naan". `ids` are the units' lines, so an action can pick one or all. */
-export interface LineGroup { key: string; name: string; note: string | null; status: LineStatus; price_kobo: number; ids: number[] }
+export interface LineGroup {
+  key: string;
+  name: string;
+  note: string | null;
+  status: LineStatus;
+  price_kobo: number;
+  ids: number[];
+}
 
 /**
  * Lines grouped by dish, price, note and status, in the order each group first appears. Each group's amount, where a
@@ -28,7 +41,10 @@ export function groupLines(lines: readonly UnitLine[]): LineGroup[] {
 export const tableName = (label: string) => (/^\d+$/.test(label.trim()) ? `Table ${label.trim()}` : label);
 
 /** Something waiting for someone, for the floor's alerts. A new key alerts once at once; while any wait, the alert repeats. */
-export interface AlertItem { key: string; text: string }
+export interface AlertItem {
+  key: string;
+  text: string;
+}
 
 /** What the floor's alerts are made from: the Floor board has all of it, and Take an order reads the same. */
 export interface AlertSource {
@@ -37,7 +53,8 @@ export interface AlertSource {
   bills: readonly { visitId: string; tableLabel: string; at: string }[];
   voids: readonly { id: number; tableLabel: string }[];
   discounts: readonly { id: number; tableLabel: string; needsOwner: boolean }[];
-  manager: boolean; owner: boolean;
+  manager: boolean;
+  owner: boolean;
 }
 
 /**
@@ -47,11 +64,20 @@ export interface AlertSource {
 export function floorAlertItems(d: AlertSource): AlertItem[] {
   return [
     ...d.orders.map((o) => ({ key: `order:${o.id}`, text: `New order at ${tableName(o.tableLabel)}` })),
-    ...d.ready.flatMap((r) => r.ids.map((id) => ({ key: `ready:${id}`, text: `Food ready for ${tableName(r.tableLabel)}` }))),
-    ...d.bills.map((b) => ({ key: `bill:${b.visitId}:${b.at}`, text: `${tableName(b.tableLabel)} asked for the bill` })),
-    ...(d.manager ? d.voids.map((x) => ({ key: `void:${x.id}`, text: `Void to approve at ${tableName(x.tableLabel)}` })) : []),
+    ...d.ready.flatMap((r) =>
+      r.ids.map((id) => ({ key: `ready:${id}`, text: `Food ready for ${tableName(r.tableLabel)}` })),
+    ),
+    ...d.bills.map((b) => ({
+      key: `bill:${b.visitId}:${b.at}`,
+      text: `${tableName(b.tableLabel)} asked for the bill`,
+    })),
     ...(d.manager
-      ? d.discounts.filter((x) => d.owner || !x.needsOwner).map((x) => ({ key: `discount:${x.id}`, text: `Discount to approve at ${tableName(x.tableLabel)}` }))
+      ? d.voids.map((x) => ({ key: `void:${x.id}`, text: `Void to approve at ${tableName(x.tableLabel)}` }))
+      : []),
+    ...(d.manager
+      ? d.discounts
+          .filter((x) => d.owner || !x.needsOwner)
+          .map((x) => ({ key: `discount:${x.id}`, text: `Discount to approve at ${tableName(x.tableLabel)}` }))
       : []),
   ];
 }
@@ -59,7 +85,11 @@ export function floorAlertItems(d: AlertSource): AlertItem[] {
 /** An amount typed in rupees ("450", "1,200.50") in paise; null when empty or unclear. */
 export function paise(text: string): number | null {
   if (!text.trim()) return null;
-  try { return parseRupees(text); } catch { return null; }
+  try {
+    return parseRupees(text);
+  } catch {
+    return null;
+  }
 }
 
 /** A fresh idempotency key: the same order or payment sent twice is saved once. */
@@ -75,13 +105,15 @@ export function newKey(): string {
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Whole minutes from one instant to another, never negative. */
-export const minutesBetween = (from: string | number, to: number) => Math.max(0, Math.floor((to - new Date(from).getTime()) / 60_000));
+export const minutesBetween = (from: string | number, to: number) =>
+  Math.max(0, Math.floor((to - new Date(from).getTime()) / 60_000));
 
 /** "just now", "4 min", "1 h 5 min". */
 export function sinceText(minutes: number): string {
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60), m = minutes % 60;
+  const h = Math.floor(minutes / 60),
+    m = minutes % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 

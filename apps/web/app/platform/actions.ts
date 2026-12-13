@@ -3,7 +3,15 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { SignInResult } from '@/server/auth';
 import {
-  addBusinessOutlet, createBusiness, newOwnerPin, saveSettings, setBusinessStatus, setOutletSalesSource, type Created, type Done, type NewPin,
+  addBusinessOutlet,
+  createBusiness,
+  newOwnerPin,
+  saveSettings,
+  setBusinessStatus,
+  setOutletSalesSource,
+  type Created,
+  type Done,
+  type NewPin,
 } from '@/server/platform/businesses';
 import { endPlatformSession, requirePlatformAdmin, signInPlatform } from '@/server/platform/session';
 
@@ -28,9 +36,15 @@ export async function platformSignOut() {
 export async function createBusinessAction(_prev: Created | null, formData: FormData): Promise<Created> {
   await requirePlatformAdmin();
   const r = await createBusiness({
-    name: field(formData, 'name'), legalName: field(formData, 'legalName'), gstin: field(formData, 'gstin'),
-    state: field(formData, 'state'), gstRate: field(formData, 'gstRate'), outletName: field(formData, 'outletName'),
-    ownerName: field(formData, 'ownerName'), ownerPhone: field(formData, 'ownerPhone'), ownerCountry: field(formData, 'ownerCountry'),
+    name: field(formData, 'name'),
+    legalName: field(formData, 'legalName'),
+    gstin: field(formData, 'gstin'),
+    state: field(formData, 'state'),
+    gstRate: field(formData, 'gstRate'),
+    outletName: field(formData, 'outletName'),
+    ownerName: field(formData, 'ownerName'),
+    ownerPhone: field(formData, 'ownerPhone'),
+    ownerCountry: field(formData, 'ownerCountry'),
   });
   if (r.ok) revalidatePath('/platform', 'layout');
   return r;
@@ -40,9 +54,14 @@ export async function createBusinessAction(_prev: Created | null, formData: Form
 export async function saveSettingsAction(_prev: Done | null, formData: FormData): Promise<Done> {
   await requirePlatformAdmin();
   const r = await saveSettings(field(formData, 'business'), {
-    name: field(formData, 'name'), legalName: field(formData, 'legalName'), gstin: field(formData, 'gstin'),
-    state: field(formData, 'state'), gstRate: field(formData, 'gstRate'), address: field(formData, 'address'),
-    serviceCharge: field(formData, 'serviceCharge'), discountLimit: field(formData, 'discountLimit'),
+    name: field(formData, 'name'),
+    legalName: field(formData, 'legalName'),
+    gstin: field(formData, 'gstin'),
+    state: field(formData, 'state'),
+    gstRate: field(formData, 'gstRate'),
+    address: field(formData, 'address'),
+    serviceCharge: field(formData, 'serviceCharge'),
+    discountLimit: field(formData, 'discountLimit'),
   });
   if (r.ok) revalidatePath('/platform', 'layout');
   return r;
@@ -65,7 +84,11 @@ export async function setSalesSourceAction(outletId: string, source: string): Pr
 }
 
 /** Suspend (a reason is required) or reactivate. */
-export async function setStatusAction(businessId: string, status: 'active' | 'suspended', reason: string): Promise<Done> {
+export async function setStatusAction(
+  businessId: string,
+  status: 'active' | 'suspended',
+  reason: string,
+): Promise<Done> {
   await requirePlatformAdmin();
   const r = await setBusinessStatus(businessId, status, reason);
   if (r.ok) revalidatePath('/platform', 'layout');

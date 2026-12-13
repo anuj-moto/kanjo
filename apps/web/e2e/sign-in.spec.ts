@@ -4,7 +4,9 @@ import { world, type Person, type World } from '../test/support/world';
 // Signing in on a phone: pick the account type, type the number, then the PIN; each type opens its own home.
 
 let w: World;
-test.beforeAll(() => { w = world('E2E sign-in'); });
+test.beforeAll(() => {
+  w = world('E2E sign-in');
+});
 
 async function signInWithPin(page: import('@playwright/test').Page, type: string, person: Person, pin = person.pin) {
   await page.context().clearCookies();
@@ -37,6 +39,11 @@ test("an account type the person doesn't hold is refused in plain words", async 
 });
 
 test('a wrong PIN is refused without saying whether the number exists', async ({ page }) => {
-  await signInWithPin(page, 'Accountant', w.people.accountant, w.people.accountant.pin === '000000' ? '111111' : '000000');
+  await signInWithPin(
+    page,
+    'Accountant',
+    w.people.accountant,
+    w.people.accountant.pin === '000000' ? '111111' : '000000',
+  );
   await expect(page.getByText('That phone number or PIN is wrong.')).toBeVisible();
 });

@@ -5,12 +5,28 @@ import { splitGst } from './sales';
 export const RULE_VERSION = 'posting-1.1';
 
 export type EntryType =
-  | 'opening' | 'purchase' | 'credit_note' | 'payment' | 'advance' | 'cost'
-  | 'sales' | 'settlement' | 'cash_count' | 'banking' | 'adjustment' | 'reversal'
+  | 'opening'
+  | 'purchase'
+  | 'credit_note'
+  | 'payment'
+  | 'advance'
+  | 'cost'
+  | 'sales'
+  | 'settlement'
+  | 'cash_count'
+  | 'banking'
+  | 'adjustment'
+  | 'reversal'
   // The month's own entries (Phase 4): they post on the month's last day once it has ended.
-  | 'stock_count' | 'input_gst';
+  | 'stock_count'
+  | 'input_gst';
 
-export interface Line { account: AccountCode; debit: Kobo; credit: Kobo; supplierId?: string }
+export interface Line {
+  account: AccountCode;
+  debit: Kobo;
+  credit: Kobo;
+  supplierId?: string;
+}
 
 export interface Entry {
   outletId: string;
@@ -23,19 +39,32 @@ export interface Entry {
   reverses?: string; // idempotency key of the entry this reverses
 }
 
-interface Base { outletId: string; businessDate: string; idempotencyKey: string }
+interface Base {
+  outletId: string;
+  businessDate: string;
+  idempotencyKey: string;
+}
 
-const dr = (account: AccountCode, amount: Kobo, supplierId?: string): Line =>
-  ({ account, debit: amount, credit: ZERO, ...(supplierId ? { supplierId } : {}) });
-const cr = (account: AccountCode, amount: Kobo, supplierId?: string): Line =>
-  ({ account, debit: ZERO, credit: amount, ...(supplierId ? { supplierId } : {}) });
+const dr = (account: AccountCode, amount: Kobo, supplierId?: string): Line => ({
+  account,
+  debit: amount,
+  credit: ZERO,
+  ...(supplierId ? { supplierId } : {}),
+});
+const cr = (account: AccountCode, amount: Kobo, supplierId?: string): Line => ({
+  account,
+  debit: ZERO,
+  credit: amount,
+  ...(supplierId ? { supplierId } : {}),
+});
 
 /** The same rules the database enforces, checked before anything is sent to it. */
 export function assertBalanced(e: Entry): Entry {
   if (e.lines.length < 2) throw new Error(`${e.memo}: an entry needs at least two lines`);
   for (const l of e.lines) {
     if (l.debit < 0 || l.credit < 0) throw new Error(`${e.memo}: negative amounts are not allowed`);
-    if ((l.debit === 0) === (l.credit === 0)) throw new Error(`${e.memo}: each line is a debit or a credit, not both or neither`);
+    if ((l.debit === 0) === (l.credit === 0))
+      throw new Error(`${e.memo}: each line is a debit or a credit, not both or neither`);
     const needs = NEEDS_SUPPLIER.has(l.account);
     if (needs && !l.supplierId) throw new Error(`${e.memo}: account ${l.account} needs a supplier`);
     if (!needs && l.supplierId) throw new Error(`${e.memo}: account ${l.account} does not take a supplier`);
@@ -47,12 +76,25 @@ export function assertBalanced(e: Entry): Entry {
 }
 
 const make = (b: Base, type: EntryType, memo: string, lines: Line[], extra: Partial<Entry> = {}): Entry =>
-  assertBalanced({ outletId: b.outletId, businessDate: b.businessDate, idempotencyKey: b.idempotencyKey, type, memo, lines, ruleVersion: RULE_VERSION, ...extra });
+  assertBalanced({
+    outletId: b.outletId,
+    businessDate: b.businessDate,
+    idempotencyKey: b.idempotencyKey,
+    type,
+    memo,
+    lines,
+    ruleVersion: RULE_VERSION,
+    ...extra,
+  });
 
-const positive = (what: string, k: Kobo) => { if (k <= 0) throw new Error(`${what} must be more than zero`); };
+const positive = (what: string, k: Kobo) => {
+  if (k <= 0) throw new Error(`${what} must be more than zero`);
+};
 
 /** Purchases book to 5000 (cost of sales); a month-end stock count adjusts them. Never to inventory without counts. */
-export function purchase(i: Base & { supplierId?: string; supplierName: string; ref: string; amount: Kobo; mode: 'credit' | 'cash' }): Entry {
+export function purchase(
+  i: Base & { supplierId?: string; supplierName: string; ref: string; amount: Kobo; mode: 'credit' | 'cash' },
+): Entry {
   positive('A purchase', i.amount);
   if (i.mode === 'credit' && !i.supplierId) throw new Error('A credit purchase needs a supplier');
   return make(i, 'purchase', `Purchase bill, ${i.supplierName} ${i.ref}`.trim(), [
@@ -63,36 +105,60 @@ export function purchase(i: Base & { supplierId?: string; supplierName: string; 
 
 export function creditNote(i: Base & { supplierId: string; supplierName: string; ref: string; amount: Kobo }): Entry {
   positive('A credit note', i.amount);
-  return make(i, 'credit_note', `Credit note, ${i.supplierName} ${i.ref}`, [dr('2000', i.amount, i.supplierId), cr('5000', i.amount)]);
+  return make(i, 'credit_note', `Credit note, ${i.supplierName} ${i.ref}`, [
+    dr('2000', i.amount, i.supplierId),
+    cr('5000', i.amount),
+  ]);
 }
 
-export function payment(i: Base & { supplierId: string; supplierName: string; amount: Kobo; method: 'bank' | 'cash'; reference: string }): Entry {
+export function payment(
+  i: Base & { supplierId: string; supplierName: string; amount: Kobo; method: 'bank' | 'cash'; reference: string },
+): Entry {
   positive('A payment', i.amount);
-  return make(i, 'payment', `Payment to ${i.supplierName}, ${i.reference}`, [dr('2000', i.amount, i.supplierId), cr(i.method === 'bank' ? '1020' : '1000', i.amount)]);
+  return make(i, 'payment', `Payment to ${i.supplierName}, ${i.reference}`, [
+    dr('2000', i.amount, i.supplierId),
+    cr(i.method === 'bank' ? '1020' : '1000', i.amount),
+  ]);
 }
 
 /** Paying ahead of a bill goes to supplier advances, and only the owner can authorise it. */
-export function advance(i: Base & { supplierId: string; supplierName: string; amount: Kobo; reference: string; method?: 'bank' | 'cash' }): Entry {
+export function advance(
+  i: Base & { supplierId: string; supplierName: string; amount: Kobo; reference: string; method?: 'bank' | 'cash' },
+): Entry {
   positive('An advance', i.amount);
-  return make(i, 'advance', `Advance to ${i.supplierName}, ${i.reference}`, [dr('1400', i.amount, i.supplierId), cr(i.method === 'cash' ? '1000' : '1020', i.amount)]);
+  return make(i, 'advance', `Advance to ${i.supplierName}, ${i.reference}`, [
+    dr('1400', i.amount, i.supplierId),
+    cr(i.method === 'cash' ? '1000' : '1020', i.amount),
+  ]);
 }
 
 /** An advance already paid, set against a bill once it arrives: the bill is no longer owed, the advance is used up. */
 export function applyAdvance(i: Base & { supplierId: string; supplierName: string; amount: Kobo; ref: string }): Entry {
   positive('An advance applied', i.amount);
-  return make(i, 'advance', `Advance applied, ${i.supplierName} ${i.ref}`, [dr('2000', i.amount, i.supplierId), cr('1400', i.amount, i.supplierId)]);
+  return make(i, 'advance', `Advance applied, ${i.supplierName} ${i.ref}`, [
+    dr('2000', i.amount, i.supplierId),
+    cr('1400', i.amount, i.supplierId),
+  ]);
 }
 
-export function cost(i: Base & { head: CostHead; what: string; amount: Kobo; paidBy: 'bank' | 'cash' | 'accrued' | 'staff' }): Entry {
+export function cost(
+  i: Base & { head: CostHead; what: string; amount: Kobo; paidBy: 'bank' | 'cash' | 'accrued' | 'staff' },
+): Entry {
   positive('A cost', i.amount);
-  const credit: AccountCode = i.paidBy === 'bank' ? '1020' : i.paidBy === 'cash' ? '1000' : i.paidBy === 'staff' ? '2210' : '2200';
+  const credit: AccountCode =
+    i.paidBy === 'bank' ? '1020' : i.paidBy === 'cash' ? '1000' : i.paidBy === 'staff' ? '2210' : '2200';
   return make(i, 'cost', i.what, [dr(i.head, i.amount), cr(credit, i.amount)]);
 }
 
 /** A staff member paid back for a spend they made from their own pocket: 2210 down, the cash counter or the bank down. */
-export function staffRepayment(i: Base & { what: string; person: string; amount: Kobo; paidFrom: 'cash' | 'bank' }): Entry {
+export function staffRepayment(
+  i: Base & { what: string; person: string; amount: Kobo; paidFrom: 'cash' | 'bank' },
+): Entry {
   positive('A repayment', i.amount);
-  return make(i, 'payment', `Paid back to ${i.person}: ${i.what}`, [dr('2210', i.amount), cr(i.paidFrom === 'bank' ? '1020' : '1000', i.amount)]);
+  return make(i, 'payment', `Paid back to ${i.person}: ${i.what}`, [
+    dr('2210', i.amount),
+    cr(i.paidFrom === 'bank' ? '1020' : '1000', i.amount),
+  ]);
 }
 
 /**
@@ -107,25 +173,46 @@ export function staffRepayment(i: Base & { what: string; person: string; amount:
  * A report saved before the split gives none of cgst, sgst, vat or upi: its taxes go to 2300, as M1 posted them, and
  * its transfers to the bank. The day close refuses that shape; it is kept for reading old days.
  */
-export function salesDay(i: Base & {
-  gross: Kobo; discounts: Kobo; taxesAndService: Kobo; card: Kobo; cash: Kobo; transfer: Kobo; guestCredit: Kobo;
-  service?: Kobo; tips?: Kobo; cgst?: Kobo; sgst?: Kobo; vat?: Kobo; upi?: Kobo;
-  swiggy?: Kobo; zomato?: Kobo; district?: Kobo;
-}): Entry {
+export function salesDay(
+  i: Base & {
+    gross: Kobo;
+    discounts: Kobo;
+    taxesAndService: Kobo;
+    card: Kobo;
+    cash: Kobo;
+    transfer: Kobo;
+    guestCredit: Kobo;
+    service?: Kobo;
+    tips?: Kobo;
+    cgst?: Kobo;
+    sgst?: Kobo;
+    vat?: Kobo;
+    upi?: Kobo;
+    swiggy?: Kobo;
+    zomato?: Kobo;
+    district?: Kobo;
+  },
+): Entry {
   const service = i.service ?? ZERO;
   const tips = i.tips ?? ZERO;
-  if (service < 0) throw new Error('Service charge can\'t be negative');
-  if (tips < 0) throw new Error('Tips can\'t be negative');
-  const swiggy = i.swiggy ?? ZERO, zomato = i.zomato ?? ZERO, district = i.district ?? ZERO;
-  if (swiggy < 0 || zomato < 0 || district < 0) throw new Error('What a platform owes can\'t be negative');
+  if (service < 0) throw new Error("Service charge can't be negative");
+  if (tips < 0) throw new Error("Tips can't be negative");
+  const swiggy = i.swiggy ?? ZERO,
+    zomato = i.zomato ?? ZERO,
+    district = i.district ?? ZERO;
+  if (swiggy < 0 || zomato < 0 || district < 0) throw new Error("What a platform owes can't be negative");
   const paid = sum([i.card, i.cash, i.transfer, i.guestCredit, swiggy, zomato, district]);
   const net = kobo(i.gross - i.discounts);
   if (tips > 0) {
-    if (paid !== net + tips) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net} plus tips ${tips}`);
+    if (paid !== net + tips)
+      throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net} plus tips ${tips}`);
   } else if (paid !== net) throw new Error(`Payment split ${paid} does not equal gross minus discounts ${net}`);
-  if (i.taxesAndService < 0 || i.taxesAndService + service > i.gross) throw new Error('Taxes and service charge must be between zero and gross');
+  if (i.taxesAndService < 0 || i.taxesAndService + service > i.gross)
+    throw new Error('Taxes and service charge must be between zero and gross');
   const split = i.cgst !== undefined || i.sgst !== undefined || i.vat !== undefined;
-  const cgst = i.cgst ?? ZERO, sgst = i.sgst ?? ZERO, vat = i.vat ?? ZERO;
+  const cgst = i.cgst ?? ZERO,
+    sgst = i.sgst ?? ZERO,
+    vat = i.vat ?? ZERO;
   if (split && (cgst < 0 || sgst < 0 || vat < 0 || cgst + sgst + vat !== i.taxesAndService)) {
     throw new Error(`CGST ${cgst}, SGST ${sgst} and VAT ${vat} must add up to the taxes ${i.taxesAndService}`);
   }
@@ -154,7 +241,8 @@ export function salesDay(i: Base & {
 }
 
 export function settlement(i: Base & { cardSales: Kobo; received: Kobo; fees: Kobo; reference: string }): Entry {
-  if (i.received + i.fees !== i.cardSales) throw new Error(`Settlement ${i.received} + fees ${i.fees} does not equal card sales ${i.cardSales}`);
+  if (i.received + i.fees !== i.cardSales)
+    throw new Error(`Settlement ${i.received} + fees ${i.fees} does not equal card sales ${i.cardSales}`);
   const lines: Line[] = [dr('1020', i.received)];
   if (i.fees > 0) lines.push(dr('6700', i.fees));
   lines.push(cr('1010', i.cardSales));
@@ -167,7 +255,8 @@ export function settlement(i: Base & { cardSales: Kobo; received: Kobo; fees: Ko
  */
 export function upiSettlement(i: Base & { upiSales: Kobo; received: Kobo; fees: Kobo; reference: string }): Entry {
   positive('UPI sales to settle', i.upiSales);
-  if (i.received < 0 || i.fees < 0 || i.received + i.fees !== i.upiSales) throw new Error(`UPI settlement ${i.received} + fees ${i.fees} does not equal UPI sales ${i.upiSales}`);
+  if (i.received < 0 || i.fees < 0 || i.received + i.fees !== i.upiSales)
+    throw new Error(`UPI settlement ${i.received} + fees ${i.fees} does not equal UPI sales ${i.upiSales}`);
   const lines: Line[] = [];
   if (i.received > 0) lines.push(dr('1020', i.received));
   if (i.fees > 0) lines.push(dr('6700', i.fees));
@@ -180,9 +269,11 @@ export function upiSettlement(i: Base & { upiSales: Kobo; received: Kobo; fees: 
  * sales it clears (`gross`) leave the clearing account (1010 card, 1015 UPI); what reached the bank, the fee (6700) and
  * the GST charged on the fee (1300, input credit) make it up.
  */
-export function settlementBatch(i: Base & { channel: 'card' | 'upi'; gross: Kobo; fee: Kobo; feeGst: Kobo; reference: string }): Entry {
+export function settlementBatch(
+  i: Base & { channel: 'card' | 'upi'; gross: Kobo; fee: Kobo; feeGst: Kobo; reference: string },
+): Entry {
   positive('A settlement', i.gross);
-  if (i.fee < 0 || i.feeGst < 0) throw new Error('Fees can\'t be negative');
+  if (i.fee < 0 || i.feeGst < 0) throw new Error("Fees can't be negative");
   const net = i.gross - i.fee - i.feeGst;
   if (net < 0) throw new Error(`The fees ${i.fee + i.feeGst} are more than the settlement ${i.gross}`);
   const lines: Line[] = [];
@@ -194,12 +285,20 @@ export function settlementBatch(i: Base & { channel: 'card' | 'upi'; gross: Kobo
 }
 
 export type PayoutPlatform = 'swiggy' | 'zomato' | 'district';
-export const PLATFORM_ACCOUNT: Record<PayoutPlatform, AccountCode> = { swiggy: '1110', zomato: '1120', district: '1130' };
+export const PLATFORM_ACCOUNT: Record<PayoutPlatform, AccountCode> = {
+  swiggy: '1110',
+  zomato: '1120',
+  district: '1130',
+};
 const PLATFORM_LABEL: Record<PayoutPlatform, string> = { swiggy: 'Swiggy', zomato: 'Zomato', district: 'District' };
 
 /** A platform payout's figures: the order value it clears and every deduction, and what reached the bank. */
 export interface PayoutFigures {
-  orders: Kobo; commission: Kobo; commissionGst: Kobo; tds: Kobo; tcs: Kobo;
+  orders: Kobo;
+  commission: Kobo;
+  commissionGst: Kobo;
+  tds: Kobo;
+  tcs: Kobo;
   /** GST the platform paid on the orders itself (section 9(5)): it isn't the restaurant's to pay. Accountant to confirm. */
   gstPaid: Kobo;
   /** Other deductions (positive: refunds, penalties, promotions) or additions (negative). */
@@ -214,8 +313,15 @@ export interface PayoutFigures {
  * (an addition is a credit there); what reached the bank to 1020.
  */
 export function platformPayout(i: Base & PayoutFigures & { platform: PayoutPlatform; utr: string }): Entry {
-  positive('A payout\'s order value', i.orders);
-  for (const [what, k] of [['Commission', i.commission], ['GST on commission', i.commissionGst], ['TDS', i.tds], ['TCS', i.tcs], ['GST paid by the platform', i.gstPaid], ['The payout', i.net]] as const) {
+  positive("A payout's order value", i.orders);
+  for (const [what, k] of [
+    ['Commission', i.commission],
+    ['GST on commission', i.commissionGst],
+    ['TDS', i.tds],
+    ['TCS', i.tcs],
+    ['GST paid by the platform', i.gstPaid],
+    ['The payout', i.net],
+  ] as const) {
     if (k < 0) throw new Error(`${what} can't be negative`);
   }
   if (i.orders - i.commission - i.commissionGst - i.tds - i.tcs - i.gstPaid - i.adjustments !== i.net) {
@@ -242,13 +348,20 @@ export function platformPayout(i: Base & PayoutFigures & { platform: PayoutPlatf
  * (5100). More stock than the books held makes the month's food cost smaller. None when nothing moves.
  */
 export function stockCount(i: Base & { month: string; book: Kobo; counted: Kobo }): Entry | null {
-  if (i.counted < 0) throw new Error('A stock count can\'t be below zero');
+  if (i.counted < 0) throw new Error("A stock count can't be below zero");
   const delta = i.counted - i.book;
   if (delta === 0) return null;
-  const label = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${i.month.slice(0, 7)}-01T00:00:00Z`));
-  return make(i, 'stock_count', `Stock count, ${label}`, delta > 0
-    ? [dr('1200', kobo(delta)), cr('5100', kobo(delta))]
-    : [dr('5100', kobo(-delta)), cr('1200', kobo(-delta))]);
+  const label = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${i.month.slice(0, 7)}-01T00:00:00Z`),
+  );
+  return make(
+    i,
+    'stock_count',
+    `Stock count, ${label}`,
+    delta > 0
+      ? [dr('1200', kobo(delta)), cr('5100', kobo(delta))]
+      : [dr('5100', kobo(-delta)), cr('1200', kobo(-delta))],
+  );
 }
 
 /** The GST on a purchase bill, moved from purchases (5000) to input credit (1300) when the outlet claims it. */
@@ -267,14 +380,21 @@ export function cashCount(i: Base & { expected: Kobo; counted: Kobo }): Entry | 
   const diff = i.counted - i.expected;
   if (diff === 0) return null;
   const k = kobo(Math.abs(diff));
-  return make(i, 'cash_count', 'Cash count difference', diff < 0 ? [dr('6900', k), cr('1000', k)] : [dr('1000', k), cr('6900', k)]);
+  return make(
+    i,
+    'cash_count',
+    'Cash count difference',
+    diff < 0 ? [dr('6900', k), cr('1000', k)] : [dr('1000', k), cr('6900', k)],
+  );
 }
 
 /** A correction is never an edit: the original stays, and a mirror entry cancels it, linked to it. */
 export function reversal(original: Entry, i: Base & { reason: string }): Entry {
   if (!i.reason.trim()) throw new Error('A reversal needs a reason');
   const lines = original.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
-  return make(i, 'reversal', `Reversal of "${original.memo}": ${i.reason}`, lines, { reverses: original.idempotencyKey });
+  return make(i, 'reversal', `Reversal of "${original.memo}": ${i.reason}`, lines, {
+    reverses: original.idempotencyKey,
+  });
 }
 
 export function opening(i: Base & { cash: Kobo; bank: Kobo; suppliers: { id: string; amount: Kobo }[] }): Entry {

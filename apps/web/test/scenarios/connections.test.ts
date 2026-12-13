@@ -22,28 +22,58 @@ beforeAll(async () => {
   w = world('Connections');
   tag = `POS CONNECT ${w.outlet.slice(0, 6).toUpperCase()}`;
   await as(w.people.owner);
-  const fd = new FormData(); fd.set('posTag', tag);
+  const fd = new FormData();
+  fd.set('posTag', tag);
   const r = await saveOutletAction(null, fd);
   if (!r.ok) throw new Error(r.message);
 });
 
 const env = process.env as Record<string, string>;
 const basic = (user: string, password: string) => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
-const email = (mail: Record<string, unknown>, auth = basic(env.POSTMARK_INBOUND_USER!, env.POSTMARK_INBOUND_PASSWORD!)) =>
-  inboundPos(new Request('http://localhost:3000/api/inbound/pos', { method: 'POST', headers: { authorization: auth }, body: JSON.stringify(mail) }));
+const email = (
+  mail: Record<string, unknown>,
+  auth = basic(env.POSTMARK_INBOUND_USER!, env.POSTMARK_INBOUND_PASSWORD!),
+) =>
+  inboundPos(
+    new Request('http://localhost:3000/api/inbound/pos', {
+      method: 'POST',
+      headers: { authorization: auth },
+      body: JSON.stringify(mail),
+    }),
+  );
 const report = (lines: string[]) => lines.join('\n');
 
 describe('The POS report by email', () => {
   it('only the POS address, with the right password, gets in', async () => {
     const mail = { From: 'reports@pos.test', Subject: `Day end report ${randomUUID().slice(0, 6)}`, TextBody: tag };
     expect((await email(mail, basic('postmark', 'wrong'))).status).toBe(401);
-    expect(await (await email({ ...mail, From: 'stranger@example.com' })).text()).toBe('ignored: sender not on the list');
+    expect(await (await email({ ...mail, From: 'stranger@example.com' })).text()).toBe(
+      'ignored: sender not on the list',
+    );
   });
 
   it("a PDF report carrying the outlet's POS name lands on that outlet's Close the day for today, read, and the GM and the owner are told", async () => {
-    const pdf = textPdf([tag, 'Gross Sales 1,65,000.00', 'Discounts 3,300.00', 'Card 52,200.00', 'Cash 31,500.00', 'UPI 78,000.00']);
-    const mail = { From: 'Day End <reports@pos.test>', Subject: 'Day end report', TextBody: 'See attached.',
-      Attachments: [{ Name: 'day-end-report.pdf', ContentType: 'application/pdf', Content: pdf.toString('base64'), ContentLength: pdf.length }] };
+    const pdf = textPdf([
+      tag,
+      'Gross Sales 1,65,000.00',
+      'Discounts 3,300.00',
+      'Card 52,200.00',
+      'Cash 31,500.00',
+      'UPI 78,000.00',
+    ]);
+    const mail = {
+      From: 'Day End <reports@pos.test>',
+      Subject: 'Day end report',
+      TextBody: 'See attached.',
+      Attachments: [
+        {
+          Name: 'day-end-report.pdf',
+          ContentType: 'application/pdf',
+          Content: pdf.toString('base64'),
+          ContentLength: pdf.length,
+        },
+      ],
+    };
     expect(await (await email(mail)).text()).toBe('stored and filed');
     const waiting = await emailedReport(w.people.gm.id, w.outlet, today());
     expect(waiting).toMatchObject({ file_name: 'day-end-report.pdf', file: { mime: 'application/pdf' } });
@@ -55,22 +85,40 @@ describe('The POS report by email', () => {
   });
 
   it("a report in the email's own text, with no attachment, is read from the text", async () => {
-    const body = report([`Outlet: ${tag.toLowerCase()}`, 'Gross Sales 1,10,000.00', 'Card 1,00,000.00', 'Cash 10,000.00']);
-    expect(await (await email({ From: 'reports@pos.test', Subject: `Day end ${randomUUID().slice(0, 4)}`, TextBody: body })).text()).toBe('stored and filed');
+    const body = report([
+      `Outlet: ${tag.toLowerCase()}`,
+      'Gross Sales 1,10,000.00',
+      'Card 1,00,000.00',
+      'Cash 10,000.00',
+    ]);
+    expect(
+      await (
+        await email({ From: 'reports@pos.test', Subject: `Day end ${randomUUID().slice(0, 4)}`, TextBody: body })
+      ).text(),
+    ).toBe('stored and filed');
     expect((await emailedReport(w.people.owner.id, w.outlet, today()))?.raw_text).toContain('Gross Sales 1,10,000.00');
   });
 
   it('a report that names no outlet is kept but told to nobody, since more than one business takes reports by email; the audit log notes it', async () => {
     // This business and the local seed's both take the report by email, so an unnamed report could be anyone's.
     const subject = `Mystery ${randomUUID().slice(0, 6)}`;
-    expect(await (await email({ From: 'reports@pos.test', Subject: subject, TextBody: 'Gross Sales 1,000.00' })).text()).toBe('stored: no outlet named on it');
+    expect(
+      await (await email({ From: 'reports@pos.test', Subject: subject, TextBody: 'Gross Sales 1,000.00' })).text(),
+    ).toBe('stored: no outlet named on it');
     expect(await told(w, 'owner', /for no outlet/)).toBe(false);
     expect(await told(w, 'gm', /for no outlet/)).toBe(false);
-    const [kept] = await select<{ id: number; outlet_id: string | null }>('service', `pos_emails?select=id,outlet_id&subject=eq.${encodeURIComponent(subject)}`);
+    const [kept] = await select<{ id: number; outlet_id: string | null }>(
+      'service',
+      `pos_emails?select=id,outlet_id&subject=eq.${encodeURIComponent(subject)}`,
+    );
     expect(kept).toMatchObject({ outlet_id: null });
-    expect(await select('service', `notifications?select=id&body=like.${encodeURIComponent(`${subject}*`)}`)).toEqual([]);
-    const noted = await select<{ actor: string | null; detail: { pos_email: number; subject: string; matches: number; businesses: number } }>('service',
-      `audit_log?select=actor,detail&action=eq.pos_email_unmatched&detail->>pos_email=eq.${kept!.id}`);
+    expect(await select('service', `notifications?select=id&body=like.${encodeURIComponent(`${subject}*`)}`)).toEqual(
+      [],
+    );
+    const noted = await select<{
+      actor: string | null;
+      detail: { pos_email: number; subject: string; matches: number; businesses: number };
+    }>('service', `audit_log?select=actor,detail&action=eq.pos_email_unmatched&detail->>pos_email=eq.${kept!.id}`);
     expect(noted).toHaveLength(1);
     expect(noted[0]).toMatchObject({ actor: null, detail: { pos_email: kept!.id, subject, matches: 0 } });
     expect(noted[0]!.detail.businesses).toBeGreaterThanOrEqual(2);
@@ -87,7 +135,10 @@ describe('The daily check and the check page', () => {
   });
 
   it('the daily scheduled check runs only with the cron secret, and is noted in the database', async () => {
-    const run = (job: string, auth?: string) => cron(new Request(`http://localhost:3000/api/cron/${job}`, { headers: auth ? { authorization: auth } : {} }), { params: Promise.resolve({ job }) });
+    const run = (job: string, auth?: string) =>
+      cron(new Request(`http://localhost:3000/api/cron/${job}`, { headers: auth ? { authorization: auth } : {} }), {
+        params: Promise.resolve({ job }),
+      });
     expect((await run('ping')).status).toBe(401);
     expect((await run('nope', `Bearer ${env.CRON_SECRET}`)).status).toBe(404);
     expect(await (await run('ping', `Bearer ${env.CRON_SECRET}`)).json()).toEqual({ ok: true });
